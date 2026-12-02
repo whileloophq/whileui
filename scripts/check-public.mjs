@@ -11,7 +11,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const BASE_RULES = [
-  { name: 'local path', pattern: /\/Users\/[a-z]|\/private\/(?:var|tmp)\/|\/home\/[a-z]|C:\\Users\\/i },
+  {
+    name: 'local path',
+    pattern: /\/Users\/[a-z]|\/private\/(?:var|tmp)\/|\/home\/[a-z]|C:\\Users\\/i,
+  },
   { name: 'API key', pattern: /\bsk-[A-Za-z0-9_-]{20,}/ },
   { name: 'GitHub token', pattern: /\bgh[pousr]_[A-Za-z0-9]{30,}/ },
   { name: 'AWS key', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
@@ -20,7 +23,8 @@ const BASE_RULES = [
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Rules for this checkout: the base rules, the committer's email, each consuming app. */
+/** Rules for this checkout: the base rules, the committer's email, each consuming app, and
+ * each other project listed under "Other projects": the docs compare with nobody. */
 export function buildRules({ email, consumers }) {
   const rules = [...BASE_RULES];
   if (email) rules.push({ name: "committer's email", pattern: new RegExp(escape(email), 'i') });
@@ -31,6 +35,12 @@ export function buildRules({ email, consumers }) {
     if (name === 'App') continue;
     const loose = name.split(/[-_]/).map(escape).join('[-_ ]?');
     rules.push({ name: `consumer "${name}"`, pattern: new RegExp(`\\b${loose}\\b`, 'i') });
+  }
+  // One bullet per project; "Acme Kit" also matches "acme-kit" and "acmekit".
+  const others = (consumers ?? '').split('## Other projects')[1]?.split(/^## /m)[0] ?? '';
+  for (const [, name] of others.matchAll(/^-\s+(.+?)\s*$/gm)) {
+    const loose = name.split(/[\s_-]+/).map(escape).join('[-_ ]?');
+    rules.push({ name: `other project "${name}"`, pattern: new RegExp(`\\b${loose}\\b`, 'i') });
   }
   return rules;
 }
@@ -73,7 +83,9 @@ function main() {
   const base = tryGit('merge-base', 'HEAD', 'origin/main');
   const commits = base ? git('rev-list', `${base}..HEAD`).split('\n').filter(Boolean) : [];
   for (const sha of commits) {
-    findings.push(...scan(`commit ${sha.slice(0, 7)}`, git('log', '-1', '--format=%B', sha), rules));
+    findings.push(
+      ...scan(`commit ${sha.slice(0, 7)}`, git('log', '-1', '--format=%B', sha), rules)
+    );
   }
 
   if (findings.length > 0) {

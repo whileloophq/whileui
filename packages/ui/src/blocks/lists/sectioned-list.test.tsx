@@ -37,4 +37,20 @@ describe('SectionedList', () => {
     await render(<List items={ITEMS.slice(0, 2)} />);
     expect(screen.queryAllByRole('header')).toHaveLength(0);
   });
+
+  it('makes each section a list of its rows', async () => {
+    await render(<List items={ITEMS} />);
+    // A list is a container, not an accessible element (that would merge its rows into
+    // one on iOS), so the role is read off the rendered tree rather than queried.
+    const roles: string[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const { props, children } = node as { props?: { role?: string }; children?: unknown };
+      if (props?.role) roles.push(props.role);
+      walk(children);
+    };
+    walk(screen.toJSON());
+    expect(roles).toEqual(['list', 'listitem', 'listitem', 'list', 'listitem']);
+  });
 });

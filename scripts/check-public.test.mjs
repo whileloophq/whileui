@@ -9,6 +9,9 @@ const consumers = `# Consumers
 | App     | Repo   |
 | ------- | ------ |
 | demo-app | ../x  |
+## Other projects
+- Acme Kit
+- acme/ui
 ## Current stack
 | Auth | not a consumer |
 `;
@@ -23,6 +26,14 @@ test('flags each kind of private detail', () => {
   assert.deepEqual(findings('mail Person@Example.com'), ["committer's email"]);
   assert.deepEqual(findings('built for Demo App'), ['consumer "demo-app"']);
   assert.deepEqual(findings('built for demoapp'), ['consumer "demo-app"']);
+});
+
+// The docs stand on their own reasoning: another project named in a decision record is a
+// comparison, even one that only says what was read.
+test('flags another project by name, however it is written', () => {
+  assert.deepEqual(findings('a pass against Acme Kit'), ['other project "Acme Kit"']);
+  assert.deepEqual(findings('like acmekit does'), ['other project "Acme Kit"']);
+  assert.deepEqual(findings('read acme/ui first'), ['other project "acme/ui"']);
 });
 
 test('reads consumers from their own section only', () => {

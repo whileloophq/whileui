@@ -9,7 +9,7 @@ type EventHandler<E> = ((event: E) => void) | null | undefined;
  * would be a claim we cannot check.
  */
 export type AsChildElement = ReactElement<
-  Pick<PressableProps, 'onPress' | 'onLongPress'> & { className?: string }
+  Pick<PressableProps, 'onPress' | 'onLongPress' | 'nativeID'> & { className?: string }
 >;
 
 function isDefaultPrevented(event: unknown): boolean {

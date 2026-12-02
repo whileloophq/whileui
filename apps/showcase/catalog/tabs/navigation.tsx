@@ -11,11 +11,13 @@ import {
   Header,
   HeaderBackButton,
   PageHeader,
+  SideNav,
   TabBar,
   type NavIconState,
   useIconColors,
+  useToast,
 } from '@thewhileloop/whileui';
-import { Section } from '../ui';
+import { Section, Sections } from '../ui';
 
 const TAB_BAR_ITEMS = [
   { key: 'all', label: 'All' },
@@ -25,6 +27,7 @@ const TAB_BAR_ITEMS = [
 ];
 
 export function NavigationBlocksTab() {
+  const { toast } = useToast();
   const [activeNav, setActiveNav] = useState('home');
   const [activeTabBar, setActiveTabBar] = useState('all');
   const colors = useIconColors();
@@ -42,11 +45,6 @@ export function NavigationBlocksTab() {
       icon: ({ color }: NavIconState) => <Feather name="search" size={22} color={color} />,
     },
     {
-      key: 'add',
-      label: 'Create',
-      icon: ({ color }: NavIconState) => <Feather name="plus" size={22} color={color} />,
-    },
-    {
       key: 'inbox',
       label: 'Inbox',
       icon: ({ color }: NavIconState) => <Feather name="inbox" size={22} color={color} />,
@@ -60,14 +58,49 @@ export function NavigationBlocksTab() {
   ];
 
   return (
-    <View className="gap-6">
-      <Section title="Bottom Navigation" subtitle="iOS/Android style tab bar">
+    <Sections>
+      <Section
+        title="Tab bar"
+        subtitle="An app's main places, and its one main action between them"
+      >
         <View className="rounded-xl overflow-hidden border border-border">
-          <BottomNav items={navItems} value={activeNav} onValueChange={setActiveNav} />
+          <BottomNav
+            items={navItems}
+            value={activeNav}
+            onValueChange={setActiveNav}
+            action={{
+              label: 'New post',
+              icon: ({ color }: NavIconState) => <Feather name="plus" size={24} color={color} />,
+              onPress: () => toast({ title: 'Drafting a new post' }),
+            }}
+          />
         </View>
       </Section>
 
-      <Section title="Floating Bottom Nav" subtitle="Modern floating pill style">
+      <Section
+        title="Side rail"
+        subtitle="The same places down the left edge, once the window is wide enough"
+      >
+        <View className="h-96 flex-row overflow-hidden rounded-xl border border-border">
+          <SideNav
+            aria-label="Studio sections"
+            items={navItems}
+            value={activeNav}
+            onValueChange={setActiveNav}
+            action={{
+              label: 'New post',
+              icon: ({ color }: NavIconState) => <Feather name="plus" size={20} color={color} />,
+              onPress: () => toast({ title: 'Drafting a new post' }),
+            }}
+          />
+          <View className="flex-1 bg-muted" />
+        </View>
+      </Section>
+
+      <Section
+        title="Floating tab bar"
+        subtitle="The same places on a pill that floats over content"
+      >
         <FloatingBottomNav
           items={navItems.slice(0, 4)}
           value={activeNav}
@@ -75,7 +108,7 @@ export function NavigationBlocksTab() {
         />
       </Section>
 
-      <Section title="Header" subtitle="App header with actions">
+      <Section title="Header" subtitle="A title bar with back and actions">
         <View className="rounded-xl overflow-hidden border border-border">
           <Header
             title="Settings"
@@ -99,7 +132,10 @@ export function NavigationBlocksTab() {
         </View>
       </Section>
 
-      <Section title="Page Header" subtitle="A screen's own heading: kicker, mark, actions, back">
+      <Section
+        title="Page header"
+        subtitle="A screen's own heading, with a kicker, a mark and an action"
+      >
         <PageHeader
           kicker="Weekend in Kyoto"
           title="Settle up"
@@ -118,11 +154,11 @@ export function NavigationBlocksTab() {
         />
       </Section>
 
-      <Section title="Tab Bar" subtitle="Content filtering tabs">
+      <Section title="Filters" subtitle="Tabs that narrow what a list shows">
         <TabBar items={TAB_BAR_ITEMS} value={activeTabBar} onValueChange={setActiveTabBar} />
       </Section>
 
-      <Section title="Tab Bar — Pills" subtitle="Pill-style variant">
+      <Section title="Filters as pills" subtitle="The same tabs, as pills">
         <TabBar
           items={TAB_BAR_ITEMS}
           value={activeTabBar}
@@ -130,6 +166,6 @@ export function NavigationBlocksTab() {
           variant="pills"
         />
       </Section>
-    </View>
+    </Sections>
   );
 }

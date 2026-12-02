@@ -17,8 +17,13 @@ name: Every overlay family reaches its own controls
 # Radios with text beside them are one element each, named by the text.
 - tapOn:
     text: '.*Controls$'
-- assertVisible: 'Free plan'
-- assertVisible: '.*Pro plan.*'
+- scrollUntilVisible:
+    element:
+      text: 'Free.*'
+    direction: DOWN
+    centerElement: true
+- assertVisible: 'Free.*'
+- assertVisible: 'Pro.*'
 
 # `tapOn` does not scroll on iOS; each trigger below is scrolled to first.
 - tapOn:
@@ -27,24 +32,38 @@ name: Every overlay family reaches its own controls
 # Dialog: title and its own button reachable; the button closes it.
 - scrollUntilVisible:
     element:
-      text: '.*Dialog$'
+      text: '.*Rename project$'
     direction: DOWN
     centerElement: true
 - tapOn:
-    text: '.*Dialog$'
-- assertVisible: 'Edit Profile'
+    text: '.*Rename project$'
+# The title repeats the trigger's words, so the description says the dialog is open.
+- assertVisible: 'Everyone on the team sees the new name.'
 - tapOn: 'Save'
-- assertNotVisible: 'Edit Profile'
+- assertNotVisible: 'Everyone on the team sees the new name.'
+
+# Sheet: both of its own buttons reachable.
+- scrollUntilVisible:
+    element:
+      text: '.*Order details$'
+    direction: DOWN
+    # Not centred: centring scrolls with momentum and overshoots on this page.
+- waitForAnimationToEnd
+- tapOn:
+    text: '.*Order details$'
+- assertVisible: 'Cancel order'
+- tapOn: 'Close'
+- assertNotVisible: 'Cancel order'
 
 # DropdownMenu: items reachable; choosing one closes the menu. The selector is the whole
 # label: Maestro matches case-insensitively, and `.*Menu$` also hit the "Open menu" button.
 - scrollUntilVisible:
     element:
-      text: 'Menu'
+      text: 'Workspace'
     direction: DOWN
     centerElement: true
-- tapOn: 'Menu'
-- assertVisible: 'Workspace'
+- tapOn: 'Workspace'
+- assertVisible: 'Acme Studio'
 - assertVisible: 'Members'
 - tapOn: 'Settings'
 - assertNotVisible: 'Members'
@@ -52,22 +71,10 @@ name: Every overlay family reaches its own controls
 # ContextMenu: a long press opens it; choosing an item closes it.
 - scrollUntilVisible:
     element:
-      text: 'Long press for context menu'
+      text: 'Are we still on for Friday\?'
     direction: DOWN
     centerElement: true
-- longPressOn: 'Long press for context menu'
-- assertVisible: 'Paste'
+- longPressOn: 'Are we still on for Friday\?'
+- assertVisible: 'Reply'
 - tapOn: 'Copy'
-- assertNotVisible: 'Paste'
-
-# Sheet: both of its own buttons reachable.
-- scrollUntilVisible:
-    element:
-      text: '.*native confirm$'
-    direction: DOWN
-    centerElement: true
-- tapOn:
-    text: '.*native confirm$'
-- assertVisible: 'Delete item'
-- tapOn: 'Close'
-- assertNotVisible: 'Delete item'
+- assertNotVisible: 'Reply'

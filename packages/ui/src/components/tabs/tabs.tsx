@@ -1,12 +1,20 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, type ViewProps } from 'react-native';
 import * as TabsPrimitive from '@rn-primitives/tabs';
+import {
+  AgentChoicesProvider,
+  agentNameOf,
+  useAgentChoice,
+  useAgentChoiceGroup,
+} from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
 import { Pressable, type PressableProps } from '../pressable';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { typographyStyle } from '../../lib/recipes';
+import { controlHitSlop, typographyStyle } from '../../lib/recipes';
+import { TAB_GROUP_ROLE } from '../../lib/single-selection';
 
 interface TabsContextValue {
   value: string;
@@ -61,9 +69,13 @@ function getTabsTriggerStyle(
 }
 
 export interface TabsProps extends ViewProps {
+  /** The tab shown first, before any choice. */
   defaultValue: string;
+  /** The tab shown, when you hold the choice yourself. */
   value?: string;
+  /** Called with a tab's `value` when it is chosen. */
   onValueChange?: (value: string) => void;
+  /** Additional classes. */
   className?: string;
 }
 
@@ -107,6 +119,12 @@ function Tabs({
     () => ({ value, onValueChange: handleValueChange }),
     [handleValueChange, value]
   );
+  const choices = useAgentChoiceGroup({
+    kind: 'tabs',
+    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    value,
+    choose: handleValueChange,
+  });
 
   // One Tab stop in the list, arrow keys between tabs, and panels labelled by their tab:
   // `@rn-primitives/tabs` (Radix on web), drawn here.
@@ -118,7 +136,7 @@ function Tabs({
         className={cn('w-full', className)}
         {...props}
       >
-        {children}
+        <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
       </TabsPrimitive.Root>
     </TabsContext.Provider>
   );
@@ -129,10 +147,18 @@ function TabsList({ className, style, ...props }: TabsListProps) {
   const colors = useThemeColors();
   return (
     <TabsPrimitive.List
+      // The primitive sets `role="tablist"`, which wins over `accessibilityRole`: on iOS it
+      // is cleared so the tab bar role reaches VoiceOver.
+      {...(TAB_GROUP_ROLE === 'tabbar'
+        ? { role: undefined, accessibilityRole: TAB_GROUP_ROLE }
+        : null)}
       className={cn('flex flex-row items-center justify-center', className)}
       // Flattened: on web the primitive's Radix root spreads this into an object, and a style
       // array became numeric keys the browser rejects.
-      style={StyleSheet.flatten([getTabsListStyle(visual, colors), style])}
+      style={StyleSheet.flatten([
+        withoutClassOverrides(getTabsListStyle(visual, colors), className),
+        style,
+      ])}
       {...props}
     />
   );
@@ -148,9 +174,17 @@ function TabsTrigger({
 }: TabsTriggerProps) {
   const { value, onValueChange } = useContext(TabsContext);
   const isActive = value === tabValue;
+  useAgentChoice({
+    id: tabValue,
+    label: agentNameOf({ ...props, children }),
+    disabled: Boolean(disabled),
+  });
   const visual = useVisualTokens();
   const colors = useThemeColors();
-  const tokenStyle = getTabsTriggerStyle(visual, colors, isActive);
+  const tokenStyle = withoutClassOverrides(
+    getTabsTriggerStyle(visual, colors, isActive),
+    className
+  );
 
   return (
     <TabsPrimitive.Trigger value={tabValue} disabled={disabled ?? undefined} asChild>
@@ -160,9 +194,10 @@ function TabsTrigger({
           'flex-1',
           className
         )}
+        // The caller's style comes last, so it can change the geometry and fill set here.
         style={(state) => [
-          typeof styleProp === 'function' ? styleProp(state) : styleProp,
           tokenStyle,
+          typeof styleProp === 'function' ? styleProp(state) : styleProp,
         ]}
         // The native primitive presses the tab itself. Its web trigger selects through
         // Radix's mouse and key handlers and passes no `onPress`, which the base needs
@@ -171,6 +206,7 @@ function TabsTrigger({
         focusIndicator="inset"
         feedback="default"
         disabled={disabled}
+        hitSlop={controlHitSlop(visual, 'default')}
         {...props}
       >
         {children}

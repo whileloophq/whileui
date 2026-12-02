@@ -6,6 +6,8 @@ import { Text } from '../text';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 
+// class-overrides: none -- token styles sit only on internal blockquotes; the caller's class goes to the root, which has no token style
+
 type MarkdownToken = ReturnType<MarkdownIt['parse']>[number];
 
 interface TokenNode {

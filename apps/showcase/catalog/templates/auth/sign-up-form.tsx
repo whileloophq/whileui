@@ -62,7 +62,7 @@ export function SignUpForm({
         <View className="gap-2">
           <Label nativeID="signup-email">Email</Label>
           <Input
-            placeholder="you@email.com"
+            placeholder="you@example.com"
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}

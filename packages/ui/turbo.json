@@ -5,12 +5,16 @@
     "build": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/LICENSE",
         "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/docs/components.md",
+        "$TURBO_ROOT$/docs/reference.md",
         "$TURBO_ROOT$/skills/**",
         "$TURBO_ROOT$/packages/mcp/src/server.ts",
-        "$TURBO_ROOT$/apps/showcase/catalog/templates/*/index.ts"
+        "$TURBO_ROOT$/apps/showcase/catalog/templates/**",
+        "$TURBO_ROOT$/tsconfig.base.json"
       ],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "LICENSE"]
     }
   }
 }

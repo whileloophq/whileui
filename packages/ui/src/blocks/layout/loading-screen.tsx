@@ -1,34 +1,14 @@
-import { View, type ViewProps } from 'react-native';
-import { Text } from '../../components/text';
-import { Spinner } from '../../components/spinner';
+import { LoadingState, type LoadingStateProps } from './loading-state';
 import { cn } from '../../lib/cn';
 
-const SPINNER_SIZE_CLASS = {
-  sm: 'h-6 w-6',
-  md: 'h-10 w-10',
-  lg: 'h-16 w-16',
-} as const;
-
-export interface LoadingScreenProps extends ViewProps {
+export interface LoadingScreenProps extends Omit<LoadingStateProps, 'label'> {
+  /** Read by assistive technology as the spinner's name; shown under it when given. */
   message?: string;
-  size?: 'sm' | 'md' | 'lg';
-  /** Hex color for spinner. ActivityIndicator requires hex. */
-  spinnerColor?: string;
 }
 
-export function LoadingScreen({
-  message,
-  size = 'md',
-  spinnerColor,
-  className,
-  ...props
-}: LoadingScreenProps) {
+/** `LoadingState` filling the screen on the background colour, for a screen with no data yet. */
+export function LoadingScreen({ message, className, ...props }: LoadingScreenProps) {
   return (
-    <View className={cn('flex-1 items-center justify-center bg-background', className)} {...props}>
-      <View className={SPINNER_SIZE_CLASS[size]}>
-        <Spinner color={spinnerColor} />
-      </View>
-      {message && <Text className="mt-4 text-muted-foreground">{message}</Text>}
-    </View>
+    <LoadingState label={message} className={cn('flex-1 bg-background', className)} {...props} />
   );
 }

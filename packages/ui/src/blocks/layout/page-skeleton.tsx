@@ -1,11 +1,13 @@
 import { View, type ViewProps, type ViewStyle } from 'react-native';
 import { type ReactNode } from 'react';
-import { Skeleton } from '../../components/skeleton';
+import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { Stack } from '../../components/stack';
 import { Row } from '../../components/row';
 import { cn } from '../../lib/cn';
 import { useVisualTokens, type VisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius } from '../../lib/recipes';
+
+// class-overrides: none -- token styles sit only on the internal variants; the caller's class lands on the wrapper, which has none
 
 export type PageSkeletonVariant = 'dashboard' | 'list' | 'settings' | 'card' | 'generic';
 export type PageSkeletonPadding = 'none' | 'sm' | 'default' | 'lg';
@@ -36,6 +38,12 @@ function cardSurface(visual: VisualTokens): ViewStyle {
   };
 }
 
+/** What every layout takes from `PageSkeleton`; the caller's class and style sit on its wrapper. */
+interface LayoutProps {
+  padding: PageSkeletonPadding;
+  count?: number;
+}
+
 function HeaderPlaceholder({ variant }: { variant: PageSkeletonHeaderPlaceholder }) {
   const visual = useVisualTokens();
   const compact = variant === 'compact';
@@ -59,16 +67,11 @@ function HeaderPlaceholder({ variant }: { variant: PageSkeletonHeaderPlaceholder
   );
 }
 
-function DashboardVariant({
-  className,
-  padding = 'default',
-  style,
-  ...props
-}: Omit<PageSkeletonProps, 'variant' | 'count'>) {
+function DashboardVariant({ padding }: LayoutProps) {
   const visual = useVisualTokens();
 
   return (
-    <View className={className} style={[containerPadding(visual, padding), style]} {...props}>
+    <View style={containerPadding(visual, padding)}>
       <Stack gap="md">
         {/* Summary card: badges + coach tip */}
         <View className="border-border bg-card" style={cardSurface(visual)}>
@@ -112,17 +115,11 @@ function DashboardVariant({
   );
 }
 
-function ListVariant({
-  count = 3,
-  className,
-  padding = 'default',
-  style,
-  ...props
-}: PageSkeletonProps & { variant: 'list' }) {
+function ListVariant({ padding, count = 3 }: LayoutProps) {
   const visual = useVisualTokens();
 
   return (
-    <View className={className} style={[containerPadding(visual, padding), style]} {...props}>
+    <View style={containerPadding(visual, padding)}>
       <Stack gap="md">
         <Skeleton className="h-5 w-1/3" />
         {Array.from({ length: count }).map((_, i) => (
@@ -147,17 +144,11 @@ function ListVariant({
   );
 }
 
-function SettingsVariant({
-  count = 4,
-  className,
-  padding = 'default',
-  style,
-  ...props
-}: PageSkeletonProps & { variant: 'settings' }) {
+function SettingsVariant({ padding, count = 4 }: LayoutProps) {
   const visual = useVisualTokens();
 
   return (
-    <View className={className} style={[containerPadding(visual, padding), style]} {...props}>
+    <View style={containerPadding(visual, padding)}>
       <Stack gap="none">
         {Array.from({ length: count }).map((_, i) => (
           <Row
@@ -178,16 +169,11 @@ function SettingsVariant({
   );
 }
 
-function CardVariant({
-  className,
-  padding = 'default',
-  style,
-  ...props
-}: Omit<PageSkeletonProps, 'variant' | 'count'>) {
+function CardVariant({ padding }: LayoutProps) {
   const visual = useVisualTokens();
 
   return (
-    <View className={className} style={[containerPadding(visual, padding), style]} {...props}>
+    <View style={containerPadding(visual, padding)}>
       <View
         className="border-border bg-card overflow-hidden"
         style={{
@@ -207,16 +193,11 @@ function CardVariant({
   );
 }
 
-function GenericVariant({
-  className,
-  padding = 'default',
-  style,
-  ...props
-}: Omit<PageSkeletonProps, 'variant' | 'count'>) {
+function GenericVariant({ padding }: LayoutProps) {
   const visual = useVisualTokens();
 
   return (
-    <View className={className} style={[containerPadding(visual, padding), style]} {...props}>
+    <View style={containerPadding(visual, padding)}>
       <Stack gap="lg">
         <Skeleton className="h-6 w-1/2" />
         <Stack gap="sm">
@@ -244,18 +225,21 @@ export function PageSkeleton({
   return (
     <View className={cn('w-full', className)} {...props}>
       {header}
-      {!header && headerPlaceholder && <HeaderPlaceholder variant={resolvedHeaderPlaceholder} />}
-      {variant === 'dashboard' ? (
-        <DashboardVariant padding={padding} />
-      ) : variant === 'list' ? (
-        <ListVariant variant="list" count={count ?? 3} padding={padding} />
-      ) : variant === 'settings' ? (
-        <SettingsVariant variant="settings" count={count ?? 4} padding={padding} />
-      ) : variant === 'card' ? (
-        <CardVariant padding={padding} />
-      ) : (
-        <GenericVariant padding={padding} />
-      )}
+      {/* One pulse for the whole placeholder; a real `header` above stays still. */}
+      <SkeletonGroup>
+        {!header && headerPlaceholder && <HeaderPlaceholder variant={resolvedHeaderPlaceholder} />}
+        {variant === 'dashboard' ? (
+          <DashboardVariant padding={padding} />
+        ) : variant === 'list' ? (
+          <ListVariant count={count} padding={padding} />
+        ) : variant === 'settings' ? (
+          <SettingsVariant count={count} padding={padding} />
+        ) : variant === 'card' ? (
+          <CardVariant padding={padding} />
+        ) : (
+          <GenericVariant padding={padding} />
+        )}
+      </SkeletonGroup>
     </View>
   );
 }

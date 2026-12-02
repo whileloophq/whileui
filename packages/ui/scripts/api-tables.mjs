@@ -1,5 +1,5 @@
 /**
- * Reads a component's props from its TypeScript types, so the README's API tables are
+ * Reads a component's props from its TypeScript types, so the docs' API tables are
  * generated instead of hand-maintained.
  *
  * A row comes from each prop the component declares itself (inherited React Native
@@ -15,14 +15,18 @@ const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(PKG, 'src');
 
 export function createApiReader() {
-  const program = ts.createProgram([join(SRC, 'index.ts')], {
-    jsx: ts.JsxEmit.ReactJSX,
-    strict: true,
-    skipLibCheck: true,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
-  });
+  // The root entry and the optional subpaths whose components the reference documents.
+  const program = ts.createProgram(
+    ['index.ts', 'charts.ts', 'datepicker.ts', 'expo-router.tsx'].map((entry) => join(SRC, entry)),
+    {
+      jsx: ts.JsxEmit.ReactJSX,
+      strict: true,
+      skipLibCheck: true,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    }
+  );
   const checker = program.getTypeChecker();
   const ours = (file) => file.startsWith(SRC + sep) && !file.includes(`${sep}test${sep}`);
   const interfaces = new Map();
@@ -35,11 +39,43 @@ export function createApiReader() {
     });
   }
 
-  /** Default values written as destructuring defaults anywhere in the props' file. */
-  function parameterDefaults(file) {
+  /**
+   * Default values written as destructuring defaults in the props' file, then in the
+   * other source files of its folder. A component split into a platform pair declares its
+   * props in one file and reads them in another, so the folder is the unit. The base of a
+   * pair stands for both halves; the `.web` file is not read.
+   */
+  function parameterDefaults(propsFile, propsName) {
+    const folder = dirname(propsFile.fileName);
+    const siblings = program
+      .getSourceFiles()
+      .filter(
+        (file) =>
+          file !== propsFile &&
+          dirname(file.fileName) === folder &&
+          ours(file.fileName) &&
+          // Only a file that uses these props: a platform pair's other half does, an
+          // unrelated block in the same folder does not, and its defaults are not ours.
+          file.text.includes(propsName) &&
+          !/\.(test|web|native|ios|android)\.tsx?$/.test(file.fileName)
+      )
+      .sort((a, b) => a.fileName.localeCompare(b.fileName));
     const defaults = new Map();
+    // A parameter typed as another component's props holds that component's defaults: two
+    // components in one file each destructure their own.
+    const own = new RegExp(`\\b${propsName}\\b`);
+    const foreign = (binding) => {
+      const parameter = binding.parent?.parent;
+      const type = parameter && ts.isParameter(parameter) ? parameter.type?.getText() : undefined;
+      return type !== undefined && /Props\b/.test(type) && !own.test(type);
+    };
     const visit = (node) => {
-      if (ts.isBindingElement(node) && node.initializer && ts.isIdentifier(node.name)) {
+      if (
+        ts.isBindingElement(node) &&
+        node.initializer &&
+        ts.isIdentifier(node.name) &&
+        !foreign(node)
+      ) {
         if (!defaults.has(node.name.text)) defaults.set(node.name.text, node.initializer.getText());
       }
       // Frosted components pass their defaults to useFrostedSurface rather than destructure.
@@ -60,7 +96,8 @@ export function createApiReader() {
       }
       ts.forEachChild(node, visit);
     };
-    visit(file);
+    visit(propsFile);
+    for (const sibling of siblings) visit(sibling);
     return defaults;
   }
 
@@ -77,7 +114,7 @@ export function createApiReader() {
     const node = interfaces.get(`${name}Props`);
     if (!node) return null;
     const type = checker.getTypeAtLocation(node);
-    const defaults = parameterDefaults(node.getSourceFile());
+    const defaults = parameterDefaults(node.getSourceFile(), `${name}Props`);
     const rows = [];
     let inherits = false;
     const heritage = node.heritageClauses?.flatMap((clause) => clause.types) ?? [];

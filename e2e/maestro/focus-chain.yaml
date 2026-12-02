@@ -1,0 +1,40 @@
+appId: dev.whileloop.showcase
+name: Return moves to the next field
+---
+# `useFocusChain`: each field but the last shows Next and moves focus on with the keyboard
+# up; the last shows Done and closes it. Without the chain every Return closed the keyboard,
+# so the second and third words below would land in the first field.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Forms.*'
+- waitForAnimationToEnd
+# On iOS a field is named by its FormLabel, so the rotor and Voice Control find it by name.
+- assertVisible:
+    text: 'Full name'
+    id: 'account-name'
+- assertVisible:
+    text: 'Work email'
+    id: 'account-email'
+- tapOn:
+    id: 'account-name'
+- inputText: 'Ama Mensah'
+- pressKey: Enter
+- inputText: 'ama@example.com'
+- pressKey: Enter
+- inputText: 'Potter'
+- takeScreenshot: focus-chain
+- assertVisible: 'Ama Mensah'
+- assertVisible: 'ama@example.com'
+- assertVisible: 'Potter'
+- pressKey: Enter
+# A field's label focuses it, as on the web. Before, the tap landed on plain text, the
+# keyboard stayed closed and the words below went nowhere.
+- tapOn: 'Full name'
+- inputText: ' Jr'
+- assertVisible: 'Ama Mensah Jr'

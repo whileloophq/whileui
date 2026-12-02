@@ -50,7 +50,7 @@ export function SignInForm({
           <Label nativeID="email">Email</Label>
           <Input
             testID="autofill-email"
-            placeholder="you@email.com"
+            placeholder="you@example.com"
             keyboardType="email-address"
             autoComplete="email"
             value={email}

@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { render, screen } from '../../test/render';
 import { Text } from '../../components/text';
 import { Header } from './header';
@@ -15,5 +16,15 @@ describe('Header', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Search' })).toBeOnTheScreen();
+  });
+});
+
+// Uniwind applies inline style after `className`, so the token padding beat a caller's class.
+describe('Header class overrides', () => {
+  it("lets a caller's horizontal padding class beat the token padding only", async () => {
+    await render(<Header testID="header" title="Settings" className="px-[13px]" />);
+    const style = StyleSheet.flatten(screen.getByTestId('header').props.style);
+    expect(style).not.toHaveProperty('paddingHorizontal');
+    expect(style.paddingVertical).toEqual(expect.any(Number));
   });
 });

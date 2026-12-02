@@ -43,17 +43,19 @@ test.describe('keyboard patterns', () => {
   test('radio group: one Tab stop, arrows move and select', async ({ page }) => {
     await openShowcase(page);
     await openCategory(page, 'Controls');
-    const group = page.getByRole('radiogroup').filter({ hasText: 'Centimeters' });
+    const group = page.getByRole('radiogroup').filter({
+      has: page.getByRole('radio', { name: 'cm', exact: true }),
+    });
 
     expect(await tabStops(group)).toBe(1);
 
-    await group.getByRole('radio', { name: 'Centimeters' }).focus();
+    await group.getByRole('radio', { name: 'cm', exact: true }).focus();
     await arrow(page, 'ArrowRight');
-    expect(await focusedName(page)).toBe('Inches');
-    await expect(group.getByRole('radio', { name: 'Inches' })).toBeChecked();
+    expect(await focusedName(page)).toBe('in');
+    await expect(group.getByRole('radio', { name: 'in', exact: true })).toBeChecked();
 
     await arrow(page, 'ArrowLeft');
-    await expect(group.getByRole('radio', { name: 'Centimeters' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'cm', exact: true })).toBeChecked();
   });
 
   test('toggle group: one Tab stop, arrows move', async ({ page }) => {
@@ -61,29 +63,29 @@ test.describe('keyboard patterns', () => {
     await openCategory(page, 'Controls');
     const group = page
       .getByRole('radiogroup')
-      .filter({ has: page.getByRole('radio', { name: 'L', exact: true }) });
+      .filter({ has: page.getByRole('radio', { name: 'Align left', exact: true }) });
     const items = group.getByRole('radio');
 
     expect(await tabStops(group)).toBe(1);
 
     await items.first().focus();
     await arrow(page, 'ArrowRight');
-    expect(await focusedName(page)).toBe('C');
+    expect(await focusedName(page)).toBe('Align centre');
   });
 
   test('radio group with labels: one group, one Tab stop, arrows select', async ({ page }) => {
     await openShowcase(page);
     await openCategory(page, 'Controls');
-    const free = page.getByRole('radio', { name: 'Free plan' });
+    const free = page.getByRole('radio', { name: /^Free/ });
     const group = page.getByRole('radiogroup').filter({ has: free });
     await expect(group).toHaveCount(1);
-    await expect(free).toHaveText(/Free plan/);
+    await expect(free).toHaveText(/Free/);
     expect(await tabStops(group)).toBe(1);
 
     await free.focus();
     await arrow(page, 'ArrowDown');
-    expect(await focusedName(page)).toMatch(/^Pro plan/);
-    await expect(page.getByRole('radio', { name: /Pro plan/ })).toBeChecked();
+    expect(await focusedName(page)).toMatch(/^Pro/);
+    await expect(page.getByRole('radio', { name: /^Pro/ })).toBeChecked();
   });
 
   test('tabs: one Tab stop, arrows move, the panel is labelled', async ({ page }) => {
@@ -142,11 +144,20 @@ test.describe('keyboard patterns', () => {
     await expect(bold).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test("a field's label focuses the field, as an HTML label does", async ({ page }) => {
+    await openShowcase(page);
+    await openCategory(page, 'Forms');
+    const label = page.getByText('Full name', { exact: true });
+    await label.scrollIntoViewIfNeeded();
+    await label.click();
+    await expect(page.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+  });
+
   test('checkbox and switch: Space flips the checked state', async ({ page }) => {
     await openShowcase(page);
     await openCategory(page, 'Forms');
-    const checkbox = page.getByRole('checkbox', { name: /Terms & Privacy/ });
-    const toggle = page.getByRole('switch', { name: 'Notify me' });
+    const checkbox = page.getByRole('checkbox', { name: /I agree to the terms/ });
+    const toggle = page.getByRole('switch', { name: 'Email me about new comments' });
 
     const before = await checkbox.getAttribute('aria-checked');
     await checkbox.focus();

@@ -1,4 +1,11 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type RefObject,
+} from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -6,6 +13,8 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { agentNameOf } from '../../lib/agent-control';
+import { useDisclosure } from '../../lib/disclosure';
 import { cn } from '../../lib/cn';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
@@ -21,6 +30,10 @@ const CollapsibleContext = createContext<CollapsibleContextValue>({
   toggle: () => {},
   disabled: false,
 });
+
+// The trigger's words, which name the disclosure for agents; a ref, so naming it
+// re-renders nothing. Not part of `useCollapsible`.
+const CollapsibleNameContext = createContext<RefObject<string | undefined> | null>(null);
 
 export function useCollapsible() {
   return useContext(CollapsibleContext);
@@ -53,22 +66,24 @@ function Collapsible({
   children,
   ...props
 }: CollapsibleProps) {
-  const [internalOpen, setInternalOpen] = useState(defaultOpen);
-  const isOpen = controlledOpen ?? internalOpen;
-
-  const toggle = useCallback(() => {
-    if (disabled) return;
-    const next = !isOpen;
-    setInternalOpen(next);
-    onOpenChange?.(next);
-  }, [disabled, isOpen, onOpenChange]);
+  const triggerName = useRef<string | undefined>(undefined);
+  const disclosure = useDisclosure({
+    open: controlledOpen,
+    defaultOpen,
+    onOpenChange,
+    disabled,
+    label: () => triggerName.current,
+  });
+  const { open: isOpen, toggle } = disclosure;
   const contextValue = useMemo(() => ({ isOpen, toggle, disabled }), [disabled, isOpen, toggle]);
 
   return (
     <CollapsibleContext.Provider value={contextValue}>
-      <View className={cn(className)} {...props}>
-        {children}
-      </View>
+      <CollapsibleNameContext.Provider value={triggerName}>
+        <View className={cn(className)} {...props}>
+          {children}
+        </View>
+      </CollapsibleNameContext.Provider>
     </CollapsibleContext.Provider>
   );
 }
@@ -81,6 +96,11 @@ function CollapsibleTrigger({
   ...props
 }: CollapsibleTriggerProps) {
   const { isOpen, toggle, disabled } = useContext(CollapsibleContext);
+  const triggerNameRef = useContext(CollapsibleNameContext);
+  const name = agentNameOf({ ...props, children });
+  useEffect(() => {
+    if (triggerNameRef) triggerNameRef.current = name;
+  }, [name, triggerNameRef]);
 
   const handlePress = (e: GestureResponderEvent) => {
     onPress?.(e);

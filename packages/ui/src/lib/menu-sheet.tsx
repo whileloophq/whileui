@@ -1,20 +1,21 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useId, useMemo, useState } from 'react';
 import {
-  Text,
   View,
   type GestureResponderEvent,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from '../components/text';
 import { Pressable, type PressableProps } from '../components/pressable';
 import { cn } from './cn';
+import { withoutClassOverrides } from './class-overrides';
 import { composeEventHandlers } from './compose-event-handlers';
 import { useFrostedSurface, type FrostedSurfaceProps } from './frosted-surface';
 import { useRovingFocus } from './roving-focus';
 import { OverlayBackdrop } from './overlay-backdrop';
 import { OverlayHost } from './overlay-host';
-import { shadowStyle, surfaceRadius, typographyStyle } from './recipes';
+import { shadowStyle, surfaceRadius, touchHitSlop, typographyStyle } from './recipes';
 import { useThemeColors } from './theme-colors';
 import { useVisualTokens } from './visual-tokens';
 
@@ -30,6 +31,8 @@ import { useVisualTokens } from './visual-tokens';
 interface MenuSheetContextValue {
   open: boolean;
   setOpen: (open: boolean) => void;
+  /** The trigger renders with this `nativeID`, and the sheet is named by it. */
+  triggerId?: string;
 }
 
 const MenuSheetContext = createContext<MenuSheetContextValue>({
@@ -39,7 +42,8 @@ const MenuSheetContext = createContext<MenuSheetContextValue>({
 
 export function MenuSheetRoot({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const value = useMemo(() => ({ open, setOpen }), [open]);
+  const triggerId = useId();
+  const value = useMemo(() => ({ open, setOpen, triggerId }), [open, triggerId]);
   return <MenuSheetContext.Provider value={value}>{children}</MenuSheetContext.Provider>;
 }
 
@@ -49,6 +53,11 @@ export function useMenuSheet() {
 
 export interface MenuSheetContentProps extends ViewProps, FrostedSurfaceProps {
   className?: string;
+  /**
+   * The menu's accessible name. Without it the menu is named by its trigger, unless the
+   * trigger was given its own `nativeID`.
+   */
+  label?: string;
 }
 
 const ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
@@ -59,10 +68,11 @@ export function MenuSheetContent({
   frosted = false,
   blurIntensity,
   blurTintToken,
+  label,
   style,
   ...props
 }: MenuSheetContentProps) {
-  const { open, setOpen } = useMenuSheet();
+  const { open, setOpen, triggerId } = useMenuSheet();
   const visual = useVisualTokens();
   const colors = useThemeColors();
   const frostedSurface = useFrostedSurface({
@@ -72,14 +82,19 @@ export function MenuSheetContent({
     defaultTintToken: 'popover',
     defaultBlurPreset: 'medium',
   });
+  const radius = surfaceRadius(visual, 'lg');
+  const edge = visual.borderWidthHairline;
   const contentStyle: StyleProp<ViewStyle> = [
-    {
-      borderTopLeftRadius: surfaceRadius(visual, 'lg'),
-      borderTopRightRadius: surfaceRadius(visual, 'lg'),
-      borderTopWidth: visual.borderWidthHairline,
-      borderLeftWidth: visual.borderWidthHairline,
-      borderRightWidth: visual.borderWidthHairline,
-    },
+    withoutClassOverrides(
+      {
+        borderTopLeftRadius: radius,
+        borderTopRightRadius: radius,
+        borderTopWidth: edge,
+        borderLeftWidth: edge,
+        borderRightWidth: edge,
+      },
+      className
+    ),
     shadowStyle(visual, colors, 'md'),
     frostedSurface.surfaceStyle,
     style,
@@ -92,6 +107,8 @@ export function MenuSheetContent({
   return (
     <OverlayHost
       open={open}
+      label={label}
+      labelledBy={triggerId}
       animationType="slide"
       onRequestClose={() => setOpen(false)}
       onShow={focusFirst}
@@ -124,19 +141,24 @@ export interface MenuSheetItemProps extends PressableProps {
 
 export function MenuSheetItem({ className, style, onPress, ...props }: MenuSheetItemProps) {
   const { setOpen } = useMenuSheet();
+
   const visual = useVisualTokens();
-  const tokenStyle: ViewStyle = {
-    borderRadius: visual.radiusSm,
-    minHeight: visual.touchTargetMinSize,
-    paddingHorizontal: visual.controlPaddingXSm,
-    paddingVertical: visual.controlPaddingYSm,
-  };
+  const tokenStyle = withoutClassOverrides<ViewStyle>(
+    {
+      borderRadius: visual.radiusSm,
+      minHeight: visual.touchTargetMinSize,
+      paddingHorizontal: visual.controlPaddingXSm,
+      paddingVertical: visual.controlPaddingYSm,
+    },
+    className
+  );
   return (
     <Pressable
       role="menuitem"
       focusIndicator="inset"
       className={cn('flex flex-row items-center active:bg-state-pressed', className)}
       style={(state) => [tokenStyle, typeof style === 'function' ? style(state) : style]}
+      hitSlop={touchHitSlop(visual.touchTargetMinSize)}
       {...props}
       // After the spread, so the menu always closes; a caller keeps it open with
       // `event.preventDefault()`.
@@ -181,7 +203,7 @@ export function MenuSheetSeparator({ className, style, ...props }: MenuSheetSepa
   return (
     <View
       className={cn('-mx-1 my-1 bg-border', className)}
-      style={[{ height: visual.borderWidthHairline }, style]}
+      style={[withoutClassOverrides({ height: visual.borderWidthHairline }, className), style]}
       {...props}
     />
   );

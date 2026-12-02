@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { Pressable } from '../../components/pressable';
+import { FieldTrigger } from '../../components/field-trigger';
 import { OverlayBackdrop } from '../../lib/overlay-backdrop';
 import { OverlayHost } from '../../lib/overlay-host';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,13 +8,16 @@ import { useUniwind } from 'uniwind';
 import { Calendar, type DateData } from 'react-native-calendars';
 import { Text } from '../../components/text';
 import { Button, ButtonText } from '../../components/button';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { fieldRecipe, surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
+import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
 import { CalendarHeader } from './calendar-header';
 import { useCalendarTheme, type CalendarTheme } from './use-calendar-theme';
+import { AgentHidden } from '../../lib/agent-control';
+import { AgentPickerDraft, agentDate, useAgentPicker } from './agent-picker';
 
 type MarkedDates = Record<
   string,
@@ -45,7 +48,7 @@ export interface DateRangePickerModalProps extends FrostedSurfaceProps {
   minDate?: string;
   /** Maximum selectable date YYYY-MM-DD */
   maxDate?: string;
-  /** Override calendar theme (RN color strings) */
+  /** Calendar colours to use in place of the theme's, as React Native colour strings. */
   theme?: CalendarTheme;
   /** Trigger element. If not provided, no trigger is rendered. */
   trigger?: React.ReactNode;
@@ -193,17 +196,38 @@ function DateRangePickerModalSession({
   return (
     <>
       {trigger ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleOpen}
-          className={cn('w-full flex-row items-center border-border bg-muted', className)}
-          style={fieldRecipe(visual, 'default')}
-        >
-          {trigger}
-        </Pressable>
+        // The picker registers itself with agents as a field they set; the button that opens
+        // it would be a second, nameless control for the same value.
+        <AgentHidden>
+          <FieldTrigger onPress={handleOpen} aria-expanded={open} className={className}>
+            {trigger}
+          </FieldTrigger>
+        </AgentHidden>
       ) : null}
 
-      <OverlayHost open={open} animationType="slide" onRequestClose={handleBackdropPress}>
+      <OverlayHost
+        open={open}
+        label={title}
+        animationType="slide"
+        onRequestClose={handleBackdropPress}
+      >
+        <AgentPickerDraft
+          kind="date-range-field"
+          label={title}
+          value={draftStart ? { start: draftStart, end: draftEnd ?? draftStart } : null}
+          onValueChange={(range) => {
+            setDraftStart(range?.start ?? null);
+            setDraftEnd(range?.end ?? null);
+          }}
+          parse={([start, end]) => {
+            const range = {
+              start: agentDate(start, title, minDate, maxDate),
+              end: agentDate(end, title, minDate, maxDate),
+            };
+            if (range.end < range.start) throw new Error(`"${title}" ends before it starts.`);
+            return range;
+          }}
+        />
         <View className="flex-1 justify-end" style={{ backgroundColor: colors.overlay }}>
           <OverlayBackdrop onDismiss={handleBackdropPress} />
           <View
@@ -269,6 +293,21 @@ function DateRangePickerModalSession({
 }
 
 export function DateRangePickerModal(props: DateRangePickerModalProps) {
+  const label = props.title ?? 'Select date range';
+  useAgentPicker({
+    kind: 'date-range-field',
+    label,
+    value: props.value,
+    onValueChange: props.onValueChange,
+    parse: ([start, end]) => {
+      const range = {
+        start: agentDate(start, label, props.minDate, props.maxDate),
+        end: agentDate(end, label, props.minDate, props.maxDate),
+      };
+      if (range.end < range.start) throw new Error(`"${label}" ends before it starts.`);
+      return range;
+    },
+  });
   const sessionKey = props.open ? 'open' : 'closed';
   return <DateRangePickerModalSession key={sessionKey} {...props} />;
 }
@@ -285,16 +324,13 @@ export function DateRangePickerTrigger({
 }) {
   const visual = useVisualTokens();
   return (
-    <View className={cn('flex-1 flex-row items-center min-w-0', className)}>
-      <Text
-        className={cn('flex-1', value ? 'text-foreground' : 'text-muted-foreground')}
-        style={typographyStyle(visual, 'body')}
-        numberOfLines={1}
-      >
-        {value ? formatRangeDisplay(value) : placeholder}
-      </Text>
-      <View className="ml-2 shrink-0 h-2 w-2 rotate-45 border-b-2 border-r-2 border-muted-foreground" />
-    </View>
+    <Text
+      className={cn(value ? 'text-foreground' : 'text-muted-foreground', className)}
+      style={withoutClassOverrides(typographyStyle(visual, 'body'), className)}
+      numberOfLines={1}
+    >
+      {value ? formatRangeDisplay(value) : placeholder}
+    </Text>
   );
 }
 

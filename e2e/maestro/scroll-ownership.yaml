@@ -19,12 +19,13 @@ name: Drawer and sheet keep one explicit scroll owner
 - tapOn:
     text: '.*Layout.*'
 
+# Scroll by the button's text: searching by its id stopped short of it in about half
+# the runs, with the button already at the bottom edge.
 - scrollUntilVisible:
     element:
-      id: 'open-sheet-test'
+      text: 'Open Sheet'
     direction: DOWN
-    visibilityPercentage: 50
-    waitToSettleTimeoutMs: 1000
+    centerElement: true
 - tapOn:
     id: 'open-sheet-test'
 - assertVisible: 'Settings'

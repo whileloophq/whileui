@@ -8,5 +8,14 @@
     "sourceMap": false,
     "declarationMap": false
   },
-  "exclude": ["node_modules", "dist", "src/test", "src/**/*.test.ts", "src/**/*.test.tsx"]
+  // The CLI is bundled to dist/cli.js by scripts/build-cli.mjs instead: tsc writes imports
+  // without file extensions, which Metro accepts and plain Node does not.
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/test",
+    "src/cli",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ]
 }

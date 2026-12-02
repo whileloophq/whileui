@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { View, type ViewProps, type TextProps } from 'react-native';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
@@ -98,7 +99,7 @@ function BadgeText({ className, variant: variantProp, style, ...props }: BadgeTe
   return (
     <Text
       className={cn(badgeTextVariants({ variant }), className)}
-      style={[typographyStyle(visual, 'caption'), style]}
+      style={[withoutClassOverrides(typographyStyle(visual, 'caption'), className), style]}
       {...props}
     />
   );

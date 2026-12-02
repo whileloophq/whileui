@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Modal, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import {
   Accordion,
   AccordionContent,
@@ -63,6 +63,7 @@ import {
   MenubarSeparator,
   MenubarTrigger,
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
   Select,
@@ -73,6 +74,7 @@ import {
   SelectValue,
   Sheet,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   Skeleton,
   Spinner,
@@ -81,117 +83,181 @@ import {
   TabsList,
   TabsTrigger,
   Text,
+  Toast,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  useIconColors,
   useToast,
 } from '@thewhileloop/whileui';
-import { Section } from '../ui';
+import { Section, Sections } from '../ui';
+import { StudioMembers } from './studio-members';
 
 export function OverlaysTab() {
   const { toast } = useToast();
+  const colors = useIconColors();
   const [overlaySheetOpen, setOverlaySheetOpen] = useState(false);
   const [overlaySiblingDeleteOpen, setOverlaySiblingDeleteOpen] = useState(false);
   const [nestedOpen, setNestedOpen] = useState(false);
   const [nestedRegion, setNestedRegion] = useState<SelectOption | undefined>(undefined);
   const [submitFailed, setSubmitFailed] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const restore = useCallback(() => setArchived(false), []);
 
   return (
-    <View>
-      <Section title="Feedback" subtitle="Alerts, toasts, skeleton, and spinners">
-        <Alert className="flex-row items-start">
-          <Text className="text-foreground font-bold text-lg mr-3">💡</Text>
-          <View className="flex-1">
-            <AlertTitle>Design tokens</AlertTitle>
-            <AlertDescription>
-              Customize every component by editing global.css — no code changes needed.
-            </AlertDescription>
-          </View>
+    <Sections>
+      <Section
+        title="Notices"
+        subtitle="Inline status with one quiet rule; announced only when one appears"
+        span="full"
+      >
+        <Alert
+          variant="info"
+          className="border-b"
+          icon={<Feather aria-hidden name="info" size={18} color={colors.info} />}
+        >
+          <AlertTitle>Your trial ends in 3 days</AlertTitle>
+          <AlertDescription>Choose a plan to keep your projects and history.</AlertDescription>
+        </Alert>
+        <Alert
+          variant="success"
+          className="border-b"
+          icon={<Feather aria-hidden name="check-circle" size={18} color={colors.success} />}
+        >
+          <AlertTitle>Changes published</AlertTitle>
+          <AlertDescription>The latest version is now visible to everyone.</AlertDescription>
+        </Alert>
+        <Alert
+          variant="warning"
+          className="border-b"
+          icon={<Feather aria-hidden name="alert-triangle" size={18} color={colors.warning} />}
+        >
+          <AlertTitle>Payment needs attention</AlertTitle>
+          <AlertDescription>
+            Update the card before the subscription renews on December 2.
+          </AlertDescription>
         </Alert>
         {submitFailed ? (
           // Appears after an action, so it is announced; the alert above is not.
-          <Alert variant="destructive" announce>
+          <Alert
+            variant="destructive"
+            announce
+            className="border-b"
+            icon={<Feather aria-hidden name="x-circle" size={18} color={colors.destructive} />}
+          >
             <AlertTitle>Could not save</AlertTitle>
             <AlertDescription>Check your connection and try again.</AlertDescription>
           </Alert>
         ) : null}
-        <Button variant="outline" onPress={() => setSubmitFailed((failed) => !failed)}>
-          <ButtonText>{submitFailed ? 'Clear the error' : 'Submit with an error'}</ButtonText>
+        <Button
+          variant="outline"
+          className="self-start"
+          onPress={() => setSubmitFailed((failed) => !failed)}
+        >
+          <ButtonText>{submitFailed ? 'Dismiss the error' : 'Save offline'}</ButtonText>
         </Button>
+      </Section>
+
+      <Section title="Toasts" subtitle="Word of something done out of sight, and a way to it">
         <View className="flex-row flex-wrap gap-2">
           <Button
             variant="outline"
-            onPress={() =>
-              toast({
-                title: 'Saved successfully',
-                description: 'Your changes have been applied.',
-              })
-            }
+            onPress={() => toast({ title: 'Link copied', description: 'Anyone with it can view.' })}
           >
-            <ButtonText>Toast</ButtonText>
+            <ButtonText>Copy link</ButtonText>
           </Button>
           <Button
             variant="outline"
             onPress={() =>
               toast({
-                title: 'Deployed!',
-                description: 'Your app is now live.',
+                title: 'Invoice sent to Ana Lima',
                 variant: 'success',
+                action: { label: 'View', onPress: () => toast({ title: 'Invoice #1042 opened' }) },
               })
             }
           >
-            <ButtonText>Success</ButtonText>
+            <ButtonText>Send invoice</ButtonText>
           </Button>
           <Button
-            variant="destructive"
+            variant="outline"
             onPress={() =>
               toast({
-                title: 'Build failed',
-                description: 'Check the error logs.',
+                title: 'Upload failed',
+                description: 'studio-tour.mov is over 25 MB.',
                 variant: 'destructive',
+                action: { label: 'Retry', onPress: () => toast({ title: 'Uploading again' }) },
               })
             }
           >
-            <ButtonText>Error</ButtonText>
+            <ButtonText>Upload video</ButtonText>
           </Button>
         </View>
-        <View className="flex-row gap-4 items-center">
-          <Spinner size="sm" />
-          <Spinner size="lg" className="text-primary" />
-        </View>
-        <View className="flex-row items-center gap-4">
-          <Skeleton className="h-12 w-12 rounded-full" />
-          <View className="gap-2 flex-1">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </View>
-        </View>
-        <View className="flex-row gap-6 mt-4">
-          <View className="flex-1">
-            <Text className="mb-2 text-xs text-muted-foreground">pulse</Text>
-            <Skeleton variant="pulse" className="h-16 w-full rounded-lg" />
-          </View>
-          <View className="flex-1">
-            <Text className="mb-2 text-xs text-muted-foreground">shimmer</Text>
-            <Skeleton variant="shimmer" className="h-16 w-full rounded-lg" />
-          </View>
-        </View>
+        {/* A toast set in the page under the thread it is about, and left there until
+            the reader acts on it: no timer, an Undo, and a way to dismiss it. */}
+        {archived ? (
+          <Toast
+            toast={{
+              id: 'archived',
+              title: 'Thread archived',
+              description: '“Venue for the spring launch” moved to Archive.',
+              duration: 0,
+              action: { label: 'Undo', onPress: () => toast({ title: 'Thread restored' }) },
+            }}
+            onDismiss={restore}
+          />
+        ) : (
+          <Button variant="outline" className="self-start" onPress={() => setArchived(true)}>
+            <ButtonText>Archive thread</ButtonText>
+          </Button>
+        )}
       </Section>
 
-      <Section title="Overlays" subtitle="Dialogs, popovers, and menus">
+      <Section title="Loading" subtitle="A spinner for a wait, skeletons for a layout on its way">
+        <Card>
+          <CardContent className="gap-4">
+            <View className="flex-row items-center gap-3">
+              <Spinner size="sm" accessibilityLabel="Syncing" />
+              <Text variant="label">Syncing 12 files…</Text>
+            </View>
+            <View className="flex-row items-center gap-4">
+              <Skeleton className="h-12 w-12 rounded-full" />
+              <View className="flex-1 gap-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </View>
+            </View>
+            <View className="flex-row gap-4">
+              <View className="flex-1 gap-2">
+                <Text variant="caption">Pulse</Text>
+                <Skeleton variant="pulse" className="h-16 w-full rounded-lg" />
+              </View>
+              <View className="flex-1 gap-2">
+                <Text variant="caption">Shimmer</Text>
+                <Skeleton variant="shimmer" className="h-16 w-full rounded-lg" />
+              </View>
+            </View>
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section title="Dialogs" subtitle="A focused task, and a confirmation before something final">
         <View className="flex-row flex-wrap gap-2">
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="outline">
-                <ButtonText>Dialog</ButtonText>
+                <ButtonText>Rename project</ButtonText>
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Edit Profile</DialogTitle>
-                <DialogDescription>Update your display name and bio.</DialogDescription>
+                <DialogTitle>Rename project</DialogTitle>
+                <DialogDescription>Everyone on the team sees the new name.</DialogDescription>
               </DialogHeader>
-              <Input placeholder="Display name" className="my-4" />
+              <Input
+                defaultValue="Spring launch"
+                accessibilityLabel="Project name"
+                className="my-4"
+              />
               <DialogFooter>
                 <DialogClose asChild>
                   <Button>
@@ -205,70 +271,82 @@ export function OverlaysTab() {
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive">
-                <ButtonText>Delete</ButtonText>
+                <ButtonText>Delete project</ButtonText>
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete workspace?</AlertDialogTitle>
+                <AlertDialogTitle>Delete Spring launch?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This will permanently remove all data. This action cannot be undone.
+                  Its boards and files go too. This cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction>Delete</AlertDialogAction>
+                <AlertDialogAction variant="destructive">Delete</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+        </View>
+      </Section>
 
+      <Section
+        title="Sheets"
+        subtitle="A full screen with a system confirm above it, and a sheet holding other overlays"
+      >
+        <View className="flex-row flex-wrap gap-2">
           <Button variant="outline" onPress={() => setOverlaySheetOpen(true)}>
-            <ButtonText>Sheet + native confirm</ButtonText>
+            <ButtonText>Order details</ButtonText>
           </Button>
 
-          <Modal
-            visible={overlaySheetOpen}
-            animationType="slide"
-            presentationStyle="fullScreen"
-            onRequestClose={() => setOverlaySheetOpen(false)}
-          >
-            {/* `className` does nothing on react-native-safe-area-context's SafeAreaView —
-                it is a native view Uniwind does not wrap. Styling goes on a child. */}
-            <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-              <View className="flex-1 bg-background p-4">
-                <View className="flex-row justify-between items-center mb-6">
-                  <Text className="text-lg font-semibold text-foreground">Fullscreen sheet</Text>
-                  <Button variant="ghost" onPress={() => setOverlaySheetOpen(false)}>
-                    <ButtonText>Close</ButtonText>
-                  </Button>
+          <Sheet open={overlaySheetOpen} onOpenChange={setOverlaySheetOpen} maxHeight="full">
+            <SheetHeader title="Order 4821" description="Two items · arriving Thursday" />
+            <SheetContent>
+              <View className="gap-3">
+                {[
+                  ['Tenmoku tall cup', '$38.00'],
+                  ['Celadon rice bowl', '$42.00'],
+                  ['Delivery', '$4.20'],
+                ].map(([item, price]) => (
+                  <View key={item} className="flex-row justify-between border-b border-border pb-3">
+                    <Text className="text-foreground">{item}</Text>
+                    <Text className="text-muted-foreground">{price}</Text>
+                  </View>
+                ))}
+                <View className="flex-row justify-between">
+                  <Text variant="title">Total</Text>
+                  <Text variant="title">$84.20</Text>
                 </View>
-                <Text className="text-sm text-muted-foreground mb-4">
-                  Sibling AlertDialog uses presentation=&quot;native&quot; so confirm appears above
-                  this Modal.
+                <Text variant="caption">
+                  Paid with the card ending 4417. Cancel before it ships and the full amount comes
+                  back within five days.
                 </Text>
-                <Button variant="destructive" onPress={() => setOverlaySiblingDeleteOpen(true)}>
-                  <ButtonText>Delete item</ButtonText>
-                </Button>
               </View>
-            </SafeAreaView>
-          </Modal>
+            </SheetContent>
+            <SheetFooter>
+              <Button variant="destructive" onPress={() => setOverlaySiblingDeleteOpen(true)}>
+                <ButtonText>Cancel order</ButtonText>
+              </Button>
+            </SheetFooter>
+          </Sheet>
 
           <AlertDialog open={overlaySiblingDeleteOpen} onOpenChange={setOverlaySiblingDeleteOpen}>
             <AlertDialogContent presentation="native">
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete item?</AlertDialogTitle>
+                <AlertDialogTitle>Cancel order 4821?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Uses the system alert so it stacks above the sheet Modal.
+                  You will be refunded within five days.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>Keep order</AlertDialogCancel>
                 <AlertDialogAction
+                  variant="destructive"
                   onPress={() =>
-                    toast({ title: 'Deleted', description: 'Confirmed from native alert.' })
+                    toast({ title: 'Order cancelled', description: 'Refund on its way.' })
                   }
                 >
-                  Delete
+                  Cancel order
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -278,14 +356,11 @@ export function OverlaysTab() {
               return focus to — the case the overlay contract names. */}
           {!nestedOpen && (
             <Button variant="outline" onPress={() => setNestedOpen(true)}>
-              <ButtonText>Nested overlays</ButtonText>
+              <ButtonText>Manage regions</ButtonText>
             </Button>
           )}
           <Sheet open={nestedOpen} onOpenChange={setNestedOpen} maxHeight="half">
-            <SheetHeader
-              title="Nested overlays"
-              description="A Select and a confirmation inside one sheet."
-            />
+            <SheetHeader title="Regions" description="Choose where to deploy, or remove one." />
             <SheetContent>
               <Select value={nestedRegion} onValueChange={setNestedRegion}>
                 <SelectTrigger className="w-full">
@@ -326,40 +401,67 @@ export function OverlaysTab() {
               </Dialog>
             </SheetContent>
           </Sheet>
+        </View>
+      </Section>
 
+      <Section
+        title="Studio members"
+        subtitle="Sheets you type in, with their buttons kept above the keyboard"
+      >
+        <Card>
+          <CardContent>
+            <StudioMembers />
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section
+        title="Popovers and menus"
+        subtitle="Anchored to what opened them; a long press opens one too"
+      >
+        <View className="flex-row flex-wrap gap-2">
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="secondary">
-                <ButtonText>Popover</ButtonText>
+                <ButtonText>Share</ButtonText>
               </Button>
             </PopoverTrigger>
             <PopoverContent>
-              <Text className="font-medium text-foreground">Layer Settings</Text>
-              <Text className="text-sm text-muted-foreground mt-2">
-                Adjust opacity, blend mode, and dimensions.
+              <Text className="font-medium text-foreground">Share this board</Text>
+              <Text className="mt-2 text-sm text-muted-foreground">
+                Anyone with the link can view. Only members can edit.
               </Text>
+              <PopoverClose asChild>
+                <Button
+                  size="sm"
+                  className="mt-3 self-start"
+                  onPress={() =>
+                    toast({ title: 'Link copied', description: 'Anyone with it can view.' })
+                  }
+                >
+                  <ButtonText>Copy link</ButtonText>
+                </Button>
+              </PopoverClose>
             </PopoverContent>
           </Popover>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="outline">
-                <ButtonText>Tooltip</ButtonText>
+              <Button variant="outline" size="icon" accessibilityLabel="Keyboard shortcuts">
+                <Feather name="command" size={16} color={colors.foreground} />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Long press to preview</TooltipContent>
+            <TooltipContent>Press ⌘K to search</TooltipContent>
           </Tooltip>
-        </View>
 
-        <View className="flex-row flex-wrap gap-2 mt-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
-                <ButtonText>Menu</ButtonText>
+                <ButtonText>Workspace</ButtonText>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuLabel>Workspace</DropdownMenuLabel>
+              <DropdownMenuLabel>Acme Studio</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onPress={() => toast({ title: 'Settings' })}>
                 <Text className="text-foreground">Settings</Text>
@@ -370,51 +472,54 @@ export function OverlaysTab() {
               <DropdownMenuItem onPress={() => toast({ title: 'Billing' })}>
                 <Text className="text-foreground">Billing</Text>
               </DropdownMenuItem>
-              <DropdownMenuItem onPress={() => toast({ title: 'API Keys' })}>
-                <Text className="text-foreground">API Keys</Text>
+              <DropdownMenuItem onPress={() => toast({ title: 'API keys' })}>
+                <Text className="text-foreground">API keys</Text>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <ContextMenu>
-            <ContextMenuTrigger>
-              <View className="border border-dashed border-border p-6 rounded-xl items-center justify-center bg-muted/20">
-                <Text className="text-muted-foreground text-sm">Long press for context menu</Text>
-              </View>
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuItem>
-                <Text className="text-foreground">Copy</Text>
-              </ContextMenuItem>
-              <ContextMenuItem>
-                <Text className="text-foreground">Paste</Text>
-              </ContextMenuItem>
-              <ContextMenuItem>
-                <Text className="text-foreground">Delete</Text>
-              </ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
         </View>
+
+        <ContextMenu>
+          <ContextMenuTrigger accessibilityLabel="Are we still on for Friday?">
+            <View className="self-start rounded-xl rounded-bl-sm bg-muted px-4 py-3">
+              <Text className="text-foreground">Are we still on for Friday?</Text>
+              <Text variant="caption">Long press to reply or copy</Text>
+            </View>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem>
+              <Text className="text-foreground">Reply</Text>
+            </ContextMenuItem>
+            <ContextMenuItem>
+              <Text className="text-foreground">Copy</Text>
+            </ContextMenuItem>
+            <ContextMenuItem>
+              <Text className="text-foreground">Delete</Text>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       </Section>
 
-      <OverlayDisclosureDemos />
+      {disclosureSection()}
 
-      <OverlayDataDisplayDemos />
-    </View>
+      {peopleAndMediaSection()}
+    </Sections>
   );
 }
 
-function OverlayDisclosureDemos() {
+/** A plain function, not a component: `Sections` must see the `Section` it returns. */
+function disclosureSection() {
   return (
-    <Section title="Disclosure" subtitle="Accordions, collapsibles, and tabs">
+    <Section title="Disclosure" subtitle="Questions that open, a list that expands, and tabs">
       <Accordion type="single" collapsible>
         <AccordionItem value="item-1">
           <AccordionTrigger>
-            <Text className="text-foreground font-medium">Is it fully native?</Text>
+            <Text className="text-foreground font-medium">Do bookings reach my calendar?</Text>
           </AccordionTrigger>
           <AccordionContent>
             <Text className="text-muted-foreground">
-              Yes. Every component renders native Views, Text, and Pressables — no web views.
+              Yes. Each booking lands in your phone&apos;s calendar within a minute, with the
+              client&apos;s notes attached.
             </Text>
           </AccordionContent>
         </AccordionItem>
@@ -424,17 +529,18 @@ function OverlayDisclosureDemos() {
           </AccordionTrigger>
           <AccordionContent>
             <Text className="text-muted-foreground">
-              Yes. All design tokens live in global.css — change one file to redesign everything.
+              Yes. Pick your colours and a typeface and upload a logo; the booking page and every
+              email it sends follow them.
             </Text>
           </AccordionContent>
         </AccordionItem>
         <AccordionItem value="item-3">
           <AccordionTrigger>
-            <Text className="text-foreground font-medium">Does it support dark mode?</Text>
+            <Text className="text-foreground font-medium">What if a client cancels?</Text>
           </AccordionTrigger>
           <AccordionContent>
             <Text className="text-muted-foreground">
-              Yes. Use the theme toggle above to see every component adapt instantly.
+              Up to a day before, they are refunded in full. After that you decide, class by class.
             </Text>
           </AccordionContent>
         </AccordionItem>
@@ -449,9 +555,9 @@ function OverlayDisclosureDemos() {
         <CollapsibleContent className="overflow-hidden">
           <View className="gap-2 mt-3">
             {[
-              '34 headless components',
-              '31 pre-built blocks',
-              'Full theming via design tokens',
+              'Unlimited bookings and clients',
+              'Card and wallet payments',
+              'Reminders by email and text',
             ].map((item) => (
               <View key={item} className="flex-row items-center gap-2 p-2.5 bg-muted rounded-lg">
                 <Text className="text-sm text-foreground">{item}</Text>
@@ -472,16 +578,16 @@ function OverlayDisclosureDemos() {
         <TabsContent value="preview">
           <Card>
             <CardHeader>
-              <CardTitle>Welcome back</CardTitle>
-              <CardDescription>Your workspace is ready.</CardDescription>
+              <CardTitle>Book a class</CardTitle>
+              <CardDescription>Print works · wheel throwing, Saturdays at 11</CardDescription>
             </CardHeader>
             <CardContent className="gap-3">
               <Label>Email</Label>
-              <Input placeholder="you@company.com" />
+              <Input placeholder="you@example.com" />
             </CardContent>
             <CardFooter>
               <Button className="w-full">
-                <ButtonText>Continue</ButtonText>
+                <ButtonText>Book a place</ButtonText>
               </Button>
             </CardFooter>
           </Card>
@@ -491,7 +597,7 @@ function OverlayDisclosureDemos() {
             <CardContent className="py-6">
               <Text className="text-sm text-muted-foreground font-medium">
                 {
-                  '<Card>\n  <CardHeader>\n    <CardTitle>Welcome back</CardTitle>\n  </CardHeader>\n  <CardContent>\n    <Input placeholder="..." />\n  </CardContent>\n</Card>'
+                  'Paste this where the button should appear on your site:\n\n<script src="https://book.example.com/embed.js"\n  data-studio="print-works"></script>'
                 }
               </Text>
             </CardContent>
@@ -502,38 +608,49 @@ function OverlayDisclosureDemos() {
   );
 }
 
-function OverlayDataDisplayDemos() {
+function peopleAndMediaSection() {
   return (
-    <Section title="Data Display" subtitle="Avatars, aspect ratios, and hover cards">
-      <View className="flex-row gap-3 items-center">
-        {['WU', 'JD', 'MK'].map((initials) => (
-          <Avatar key={initials}>
-            <AvatarFallback>{initials}</AvatarFallback>
-          </Avatar>
-        ))}
-        <View className="w-28">
-          <AspectRatio ratio={16 / 9}>
-            <View className="flex-1 bg-muted rounded-lg items-center justify-center">
-              <Text className="text-xs text-muted-foreground">16:9</Text>
-            </View>
-          </AspectRatio>
+    <Section
+      title="People and media"
+      subtitle="Avatars, a fixed aspect ratio, and a profile on hover"
+    >
+      <View className="flex-row items-center gap-3">
+        <View className="flex-row">
+          {['ML', 'JD', 'SK'].map((initials, index) => (
+            <Avatar
+              key={initials}
+              className={
+                index > 0 ? '-ml-3 border-2 border-background' : 'border-2 border-background'
+              }
+            >
+              <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+          ))}
         </View>
+        <Text variant="caption">Maya, Jon and Sam are editing</Text>
+      </View>
+      <View className="w-48">
+        <AspectRatio ratio={16 / 9}>
+          <View className="flex-1 justify-end rounded-lg bg-muted p-2">
+            <Text variant="caption">Spring launch · cover</Text>
+          </View>
+        </AspectRatio>
       </View>
       <HoverCard>
         <HoverCardTrigger asChild>
-          <Button variant="link">
-            <ButtonText>@whileui (Hover/Press)</ButtonText>
+          <Button variant="link" className="self-start">
+            <ButtonText>@maya.lin</ButtonText>
           </Button>
         </HoverCardTrigger>
         <HoverCardContent>
           <View className="flex-row gap-3">
             <Avatar>
-              <AvatarFallback>WU</AvatarFallback>
+              <AvatarFallback>ML</AvatarFallback>
             </Avatar>
             <View className="flex-1">
-              <Text className="text-sm font-semibold text-foreground">@whileui</Text>
+              <Text className="text-sm font-semibold text-foreground">Maya Lin</Text>
               <Text className="text-sm text-muted-foreground">
-                Beautiful, accessible native components for React Native.
+                Product designer at Acme Studio. Leads the spring launch.
               </Text>
             </View>
           </View>

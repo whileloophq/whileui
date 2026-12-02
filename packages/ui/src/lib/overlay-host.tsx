@@ -8,8 +8,20 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Modal, Platform, View, type ModalProps, type ViewInstance } from 'react-native';
+import {
+  Keyboard,
+  Modal,
+  Platform,
+  TextInput,
+  View,
+  type HostInstance,
+  type ModalProps,
+  type ViewInstance,
+} from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
+import { AgentLayerContext } from './agent-control';
+import { openAgentLayer } from '../core/agent-registry';
+import { focusedField } from './keyboard-lift';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
 
 type PortalContainer = React.ComponentProps<typeof PopoverPrimitive.Portal>['container'];
@@ -22,17 +34,43 @@ interface OverlayHostValue {
   hostName: string;
   container: PortalContainer;
   register: (overlay: NestedOverlay) => () => void;
+  titleId: string;
+  registerTitle: () => () => void;
 }
 
 const OverlayHostContext = createContext<OverlayHostValue | null>(null);
 
-export interface OverlayHostProps extends Pick<
-  ModalProps,
-  'animationType' | 'onShow' | 'onDismiss'
-> {
+/** What a surface opened over a form does with the field that was focused behind it. */
+export interface OverlayFocusProps {
+  /**
+   * iOS and Android: once the overlay has closed, focus the text field that was focused
+   * when it opened, keyboard and all, as after a sheet opened mid-form. The field is
+   * released as the overlay opens either way. The web keeps the browser's own focus
+   * handling. @default false
+   */
+  returnFocus?: boolean;
+}
+
+export interface OverlayHostProps
+  extends Pick<ModalProps, 'animationType' | 'onShow' | 'onDismiss'>, OverlayFocusProps {
   open: boolean;
+  /**
+   * The overlay's accessible name when nothing inside it is a title. A title rendered with
+   * `useOverlayTitleId` names the overlay itself, and wins over this.
+   */
+  label?: string;
+  /**
+   * The id of an element outside the overlay that names it, such as the trigger that
+   * opened it. Used when there is neither a title nor a `label`.
+   */
+  labelledBy?: string;
   /** Android back and web Escape. Omit for a host that only closes from inside. */
   onRequestClose?: () => void;
+  /**
+   * True while the overlay animates out with `open` still true. Agents stop reaching the
+   * controls inside, as a person can no longer reach them. @default false
+   */
+  closing?: boolean;
   children: React.ReactNode;
 }
 
@@ -63,13 +101,51 @@ const escapeKeyTarget =
  */
 export function OverlayHost({
   open,
+  label,
+  labelledBy,
   onRequestClose,
+  closing = false,
   children,
   animationType,
   onShow,
   onDismiss,
+  returnFocus = false,
 }: OverlayHostProps) {
+  // An open overlay is the layer agents reach; it shuts as soon as the overlay starts
+  // closing, while its exit animation still shows it.
+  const layer = useId();
+  // The field released as the overlay opened, for `returnFocus` once it has gone.
+  const behindRef = useRef<HostInstance | null>(null);
+  const released = useReleaseFocusBehind(open, behindRef);
+  const giveFocusBack = useCallback(() => {
+    const field = behindRef.current;
+    behindRef.current = null;
+    if (returnFocus && field) TextInput.State.focusTextInput(field);
+  }, [returnFocus]);
+  // Focused once the Modal has gone, the field brings its keyboard back. iOS says when that
+  // is; elsewhere it is by the next frame.
+  useEffect(() => {
+    if (open || Platform.OS === 'ios') return;
+    const frame = requestAnimationFrame(giveFocusBack);
+    return () => cancelAnimationFrame(frame);
+  }, [open, giveFocusBack]);
+  const reachable = open && released && !closing;
+  useEffect(() => (reachable ? openAgentLayer(layer) : undefined), [layer, reachable]);
+  // The keyboard leaves with the overlay, not after its exit animation has unmounted the
+  // field that held it.
+  useEffect(() => {
+    if (!reachable) return;
+    return () => {
+      if (focusedField()) Keyboard.dismiss();
+    };
+  }, [reachable]);
   const hostName = useId();
+  const titleId = useId();
+  const [titled, setTitled] = useState(0);
+  const registerTitle = useCallback(() => {
+    setTitled((count) => count + 1);
+    return () => setTitled((count) => count - 1);
+  }, []);
   const nested = useRef<NestedOverlay[]>([]);
   const consumedByNested = useRef(false);
   const [container, setContainer] = useState<PortalContainer>(undefined);
@@ -110,11 +186,26 @@ export function OverlayHost({
     setContainer(node as unknown as PortalContainer);
   }, []);
 
-  const value = useMemo(() => ({ hostName, container, register }), [hostName, container, register]);
+  const value = useMemo(
+    () => ({ hostName, container, register, titleId, registerTitle }),
+    [hostName, container, register, titleId, registerTitle]
+  );
+
+  // The web Modal is the element assistive technology lands on (`role="dialog"`), and it
+  // passes these through. Point at the title only while one is mounted, so the reference
+  // never dangles. React Native's own Modal ignores props it does not know.
+  const name =
+    titled > 0
+      ? { 'aria-labelledby': titleId }
+      : label
+        ? { 'aria-label': label }
+        : labelledBy
+          ? { 'aria-labelledby': labelledBy }
+          : undefined;
 
   return (
     <Modal
-      visible={open}
+      visible={open && released}
       transparent
       animationType={animationType}
       presentationStyle="overFullScreen"
@@ -122,14 +213,54 @@ export function OverlayHost({
       navigationBarTranslucent
       onRequestClose={requestClose}
       onShow={onShow}
-      onDismiss={onDismiss}
+      onDismiss={() => {
+        giveFocusBack();
+        onDismiss?.();
+      }}
+      {...(name as Partial<ModalProps> | undefined)}
     >
       <OverlayHostContext.Provider value={value}>
-        {children}
+        <AgentLayerContext.Provider value={layer}>{children}</AgentLayerContext.Provider>
         {Platform.OS === 'web' ? <View ref={attachContainer} /> : <PortalHost name={hostName} />}
       </OverlayHostContext.Provider>
     </Modal>
   );
+}
+
+/**
+ * Holds an overlay back for one frame while it blurs the field focused behind it. The
+ * Modal's window takes the keyboard, and a field still focused when it was presented came
+ * back after it closed: on iOS with its caret and focus ring but no keyboard, while typing
+ * still went into it. Blurring as the Modal mounts was too late, since iOS had already
+ * noted the field to give focus back to. Nothing looks focused behind an overlay or after
+ * it unless the overlay was asked to `returnFocus`; the field is kept in `behindRef` for that.
+ * Returns whether the overlay may show.
+ */
+function useReleaseFocusBehind(
+  open: boolean,
+  behindRef: React.RefObject<HostInstance | null>
+): boolean {
+  const [holding, setHolding] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    // Closed within the frame: nothing is held for the next opening.
+    setHolding(open && focusedField() !== null);
+  }
+  // Opened with nothing focused: drop a field kept from an earlier opening. This runs
+  // before the effect below blurs the field.
+  useEffect(() => {
+    if (open && !focusedField()) behindRef.current = null;
+  }, [open, behindRef]);
+  useEffect(() => {
+    if (!holding) return;
+    const field = focusedField();
+    behindRef.current = field;
+    if (field) TextInput.State.blurTextInput(field);
+    const frame = requestAnimationFrame(() => setHolding(false));
+    return () => cancelAnimationFrame(frame);
+  }, [holding, behindRef]);
+  return !holding;
 }
 
 /** Portal props for content rendered inside the nearest host. An explicit `portalHost` wins. */
@@ -140,6 +271,17 @@ export function useOverlayPortalTarget(portalHost?: string): {
   const host = useContext(OverlayHostContext);
   if (portalHost !== undefined) return { hostName: portalHost };
   return { hostName: host?.hostName, container: host?.container };
+}
+
+/**
+ * For an overlay's title: the id to render it with (`nativeID`), which also makes it the
+ * overlay's accessible name. Outside a host it returns undefined and does nothing.
+ */
+export function useOverlayTitleId(): string | undefined {
+  const host = useContext(OverlayHostContext);
+  const registerTitle = host?.registerTitle;
+  useEffect(() => registerTitle?.(), [registerTitle]);
+  return host?.titleId;
 }
 
 /** Lets the nearest host close this overlay before itself while `open` is true. */

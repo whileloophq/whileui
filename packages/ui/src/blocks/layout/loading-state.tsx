@@ -4,6 +4,7 @@ import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 
 export interface LoadingStateProps extends ViewProps {
   /** Read by assistive technology as the spinner's name; shown under it when given. */
@@ -24,7 +25,10 @@ export function LoadingState({
   return (
     <View
       className={cn('items-center justify-center', className)}
-      style={[{ paddingVertical: surfacePadding(visual, 'lg') }, style]}
+      style={[
+        withoutClassOverrides({ paddingVertical: surfacePadding(visual, 'lg') }, className),
+        style,
+      ]}
       {...props}
     >
       <Spinner size={size} accessibilityLabel={label ?? 'Loading'} />

@@ -1,5 +1,5 @@
 import { Text } from 'react-native';
-import { fireEvent, render, screen } from '../../test/render';
+import { act, fireEvent, render, screen } from '../../test/render';
 import { FormModalScreen } from './form-modal-screen';
 
 describe('FormModalScreen', () => {
@@ -36,5 +36,70 @@ describe('FormModalScreen', () => {
     );
     expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  });
+
+  // Save called `void onSave()`: nothing showed it was saving, and a second tap saved twice.
+  it('holds Save busy and Cancel disabled while a returned save runs, and saves once', async () => {
+    let finish!: () => void;
+    const onSave = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    await render(
+      <FormModalScreen title="New expense" onClose={jest.fn()} onSave={onSave}>
+        <Text>Amount</Text>
+      </FormModalScreen>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeBusy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    // Save's own spinner says it; a strip under the header pushed the form down.
+    expect(screen.queryByText('Saving...')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('can be saved again after a save that failed', async () => {
+    const onSave = jest.fn(() => Promise.reject(new Error('Offline')));
+    await render(
+      <FormModalScreen title="New expense" onClose={jest.fn()} onSave={onSave}>
+        <Text>Amount</Text>
+      </FormModalScreen>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  // Cancel on a half-filled expense threw it away without a word.
+  it('asks before Cancel discards unsaved input, and keeps it on "Keep editing"', async () => {
+    const onClose = jest.fn();
+    await render(
+      <FormModalScreen title="New group" onClose={onClose} onSave={jest.fn()} dirty>
+        <Text>Name</Text>
+      </FormModalScreen>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes at once when nothing would be lost', async () => {
+    const onClose = jest.fn();
+    await render(
+      <FormModalScreen title="New group" onClose={onClose} dirty={false}>
+        <Text>Name</Text>
+      </FormModalScreen>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

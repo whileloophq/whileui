@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms" [pressed]
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,30 +15,66 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: Form Controls FormField, Input, NumericInput, LabeledField, and compact composition Work Email
-- textbox "Work Email":
+- text: Components
+- heading "Forms" [level=1]
+- text: Fields, date and time pickers, and the modal scaffold a form lives in.
+- heading "Account" [level=2]
+- text: Fields Return moves through, a hint, and a message when one is wrong Full name
+- textbox "Full name":
+  - /placeholder: Ama Mensah
+- text: Work email
+- textbox "Work email":
   - /placeholder: you@company.com
-- text: We'll send invoices and account alerts to this email. Weight
-- textbox "Weight": /\d+\.\d+/
+- text: Invoices and account alerts go here. Job title
+- textbox "Job title":
+  - /placeholder: Studio manager
+- heading "Numbers" [level=2]
+- text: Steppers, a unit, and a field with its own slots Body weight
+- textbox "Body weight": /\d+\.\d+/
 - text: kg
 - button "Decrease value": −
 - button "Increase value": +
-- text: Supports prefix/suffix slots and optional steppers. Monthly Budget 
-- textbox "Monthly Budget": /\d+/
-- text: USD Used for alerts and spending caps Notes
-- textbox "Notes":
-  - /placeholder: Write something great...
+- text: Used to estimate the calories a workout burns. Monthly budget 
+- textbox "Monthly budget": /\d+/
+- text: /USD You get an alert at \d+% of it/
+- heading "Kiln share" [level=2]
+- text: The firing a fee pays for, the amount in its currency, and each share Firing
+- button "Glaze Cone 6 · Thursday"
+- text: Fee EUR
+- textbox "Firing fee in EUR":
+  - /placeholder: "0.00"
+- text: Split four ways between the members on the shelf.
+- heading "New expense" [level=2]
+- text: Search, a labelled choice, and free text
 - textbox "Search groups"
-- text: Type two letters; the query waits for a pause. Group
-- button "Group, Just for me"
-- text: Nobody else sees an expense that is just for you.
-- checkbox "Terms & Privacy You can change this later in settings."
-- switch "Notify me" [checked]
-- text: Date Picker Modal Compact trigger opens bottom sheet with calendar
+- text: Results wait until you pause typing. Group
+- combobox "Group, Just for me"
+- text: Nobody else sees an expense that is just for you. What was it for?
+- textbox "What was it for?":
+  - /placeholder: Dinner at Kikunoi, split four ways
+- heading "Home studio" [level=2]
+- text: Suggestions that narrow as you type Home studio city
+- combobox "Home studio city"
+- text: We show classes near this city.
+- heading "Piece log" [level=2]
+- text: Tags you type, pick or take back Glazes on this bowl Celadon
+- button "Remove Celadon"
+- text: Shino
+- button "Remove Shino"
+- combobox "Glazes on this bowl"
+- text: Return or a comma adds one; your own recipes count too.
+- heading "Consent" [level=2]
+- text: A checkbox and a switch, each one labelled row
+- checkbox "I agree to the terms and privacy policy You can change this later in settings."
+- switch "Email me about new comments" [checked]
+- heading "Pick a date" [level=2]
+- text: A compact field that opens a calendar sheet
 - button "Pick a date"
-- text: Time Picker Modal Hour and minute wheels in the same sheet
+- heading "Pick a time" [level=2]
+- text: Hour and minute wheels in the same sheet
 - button "Pick a time"
-- text: Date Picker Inline Embedded calendar for forms or dashboards
+- heading "Calendar" [level=2]
+- text: A calendar set into the page
 - button "Previous month"
 - text: /June \d+/
 - button "Next month"
@@ -69,7 +108,9 @@
 - button /Sunday \d+ June \d+/
 - button /Monday \d+ June \d+/
 - button /Tuesday \d+ June \d+/
-- text: Date Range Picker Modal Select start and end dates with period marking
+- heading "Trip dates" [level=2]
+- text: A start and an end, with the days between marked
 - button "Pick date range"
-- text: Form Modal Screen Modal scaffold for forms with header, loading, and saving states
-- button "Open Form Modal"
+- heading "Edit in a modal" [level=2]
+- text: A form screen with its own header, and loading and saving states Noor Haddad noor@example.com
+- button "Edit profile"

@@ -29,7 +29,7 @@ test.describe('keyboard operation', () => {
     await page.getByRole('button', { name: 'Overlays' }).focus();
     await page.keyboard.press('Enter');
 
-    await expect(page.getByRole('button', { name: 'Sheet + native confirm' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Order details' })).toBeVisible();
   });
 
   test('Tab reaches the categories in the order they render', async ({ page }) => {
@@ -53,7 +53,7 @@ test.describe('keyboard operation', () => {
     }
 
     // Focus order follows document order: the header chrome, then the categories.
-    expect(reached).toEqual(['Open menu', 'Change theme', 'All Components', 'Controls']);
+    expect(reached).toEqual(['Open menu', 'Change theme', 'Choose a look', 'All Components']);
   });
 });
 
@@ -111,8 +111,8 @@ test('Checkbox and Switch show a focus indicator', async ({ page }) => {
   await openCategory(page, 'Forms');
 
   for (const [role, name] of [
-    ['checkbox', /Terms & Privacy/],
-    ['switch', /Notify me/],
+    ['checkbox', /I agree to the terms/],
+    ['switch', /Email me about new comments/],
   ] as const) {
     const control = page.getByRole(role, { name });
     await control.focus();

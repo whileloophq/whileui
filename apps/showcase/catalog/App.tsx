@@ -1,46 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StatusBar, StyleSheet, View } from 'react-native';
+import { LogBox, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useUniwind } from 'uniwind';
-import { Feather } from '@expo/vector-icons';
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-  PlusJakartaSans_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
+import MaskedView from '@react-native-masked-view/masked-view';
+import { BlurView } from 'expo-blur';
+import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { KeyboardDockScreen } from './keyboard-dock-screen';
 import { FabScreen } from './fab-screen';
 import {
   cn,
   DrawerMenu,
-  focusRing,
-  FontProvider,
+  type DrawerMenuProps,
   KeyboardAwareScrollView,
   MotionProvider,
   PortalHost,
-  SplashScreen,
+  registerEdgeFadeMask,
+  registerFrostedBlurView,
   Text,
-  ThemeBridge,
-  type ThemeBridgeAdapter,
-  type ThemeMode,
   ToastContainer,
   ToastProvider,
   useIconColors,
-  useThemeBridge,
 } from '@thewhileloop/whileui';
+import { installAgentBridge } from '@thewhileloop/whileui/agent';
 import './global.css';
-import { ThemedBackdrop } from './shell/backdrop';
-import {
-  type CategoryKey,
-  CategoryStrip,
-  categories,
-  createShowcaseDrawerSections,
-  toDrawerItem,
-} from './shell/categories';
+import { BrandMark, Wordmark } from './shell/brand';
+import { type CategoryKey, categories, createShowcaseDrawerSections } from './shell/categories';
+import { CategoryNav } from './shell/category-nav';
+import { useLayout } from './shell/layout';
+import { type ChromeAction, useLookShell } from './shell/shells';
+import { CatalogThemeProvider, useCatalogTheme } from './shell/theme';
+import { ThemePicker } from './shell/theme-picker';
+import { THEME_FONTS } from './themes/fonts';
 import { triggerHaptic } from './ui';
 // One file per category, in the order the catalog lists them.
 import { PrimitivesTab } from './tabs/primitives';
@@ -55,33 +45,29 @@ import { ProfileBlocksTab } from './tabs/profile';
 import { ListsBlocksTab } from './tabs/lists';
 import { CommerceBlocksTab } from './tabs/commerce';
 
+// The native splash is the only one: it stays up until the first look's fonts are in, and
+// the catalog's first frame replaces it.
 void ExpoSplashScreen.preventAutoHideAsync();
 
-const showcaseThemeStore: { mode: ThemeMode | null } = { mode: null };
+// Real blur behind glass on iOS and Android. The web keeps the library's CSS backdrop blur,
+// which takes the theme's saturation; expo-blur's web view does not.
+if (Platform.OS !== 'web') registerFrostedBlurView(BlurView);
+// Scrolling rows fade themselves over every look's backdrop: paint, glass, flowers. The web
+// fades them with CSS and needs no mask.
+if (Platform.OS !== 'web') registerEdgeFadeMask(MaskedView);
 
-const showcaseThemeAdapter: ThemeBridgeAdapter = {
-  loadThemeMode: async () => showcaseThemeStore.mode,
-  saveThemeMode: async (mode) => {
-    showcaseThemeStore.mode = mode;
-  },
-};
+// Lets an agent read and operate the controls built on WhileUI's behaviors. Development
+// only; the browser suite's export opts in with EXPO_PUBLIC_AGENT_BRIDGE.
+if (__DEV__ || process.env.EXPO_PUBLIC_AGENT_BRIDGE === '1') installAgentBridge();
 
-const SHOWCASE_FONT_MAP = {
-  'font-normal': 'PlusJakartaSans_400Regular',
-  'font-medium': 'PlusJakartaSans_500Medium',
-  'font-semibold': 'PlusJakartaSans_600SemiBold',
-  'font-bold': 'PlusJakartaSans_700Bold',
-  'font-extrabold': 'PlusJakartaSans_800ExtraBold',
-};
+// The Layout screen's error-boundary demo throws on purpose; a debug build would cover the
+// boundary's fallback with React Native's red error screen. Only that one message is hidden.
+LogBox.ignoreLogs(['The October report could not be read.']);
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts({
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
-    PlusJakartaSans_800ExtraBold,
-  });
+  // The default look's fonts load before the first paint; another look loads its own
+  // the first time it is chosen.
+  const [fontsLoaded, fontError] = useFonts(THEME_FONTS.paper.sources);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -95,14 +81,14 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <FontProvider value={SHOWCASE_FONT_MAP}>
+      <CatalogThemeProvider>
         <MotionProvider>
           <ToastProvider>
             <AppContent />
             <PortalHost />
           </ToastProvider>
         </MotionProvider>
-      </FontProvider>
+      </CatalogThemeProvider>
     </SafeAreaProvider>
   );
 }
@@ -111,19 +97,16 @@ type ShowcaseDemoScreen = 'keyboard' | 'fab' | null;
 
 function ShowcaseCategoryContent({
   activeKey,
-  themeMode,
-  onThemeModeChange,
   onOpenKeyboardScreen,
   onOpenFabScreen,
 }: {
   activeKey: CategoryKey;
-  themeMode: ThemeMode;
-  onThemeModeChange: (mode: ThemeMode) => void;
   onOpenKeyboardScreen: () => void;
   onOpenFabScreen: () => void;
 }) {
+  const { mode, setMode } = useCatalogTheme();
   const content: Partial<Record<CategoryKey, React.ReactNode>> = {
-    primitives: <PrimitivesTab themeMode={themeMode} onThemeModeChange={onThemeModeChange} />,
+    primitives: <PrimitivesTab themeMode={mode} onThemeModeChange={setMode} />,
     controls: <ControlsTab onOpenFabScreen={onOpenFabScreen} />,
     overlays: <OverlaysTab />,
     forms: <FormsBlocksTab />,
@@ -137,247 +120,173 @@ function ShowcaseCategoryContent({
   return content[activeKey] ?? content.primitives;
 }
 
+/** The drawer every screen of the catalog shares: the mark, the version and the categories. */
+function CatalogDrawer(
+  props: Pick<DrawerMenuProps, 'open' | 'onOpenChange' | 'sections' | 'value' | 'onValueChange'>
+) {
+  return (
+    <DrawerMenu
+      {...props}
+      header={
+        <View className="flex-row items-center gap-3">
+          <BrandMark />
+          <View>
+            <Wordmark />
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              React Native, Expo and the web
+            </Text>
+          </View>
+        </View>
+      }
+      footer={
+        <Text className="text-center text-xs text-muted-foreground">
+          Every screen here is built only from the library.
+        </Text>
+      }
+    />
+  );
+}
+
 function AppContent() {
-  const { theme } = useUniwind();
   const insets = useSafeAreaInsets();
-  const {
-    mode: themeMode,
-    setMode: setThemeMode,
-    cycleMode,
-  } = useThemeBridge({
-    adapter: showcaseThemeAdapter,
-    initialMode: 'system',
-  });
-  const [showSplash, setShowSplash] = useState(true);
+  const { wide } = useLayout();
+  const { mode, scheme, cycleMode } = useCatalogTheme();
+  const shell = useLookShell();
   const [activeTab, setActiveTab] = useState<CategoryKey>('primitives');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [demoScreen, setDemoScreen] = useState<ShowcaseDemoScreen>(null);
   const colors = useIconColors();
+  const statusBar = <StatusBar barStyle={scheme === 'light' ? 'dark-content' : 'light-content'} />;
+  const category = categories.find((item) => item.key === activeTab) ?? categories[0];
 
-  if (showSplash) {
-    return (
-      <SafeAreaProvider>
-        <View style={{ flex: 1 }} className="bg-background">
-          <ThemedBackdrop />
-          <StatusBar barStyle={theme === 'light' ? 'dark-content' : 'light-content'} />
-          <SplashScreen
-            logo={
-              <View className="h-24 w-24 rounded-3xl bg-primary items-center justify-center">
-                <Feather name="zap" size={48} color={colors.primaryForeground} />
-              </View>
-            }
-            appName="WhileUI"
-            tagline="Beautiful native components"
-            variant="scale"
-            duration={1500}
-            showLoading
-            onAnimationComplete={() => {
-              setTimeout(() => setShowSplash(false), 800);
-            }}
-          />
-        </View>
-      </SafeAreaProvider>
-    );
-  }
+  const actions: ChromeAction[] = [
+    {
+      label: 'Open menu',
+      icon: 'menu',
+      testID: 'open-menu-test',
+      onPress: () => {
+        triggerHaptic('light');
+        setDrawerOpen(true);
+      },
+    },
+    {
+      label: 'Change theme',
+      icon: mode === 'system' ? 'monitor' : scheme === 'light' ? 'moon' : 'sun',
+      onPress: () => {
+        triggerHaptic('medium');
+        cycleMode();
+      },
+    },
+    {
+      label: 'Choose a look',
+      icon: 'aperture',
+      testID: 'choose-look-test',
+      onPress: () => {
+        triggerHaptic('light');
+        setPickerOpen(true);
+      },
+    },
+  ];
 
-  if (activeTab === 'chat') {
-    return (
-      <SafeAreaProvider>
-        <ThemeBridge mode={themeMode} adapter={showcaseThemeAdapter} />
-        <View style={{ flex: 1 }} className="bg-background">
-          <ThemedBackdrop />
-          <StatusBar barStyle={theme === 'light' ? 'dark-content' : 'light-content'} />
-          <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-            <ChatBlocksTab
-              onBack={() => {
-                triggerHaptic('light');
-                setActiveTab('primitives');
-              }}
-              onMenuPress={() => {
-                triggerHaptic('light');
-                setDrawerOpen(true);
-              }}
-              colors={colors}
-            />
-          </SafeAreaView>
-          <ToastContainer position="top" />
-          <DrawerMenu
-            open={drawerOpen}
-            onOpenChange={setDrawerOpen}
-            sections={[
-              {
-                title: 'Back',
-                items: [
-                  {
-                    key: 'components',
-                    label: 'Back to Showcase',
-                    icon: <Feather name="arrow-left" size={20} color={colors.muted} />,
-                  },
-                ],
-              },
-              {
-                title: 'Other Blocks',
-                items: categories
-                  .filter((category) => category.key !== 'chat')
-                  .map((category) => toDrawerItem(category, activeTab, colors)),
-              },
-            ]}
-            value={activeTab}
-            onValueChange={(key) => {
-              setActiveTab(key as CategoryKey);
-              setDrawerOpen(false);
-            }}
-            header={
-              <View className="flex-row items-center gap-3">
-                <View className="w-10 h-10 rounded-xl bg-primary items-center justify-center">
-                  <Text className="text-primary-foreground font-bold">W</Text>
-                </View>
-                <View>
-                  <Text className="font-bold text-foreground text-lg">WhileUI</Text>
-                  <Text className="text-xs text-muted-foreground">v1.0</Text>
-                </View>
-              </View>
-            }
-            footer={
-              <Text className="text-xs text-muted-foreground text-center">
-                Built with ❤️ for React Native
-              </Text>
-            }
-          />
-        </View>
-      </SafeAreaProvider>
-    );
-  }
+  const selectCategory = (key: CategoryKey) => {
+    triggerHaptic('selection');
+    setActiveTab(key);
+    setDrawerOpen(false);
+  };
 
   return (
-    <SafeAreaProvider>
-      <ThemeBridge mode={themeMode} adapter={showcaseThemeAdapter} />
-      <View style={{ flex: 1 }} className="bg-background">
-        <ThemedBackdrop />
-        <StatusBar barStyle={theme === 'light' ? 'dark-content' : 'light-content'} />
-        <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-          <View className="flex-1 web:max-w-4xl web:w-full web:self-center">
-            <View className="px-5 pt-4 pb-2">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-3">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Open menu"
-                    testID="open-menu-test"
-                    onPress={() => {
-                      triggerHaptic('light');
-                      setDrawerOpen(true);
-                    }}
-                    className={cn(
-                      'w-10 h-10 rounded-xl bg-muted items-center justify-center active:opacity-70',
-                      focusRing
-                    )}
-                  >
-                    <Feather name="menu" size={20} color={colors.foreground} />
-                  </Pressable>
-                  <View>
-                    <Text className="text-3xl font-bold text-foreground">WhileUI</Text>
-                    <Text className="text-base text-muted-foreground">
-                      Beautiful native components
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Change theme"
-                  onPress={() => {
-                    triggerHaptic('medium');
-                    cycleMode();
-                  }}
-                  className={cn(
-                    'w-10 h-10 rounded-xl bg-secondary items-center justify-center active:opacity-70',
-                    focusRing
-                  )}
-                >
-                  <Feather
-                    name={themeMode === 'system' ? 'monitor' : theme === 'light' ? 'moon' : 'sun'}
-                    size={18}
-                    color={colors.foreground}
-                  />
-                </Pressable>
-              </View>
-            </View>
+    <View style={{ flex: 1 }} className="bg-background">
+      {shell.Backdrop ? <shell.Backdrop /> : null}
+      {statusBar}
+      <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
+        {/* The chrome: the wordmark, then its buttons, first in document order so Tab
+              reaches them in the order they are drawn, before the categories. */}
+        <shell.Chrome wide={wide} actions={actions} />
 
-            <View className="mt-3 mb-3">
-              <CategoryStrip
-                activeKey={activeTab}
-                colors={colors}
-                onSelect={(key) => {
-                  triggerHaptic('selection');
-                  setActiveTab(key);
-                }}
-              />
-            </View>
-
-            {/* Every tab has text fields, so the tab scrolls a focused one above the
-                keyboard. A plain ScrollView left them under it. */}
-            <KeyboardAwareScrollView
-              className="bg-transparent"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
-              <View
-                style={{
-                  paddingBottom: Math.max(40, insets.bottom + 24),
-                  paddingHorizontal: 20,
-                  flexGrow: 1,
-                }}
-              >
-                <ShowcaseCategoryContent
+        <View className="flex-1 flex-row">
+          {wide ? (
+            <View className={cn('w-60', shell.railClassName)}>
+              <shell.NavFrame rail>
+                <CategoryNav
                   activeKey={activeTab}
-                  themeMode={themeMode}
-                  onThemeModeChange={setThemeMode}
-                  onOpenKeyboardScreen={() => setDemoScreen('keyboard')}
-                  onOpenFabScreen={() => setDemoScreen('fab')}
+                  onSelect={selectCategory}
+                  orientation="vertical"
+                  skin={shell.nav}
                 />
-              </View>
-            </KeyboardAwareScrollView>
-          </View>
-        </SafeAreaView>
-        <ToastContainer position="top" />
-
-        <DrawerMenu
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-          sections={createShowcaseDrawerSections(activeTab, colors)}
-          value={activeTab}
-          onValueChange={(key) => {
-            setActiveTab(key as CategoryKey);
-            setDrawerOpen(false);
-          }}
-          header={
-            <View className="flex-row items-center gap-3">
-              <View className="w-10 h-10 rounded-xl bg-primary items-center justify-center">
-                <Text className="text-primary-foreground font-bold">W</Text>
-              </View>
-              <View>
-                <Text className="font-bold text-foreground text-lg">WhileUI</Text>
-                <Text className="text-xs text-muted-foreground">v1.0</Text>
-              </View>
+              </shell.NavFrame>
             </View>
-          }
-          footer={
-            <Text className="text-xs text-muted-foreground text-center">
-              Built with ❤️ for React Native
-            </Text>
-          }
-        />
-        {demoScreen === 'keyboard' ? (
-          <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} className="bg-background">
-            <KeyboardDockScreen onClose={() => setDemoScreen(null)} />
+          ) : null}
+
+          <View className="flex-1">
+            {wide ? null : (
+              <shell.NavFrame rail={false}>
+                <CategoryNav
+                  activeKey={activeTab}
+                  onSelect={selectCategory}
+                  orientation="horizontal"
+                  skin={shell.nav}
+                />
+              </shell.NavFrame>
+            )}
+
+            {activeTab === 'chat' ? (
+              // A conversation fills the page and scrolls itself, its composer at the foot.
+              <ChatBlocksTab wide={wide} />
+            ) : (
+              /* Every tab has text fields, so the tab scrolls a focused one above the
+                  keyboard. A plain ScrollView left them under it. */
+              <KeyboardAwareScrollView
+                key={activeTab}
+                className="bg-transparent"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ flexGrow: 1 }}
+              >
+                <View
+                  // Two sections to a row on a wide screen (`Sections`), so the column can be wide.
+                  className={wide ? 'w-full max-w-[1240px]' : undefined}
+                  style={{
+                    paddingBottom: Math.max(40, insets.bottom + 24),
+                    paddingHorizontal: wide ? 48 : 20,
+                    flexGrow: 1,
+                  }}
+                >
+                  <shell.Cover category={category} wide={wide} />
+                  <ShowcaseCategoryContent
+                    activeKey={activeTab}
+                    onOpenKeyboardScreen={() => setDemoScreen('keyboard')}
+                    onOpenFabScreen={() => setDemoScreen('fab')}
+                  />
+                  {shell.footer ? (
+                    <Text className="mt-6 text-sm text-foreground/60">{shell.footer}</Text>
+                  ) : null}
+                </View>
+              </KeyboardAwareScrollView>
+            )}
           </View>
-        ) : null}
-        {demoScreen === 'fab' ? (
-          <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} className="bg-background">
-            <FabScreen onClose={() => setDemoScreen(null)} />
-          </View>
-        ) : null}
-      </View>
-    </SafeAreaProvider>
+        </View>
+      </SafeAreaView>
+      {shell.Overlay ? <shell.Overlay /> : null}
+      <ToastContainer />
+
+      <CatalogDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        sections={createShowcaseDrawerSections(activeTab, colors)}
+        value={activeTab}
+        onValueChange={(key) => selectCategory(key as CategoryKey)}
+      />
+      <ThemePicker open={pickerOpen} onOpenChange={setPickerOpen} />
+      {demoScreen === 'keyboard' ? (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} className="bg-background">
+          <KeyboardDockScreen onClose={() => setDemoScreen(null)} />
+        </View>
+      ) : null}
+      {demoScreen === 'fab' ? (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} className="bg-background">
+          <FabScreen onClose={() => setDemoScreen(null)} />
+        </View>
+      ) : null}
+    </View>
   );
 }

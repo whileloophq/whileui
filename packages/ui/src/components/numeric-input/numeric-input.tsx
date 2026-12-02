@@ -1,24 +1,34 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useComposedRefs } from '@rn-primitives/hooks';
 import {
   Platform,
-  Text,
   TextInput,
   View,
   type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
+import { Text } from '../text';
+import { withoutClassOverrides } from '../../lib/class-overrides';
+import { SINGLE_LINE_FIELD } from '../../lib/single-line-field';
 import { cn } from '../../lib/cn';
-import { useFieldFont } from '../../lib/font-context';
+import { type ResolvedFont, useFieldFont } from '../../lib/font-context';
 import { focusFieldWrapper } from '../../lib/focus-ring';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { Pressable } from '../pressable';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { textCursorColors, typographyStyle } from '../../lib/recipes';
+import { textCursorColors, touchHitSlop, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { webAutofillField } from '../../lib/web-autofill';
-import { fieldAccessibilityProps, useFormFieldState } from '../form-field/form-field';
+import { useAgentControl } from '../../lib/agent-control';
+import {
+  fieldAccessibilityProps,
+  isCallerNamed,
+  useLabelledField,
+  useFormFieldState,
+} from '../form-field/form-field';
+import { useHoldToRepeat } from '../../lib/hold-to-repeat';
 
 const numericInputVariants = tv({
   base: 'w-full flex-row items-center border-border bg-muted',
@@ -129,27 +139,30 @@ function useNumericInputModel({
   onValueChange,
   onBlur,
 }: NumericInputModelOptions) {
-  const [internalText, setInternalText] = useState(() => toInputText(defaultValue));
+  // What the person typed, kept even when controlled: "24." and "24.50" are both 24.5 on
+  // the way to being typed, and rebuilding the text from the number would drop the point
+  // and the trailing zero. The owner's value wins as soon as it reads differently.
+  const [draft, setDraft] = useState(() => toInputText(value ?? defaultValue));
   const isControlled = value !== undefined;
-  const textValue = isControlled ? toInputText(value) : internalText;
+  const textValue = isControlled && parseNumericText(draft) !== value ? toInputText(value) : draft;
   const currentValue = useMemo(() => parseNumericText(textValue), [textValue]);
 
   const applyNumericValue = useCallback(
     (nextValue: number | null) => {
       const clamped = nextValue === null ? null : clampValue(nextValue, min, max);
-      if (!isControlled) setInternalText(toInputText(clamped));
+      setDraft(toInputText(clamped));
       onValueChange?.(clamped);
     },
-    [isControlled, max, min, onValueChange]
+    [max, min, onValueChange]
   );
 
   const handleTextChange = useCallback(
     (nextText: string) => {
       if (!/^-?\d*(?:[.,]\d*)?$/.test(nextText)) return;
-      if (!isControlled) setInternalText(nextText);
+      setDraft(nextText);
       onValueChange?.(parseNumericText(nextText));
     },
-    [isControlled, onValueChange]
+    [onValueChange]
   );
 
   const handleBlur = useCallback<NonNullable<TextInputProps['onBlur']>>(
@@ -171,6 +184,8 @@ function useNumericInputModel({
 
   return {
     textValue,
+    currentValue,
+    applyNumericValue,
     handleTextChange,
     handleBlur,
     nudge,
@@ -185,18 +200,26 @@ function numericInputTextStyle(
   visual: ReturnType<typeof useVisualTokens>,
   size: NumericInputSize,
   unstyled: boolean,
-  font: { fontFamily: string } | undefined,
-  style: TextInputProps['style']
+  font: ResolvedFont | undefined,
+  style: TextInputProps['style'],
+  inputClassName: string | undefined
 ) {
+  // `inputClassName` sets the figure's own size and padding: an amount field can be large.
   const base = {
-    ...typographyStyle(visual, size === 'compact' ? 'caption' : 'label'),
+    ...withoutClassOverrides(
+      {
+        ...typographyStyle(visual, size === 'compact' ? 'caption' : 'label'),
+        paddingVertical:
+          size === 'compact' ? visual.controlPaddingYSm : visual.controlPaddingYDefault,
+        paddingHorizontal: unstyled ? 0 : visual.controlPaddingXDefault,
+      },
+      inputClassName
+    ),
     ...font,
-    paddingVertical: size === 'compact' ? visual.controlPaddingYSm : visual.controlPaddingYDefault,
-    paddingHorizontal: unstyled ? 0 : visual.controlPaddingXDefault,
   };
   return Platform.OS === 'web'
     ? [{ ...base, width: '100%' as const, minWidth: 0 }, style]
-    : [base, style];
+    : [base, style, SINGLE_LINE_FIELD];
 }
 
 function NumericAffix({
@@ -223,6 +246,8 @@ interface NumericStepperButtonProps {
   label: string;
   symbol: string;
   size: number;
+  /** The space between the two steppers. */
+  gap: number;
   radius: number;
   model: ReturnType<typeof useNumericInputModel>;
   visual: ReturnType<typeof useVisualTokens>;
@@ -234,19 +259,24 @@ function NumericStepperButton({
   label,
   symbol,
   size,
+  gap,
   radius,
   model,
   visual,
 }: NumericStepperButtonProps) {
+  // Held, it keeps stepping, faster after a second, as a phone's steppers do.
+  const hold = useHoldToRepeat({ onStep: () => model.nudge(delta), disabled: !enabled });
   return (
     <Pressable
       className="shrink-0 items-center justify-center bg-secondary"
       feedback="default"
       disabledFeedback="subtle"
       style={{ width: size, height: size, borderRadius: radius }}
-      onPress={() => model.nudge(delta)}
+      {...hold}
       disabled={!enabled}
-      hitSlop={4}
+      // Up and down to the touch minimum; sideways only to meet the other stepper halfway,
+      // so a touch between them never lands on both.
+      hitSlop={{ ...touchHitSlop(size), left: Math.floor(gap / 2), right: Math.floor(gap / 2) }}
       accessibilityLabel={label}
     >
       <Text className="font-medium text-foreground" style={typographyStyle(visual, 'body')}>
@@ -283,6 +313,7 @@ function NumericSteppers({
         label="Decrease value"
         symbol="−"
         size={size}
+        gap={inset}
         radius={radius}
         model={model}
         visual={visual}
@@ -293,6 +324,7 @@ function NumericSteppers({
         label="Increase value"
         symbol="+"
         size={size}
+        gap={inset}
         radius={radius}
         model={model}
         visual={visual}
@@ -332,7 +364,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
     const interaction = useInteractionTokens();
     const visual = useVisualTokens();
     const field = useFormFieldState();
-    const font = useFieldFont();
+    const font = useFieldFont(inputClassName);
     const effectiveEditable = editable ?? !field.disabled;
     const effectiveVariant = variant ?? (field.invalid ? 'error' : 'default');
     // The border is on the wrapper and the focus on the field inside it.
@@ -346,6 +378,36 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
       editable: effectiveEditable,
       onValueChange,
       onBlur,
+    });
+    const input = useRef<TextInputInstance>(null);
+    const composedRef = useComposedRefs(input, ref);
+    useLabelledField(input, { editable: effectiveEditable, named: isCallerNamed(props) });
+    const agentLabel = () =>
+      props['aria-label'] ?? props.accessibilityLabel ?? field.labelText ?? props.placeholder;
+    useAgentControl({
+      kind: 'number-field',
+      label: agentLabel,
+      read: () => ({
+        value: model.currentValue,
+        ...(min === undefined ? null : { min }),
+        ...(max === undefined ? null : { max }),
+        ...(effectiveEditable ? null : { readOnly: true }),
+      }),
+      actions: {
+        // Out of range is refused, not clamped, so the agent learns the field's bounds.
+        set: (input) => {
+          const name = agentLabel();
+          const field = name ? `"${name}"` : 'This field';
+          if (!effectiveEditable) throw new Error(`${field} is read-only.`);
+          if (input === null) return model.applyNumericValue(null);
+          const next = typeof input === 'number' ? input : Number(input);
+          if (!Number.isFinite(next)) throw new Error(`${field} takes a number or null.`);
+          if ((min !== undefined && next < min) || (max !== undefined && next > max)) {
+            throw new Error(`${field} takes ${min ?? '-∞'} to ${max ?? '∞'}.`);
+          }
+          model.applyNumericValue(next);
+        },
+      },
     });
     const controlHeight = size === 'compact' ? visual.controlHeightSm : visual.controlHeightDefault;
     // Steppers render as inset soft buttons, centered inside the field shell.
@@ -362,14 +424,17 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
           className
         )}
         style={[
-          {
-            // Definite height (not minHeight) so inner elements can center reliably.
-            height: controlHeight,
-            borderWidth: unstyled ? 0 : visual.borderWidthControl,
-            borderRadius: unstyled ? 0 : visual.radiusLg,
-            paddingLeft: !unstyled && prefix ? visual.controlPaddingXDefault : 0,
-            paddingRight: unstyled ? 0 : showSteppers ? stepInset : 0,
-          },
+          withoutClassOverrides(
+            {
+              // Definite height (not minHeight) so inner elements can center reliably.
+              height: controlHeight,
+              borderWidth: unstyled ? 0 : visual.borderWidthControl,
+              borderRadius: unstyled ? 0 : visual.radiusLg,
+              paddingLeft: !unstyled && prefix ? visual.controlPaddingXDefault : 0,
+              paddingRight: unstyled ? 0 : showSteppers ? stepInset : 0,
+            },
+            className
+          ),
           !effectiveEditable ? { opacity: interaction.disabledOpacity } : undefined,
         ]}
       >
@@ -378,18 +443,29 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
         </NumericAffix>
         <View
           className="min-w-0 flex-1"
+          // Inline on web as well as the classes. React Native Web applies a View's own
+          // defaults as classes too, and the cascade order between its sheet and
+          // Uniwind's is not ours to set; an inline style wins either way. The Select
+          // popover sizes itself inline for the same reason.
           style={Platform.OS === 'web' ? { minWidth: 0, flex: 1 } : undefined}
         >
           <TextInput
-            ref={ref}
+            ref={composedRef}
             {...fieldAccessibilityProps(field, props)}
             className={cn(
               numericInputTextVariants({ size }),
               'w-full web:outline-none',
               !unstyled && webAutofillField,
+              font.className
+            )}
+            style={numericInputTextStyle(
+              visual,
+              size,
+              unstyled,
+              font.style,
+              styleProp,
               inputClassName
             )}
-            style={numericInputTextStyle(visual, size, unstyled, font, styleProp)}
             value={model.textValue}
             onChangeText={model.handleTextChange}
             onFocus={(event) => {

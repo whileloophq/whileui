@@ -1,4 +1,5 @@
 import { useState } from 'react';
+// eslint-disable-next-line no-restricted-imports -- an iOS pageSheet keyboard probe, which no library overlay hosts; docs/stability.md cites it
 import { Modal, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ButtonText, Input, KeyboardAwareScrollView, Text } from '@thewhileloop/whileui';
@@ -44,6 +45,7 @@ export function KeyboardFormSheet() {
         visible={open}
         animationType="slide"
         presentationStyle="pageSheet"
+        aria-label="Delivery address"
         onRequestClose={() => setOpen(false)}
       >
         <SafeAreaProvider>

@@ -2,8 +2,9 @@ import { View, type ViewProps } from 'react-native';
 import { Text } from '../../components/text';
 import { Button, ButtonText } from '../../components/button';
 import { Badge, BadgeText } from '../../components/badge';
-import { Skeleton } from '../../components/skeleton';
+import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
 import { shadowStyle, surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
@@ -36,17 +37,20 @@ function PricingCardSkeleton({
 }) {
   const visual = useVisualTokens();
   return (
-    <View
+    <SkeletonGroup
       className={cn(
         'overflow-hidden',
         highlighted ? 'border-primary bg-card' : 'border-border bg-card',
         className
       )}
-      style={{
-        borderRadius: surfaceRadius(visual, 'xl'),
-        padding: surfacePadding(visual, 'lg'),
-        borderWidth: highlighted ? visual.borderWidthEmphasis : visual.borderWidthHairline,
-      }}
+      style={withoutClassOverrides(
+        {
+          borderRadius: surfaceRadius(visual, 'xl'),
+          padding: surfacePadding(visual, 'lg'),
+          borderWidth: highlighted ? visual.borderWidthEmphasis : visual.borderWidthHairline,
+        },
+        className
+      )}
     >
       <View className="mb-4 flex-row items-center justify-between">
         <Skeleton className="h-5 w-1/3 rounded-md" />
@@ -66,7 +70,7 @@ function PricingCardSkeleton({
         ))}
       </View>
       <Skeleton className="h-10 w-full rounded-lg" />
-    </View>
+    </SkeletonGroup>
   );
 }
 
@@ -103,11 +107,14 @@ export function PricingCard({
         className
       )}
       style={[
-        {
-          borderRadius: surfaceRadius(visual, 'xl'),
-          padding: surfacePadding(visual, 'lg'),
-          borderWidth: highlighted ? visual.borderWidthEmphasis : visual.borderWidthHairline,
-        },
+        withoutClassOverrides(
+          {
+            borderRadius: surfaceRadius(visual, 'xl'),
+            padding: surfacePadding(visual, 'lg'),
+            borderWidth: highlighted ? visual.borderWidthEmphasis : visual.borderWidthHairline,
+          },
+          className
+        ),
         highlighted ? shadowStyle(visual, colors, 'md') : null,
         style,
       ]}

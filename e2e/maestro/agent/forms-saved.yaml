@@ -1,0 +1,13 @@
+# Run by scripts/agent-native-check.mjs after the bridge has edited and saved the profile;
+# on its own it fails. It reads the screen independently of the bridge.
+appId: dev.whileloop.showcase
+---
+- assertVisible: "ana@studio.example"
+# The profile card sits at the foot of the Forms screen. iOS can read the card's lines as
+# one element, so the name is matched within it.
+- scrollUntilVisible:
+    element: ".*Ana Lima.*"
+    direction: DOWN
+    speed: 80
+    # An emulator scrolls a long screen slowly.
+    timeout: 60000

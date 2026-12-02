@@ -4,6 +4,8 @@ import { Card } from '../../components/card';
 import { Button, ButtonText } from '../../components/button';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
+import { usePendingAction } from '../../lib/pending-action';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 
@@ -12,7 +14,11 @@ export interface FeatureGateProps extends ViewProps {
   description: string;
   icon?: ReactNode;
   buttonLabel?: string;
-  onUpgrade?: () => void;
+  /**
+   * Draws the upgrade button. A returned promise keeps it busy until it settles; a
+   * rejection leaves it ready to try again. Show why it failed yourself.
+   */
+  onUpgrade?: () => void | Promise<void>;
   children?: ReactNode;
   className?: string;
 }
@@ -31,6 +37,8 @@ export function FeatureGate({
   const visual = useVisualTokens();
   const body = typographyStyle(visual, 'body');
   const label = typographyStyle(visual, 'label');
+  const { pending, run } = usePendingAction();
+  const upgrade = onUpgrade ? () => run('upgrade', onUpgrade) : undefined;
 
   if (!children) {
     return (
@@ -50,7 +58,7 @@ export function FeatureGate({
               {description}
             </Text>
           </View>
-          <Button onPress={onUpgrade} disabled={!onUpgrade}>
+          <Button onPress={upgrade} disabled={!onUpgrade} loading={pending !== null}>
             <ButtonText>{buttonLabel}</ButtonText>
           </Button>
         </View>
@@ -62,10 +70,13 @@ export function FeatureGate({
     <View
       className={cn('overflow-hidden border border-border', className)}
       style={[
-        {
-          borderRadius: surfaceRadius(visual, 'xl'),
-          borderWidth: visual.borderWidthHairline,
-        },
+        withoutClassOverrides(
+          {
+            borderRadius: surfaceRadius(visual, 'xl'),
+            borderWidth: visual.borderWidthHairline,
+          },
+          className
+        ),
         style,
       ]}
       {...props}
@@ -87,7 +98,7 @@ export function FeatureGate({
         <Text className="mt-1 text-center text-muted-foreground" style={label}>
           {description}
         </Text>
-        <Button className="mt-4" onPress={onUpgrade} disabled={!onUpgrade}>
+        <Button className="mt-4" onPress={upgrade} disabled={!onUpgrade} loading={pending !== null}>
           <ButtonText>{buttonLabel}</ButtonText>
         </Button>
       </View>

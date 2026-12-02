@@ -1,4 +1,9 @@
-export { BottomNav, type BottomNavItem, type BottomNavProps } from './bottom-nav';
+export {
+  BottomNav,
+  type BottomNavAction,
+  type BottomNavItem,
+  type BottomNavProps,
+} from './bottom-nav';
 export {
   FloatingBottomNav,
   type FloatingBottomNavItem,
@@ -20,3 +25,4 @@ export {
   type DrawerMenuSection,
   type DrawerMenuProps,
 } from './drawer-menu';
+export { SideNav, type SideNavProps } from './side-nav';

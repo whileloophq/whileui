@@ -1,15 +1,21 @@
-import { Image } from 'expo-image';
+import type { ImageProps } from 'expo-image';
 import { View } from 'react-native';
 import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { Badge, BadgeText } from '../../components/badge';
-import { Skeleton } from '../../components/skeleton';
+import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
+import { SmartImage } from '../media/smart-image';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 
 export interface ProductCardProps extends Omit<PressableProps, 'children'> {
-  imageUrl?: string;
+  /**
+   * The product's picture: a URL (`{ uri }`) or a bundled image (`require(...)`). Without
+   * one the frame stays an empty muted panel.
+   */
+  image?: ImageProps['source'];
   title: string;
   description?: string;
   price: string;
@@ -33,16 +39,19 @@ function ProductCardSkeleton({
   const visual = useVisualTokens();
   const isHorizontal = variant === 'horizontal';
   return (
-    <View
+    <SkeletonGroup
       className={cn(
         'overflow-hidden border border-border bg-card',
         isHorizontal ? 'flex-row' : 'flex-col',
         className
       )}
-      style={{
-        borderRadius: surfaceRadius(visual, 'xl'),
-        borderWidth: visual.borderWidthHairline,
-      }}
+      style={withoutClassOverrides(
+        {
+          borderRadius: surfaceRadius(visual, 'xl'),
+          borderWidth: visual.borderWidthHairline,
+        },
+        className
+      )}
     >
       <Skeleton className={cn(isHorizontal ? 'h-28 w-28' : 'aspect-square w-full rounded-none')} />
       <View
@@ -54,12 +63,12 @@ function ProductCardSkeleton({
         <Skeleton className="h-3 w-1/3 rounded-md" />
         <Skeleton className="h-5 w-1/4 rounded-md" />
       </View>
-    </View>
+    </SkeletonGroup>
   );
 }
 
 export function ProductCard({
-  imageUrl,
+  image,
   title,
   description,
   price,
@@ -82,10 +91,13 @@ export function ProductCard({
   }
 
   const label = typographyStyle(visual, 'label');
-  const surfaceStyle = {
-    borderRadius: surfaceRadius(visual, 'xl'),
-    borderWidth: visual.borderWidthHairline,
-  };
+  const surfaceStyle = withoutClassOverrides(
+    {
+      borderRadius: surfaceRadius(visual, 'xl'),
+      borderWidth: visual.borderWidthHairline,
+    },
+    className
+  );
 
   return (
     <Pressable
@@ -107,18 +119,10 @@ export function ProductCard({
           isHorizontal ? 'h-28 w-28' : 'aspect-square w-full'
         )}
       >
-        {imageUrl ? (
-          <Image source={{ uri: imageUrl }} className="h-full w-full" contentFit="cover" />
-        ) : (
-          <View className="items-center justify-center gap-2">
-            <View
-              className="h-10 w-10 bg-muted-soft items-center justify-center"
-              style={{ borderRadius: visual.radiusSm }}
-            >
-              <Text className="text-muted-foreground text-lg">📦</Text>
-            </View>
-          </View>
-        )}
+        {image ? (
+          // Decorative: the title beside it names the product.
+          <SmartImage source={image} alt="" radius="none" className="h-full w-full" />
+        ) : null}
         {badge && (
           <View className="absolute left-2 top-2">
             <Badge variant="destructive">

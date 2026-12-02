@@ -1,4 +1,5 @@
 import React, { type ReactElement } from 'react';
+import { Dimensions } from 'react-native';
 import { render, type RenderOptions } from '@testing-library/react-native';
 import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 import { PortalHost } from '@rn-primitives/portal';
@@ -9,6 +10,11 @@ export const TEST_METRICS: Metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
+
+// The window agrees with the safe-area frame: a phone. Jest's own default is a 750-point
+// window, which anything that changes layout at tablet width read as a tablet.
+const PHONE_WINDOW = { width: 390, height: 844, scale: 3, fontScale: 1 };
+Dimensions.set({ window: PHONE_WINDOW, screen: PHONE_WINDOW });
 
 function Providers({ children }: { children: React.ReactNode }) {
   return (

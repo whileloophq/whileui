@@ -1,32 +1,43 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Text, cn, focusRing, useMotionPolicy, useThemeColors } from '@thewhileloop/whileui';
-import { mono } from './fonts';
+import {
+  cn,
+  colorWithOpacity,
+  containerVariants,
+  focusRing,
+  Pressable,
+  Text,
+  useMotionPolicy,
+  useThemeColors,
+} from '@thewhileloop/whileui';
 
 export type IconName = keyof typeof Feather.glyphMap;
 
 /** Horizontal margin every screen aligns to. Full-bleed media ignores it on purpose. */
 export const GUTTER = 20;
 
-/** Small uppercase mono label, the studio's instrument voice. */
-export function Eyebrow({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+/** Room left under the last block so the floating nav never covers it. */
+const NAV_CLEARANCE = 120;
+
+/**
+ * A tab's scrolling page. The column sits on the content container, a phone-width
+ * `Container`, so the scrollbar stays at the window edge on the web.
+ */
+export function TabScreen({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
   return (
-    <Text
-      className={cn('text-xs uppercase tracking-widest text-muted-foreground', className)}
-      style={mono}
+    <ScrollView
+      className="flex-1 bg-background"
+      showsVerticalScrollIndicator={false}
+      contentContainerClassName={containerVariants({ size: 'sm' })}
+      contentContainerStyle={{ paddingBottom: insets.bottom + NAV_CLEARANCE }}
     >
       {children}
-    </Text>
+    </ScrollView>
   );
 }
 
@@ -35,10 +46,12 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle: str
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: insets.top + 28, paddingHorizontal: GUTTER }}>
-      <Text accessibilityRole="header" className="text-6xl font-bold text-foreground">
+      <Text variant="display" accessibilityRole="header" className="font-bold text-foreground">
         {title}
       </Text>
-      <Text className="mt-1 text-base text-muted-foreground">{subtitle}</Text>
+      <Text size="base" className="mt-1 text-muted-foreground">
+        {subtitle}
+      </Text>
     </View>
   );
 }
@@ -57,7 +70,7 @@ export function SectionHeader({
       className="mb-4 mt-10 flex-row items-end justify-between"
       style={{ paddingHorizontal: GUTTER }}
     >
-      <Text accessibilityRole="header" className="text-3xl font-bold text-foreground">
+      <Text size="2xl" accessibilityRole="header" className="font-bold text-foreground">
         {title}
       </Text>
       {action && onAction ? (
@@ -67,7 +80,9 @@ export function SectionHeader({
           hitSlop={12}
           className={cn('rounded-sm active:opacity-60', focusRing)}
         >
-          <Text className="text-sm font-medium text-primary">{action}</Text>
+          <Text size="sm" className="font-medium text-primary">
+            {action}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -85,13 +100,14 @@ export function Reveal({ order, children }: { order: number; children: React.Rea
   );
 }
 
-const SHADE = 'rgba(12, 8, 6, 0.65)';
-const CLEAR = 'rgba(12, 8, 6, 0)';
+/** How dark the shade gets at its edge: enough for white type over any photograph. */
+const SHADE_OPACITY = 0.65;
 
 /**
- * A gradient laid over photography. `shade` darkens an edge so light text stays legible
- * in either theme; `page` dissolves the photo into the background. LinearGradient is a
- * native view that Uniwind does not wrap, so it is positioned with style, not className.
+ * A gradient laid over photography. `shade` darkens an edge with the theme's shadow ink
+ * so light text stays legible in either theme; `page` dissolves the photo into the
+ * background. LinearGradient is a native view that Uniwind does not wrap, so it is
+ * positioned with style, not className.
  */
 export function Scrim({
   edge,
@@ -102,9 +118,10 @@ export function Scrim({
   height: number;
   tone: 'shade' | 'page';
 }) {
-  const { background } = useThemeColors();
-  const solid = tone === 'shade' ? SHADE : background;
-  const clear = tone === 'shade' ? CLEAR : `${background}00`;
+  const { background, shadow } = useThemeColors();
+  const base = tone === 'shade' ? shadow : background;
+  const solid = tone === 'shade' ? colorWithOpacity(shadow, SHADE_OPACITY) : background;
+  const clear = colorWithOpacity(base, 0);
   return (
     <LinearGradient
       pointerEvents="none"

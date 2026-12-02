@@ -1,0 +1,52 @@
+appId: dev.whileloop.showcase
+name: README stills — the same screen in all seven looks
+---
+# Takes one screenshot per look for the README's strip; not a test.
+#   maestro --platform ios test e2e/maestro/demo/looks.yaml
+#   node scripts/demo/strip.mjs <screenshot folder> docs/assets/demo-looks.webp
+# The lower three cards sit below the picker's fold, so for those the picker is swiped
+# in its cards; its header does not scroll.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: look-1-paper
+
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Atelier
+      SCROLL: 'no'
+      N: 2
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Dusk
+      SCROLL: 'no'
+      N: 3
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Tungsten
+      SCROLL: 'no'
+      N: 4
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Grain
+      SCROLL: 'yes'
+      N: 5
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Mono
+      SCROLL: 'yes'
+      N: 6
+- runFlow:
+    file: look.yaml
+    env:
+      LOOK: Bloom
+      SCROLL: 'yes'
+      N: 7

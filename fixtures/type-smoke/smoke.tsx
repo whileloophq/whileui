@@ -29,12 +29,14 @@ import {
   ChatConversation,
   Input,
   MotionProvider,
+  Pressable,
   PullToRefreshScrollView,
   Surface,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  useMultiSelection,
   useThemeColors,
   type ButtonProps,
 } from '@thewhileloop/whileui';
@@ -47,11 +49,19 @@ import { withWhileUIViteCompat } from '@thewhileloop/whileui/vite';
 import { CodeBlock } from '@thewhileloop/whileui/code';
 import { Markdown } from '@thewhileloop/whileui/markdown';
 
-// The renderer-free entry. `PLAN.md` > Tokens requires this to carry no React, React
+// The renderer-free entry. `docs/architecture.md` > The core entry requires this to carry no React, React
 // Native or Uniwind import so it can run in a plain build script.
-import { WHILEUI_LIGHT_THEME_COLORS, themePresetToCss } from '@thewhileloop/whileui/tokens';
+import { WHILEUI_LIGHT_THEME_COLORS, themePresetToCss } from '@thewhileloop/whileui/core';
+import { installAgentBridge, type AgentGuard, type AgentStep } from '@thewhileloop/whileui/agent';
+// The optional entries, each behind its own optional peer.
+import { LineChart, type ChartData } from '@thewhileloop/whileui/charts';
+import { DatePickerInline } from '@thewhileloop/whileui/datepicker';
+import { FormModalRoute, tabsFromRouter } from '@thewhileloop/whileui/expo-router';
 
 void withWhileUIViteCompat({});
+void [LineChart, DatePickerInline, FormModalRoute, tabsFromRouter];
+const chart: ChartData = [{ label: 'Mon', value: 3 }];
+void chart;
 void WHILEUI_LIGHT_THEME_COLORS;
 void themePresetToCss;
 
@@ -77,7 +87,20 @@ void badInput;
 
 export function Smoke() {
   const colors = useThemeColors();
+  const selection = useMultiSelection({
+    items: [{ id: 'studio', label: 'Studio' }],
+    label: 'Topics',
+    defaultValue: ['studio'],
+  });
   void colors.primary;
+
+  // The agent entry: one step of `act`, and the bridge an app installs in development.
+  const step: AgentStep = { ref: 'c1', action: 'toggle', args: ['studio'] };
+  const byLabel: AgentStep = { label: 'Work email', action: 'set', args: ['ana@example.com'] };
+  const guard: AgentGuard = ({ kind, label }) =>
+    kind === 'button' && label === 'Delete account' ? 'Ask the person first.' : true;
+  void [step, byLabel, guard];
+  void (installAgentBridge satisfies (options?: { devServer?: string }) => () => void);
 
   // @ts-expect-error — `useThemeColors` returns a closed token set.
   void colors.notARealToken;
@@ -91,6 +114,7 @@ export function Smoke() {
             <Badge>New</Badge>
           </CardHeader>
           <CardContent>
+            <Pressable {...selection.getItemProps('studio')} />
             <Surface level="raised" padding="sm">
               <Markdown>{'**Semantic** content'}</Markdown>
               <CodeBlock code="const ready = true;" language="TypeScript" />

@@ -1,0 +1,856 @@
+import { useState } from 'react';
+import { render, screen, userEvent } from '../test/render';
+import { runAgent } from '../test/agent';
+import { agentQuery, agentSnapshot, isAgentActing } from '../core/agent-registry';
+import { FormControl, FormField, FormLabel } from '../components/form-field';
+import { Input } from '../components/input';
+import { Textarea } from '../components/textarea';
+import { DrawerMenu } from '../blocks/navigation/drawer-menu';
+import { TabBar } from '../blocks/navigation/tab-bar';
+import { Text } from '../components/text';
+import { Button, ButtonText } from '../components/button';
+import { Sheet, SheetContent } from '../blocks/layout/sheet';
+import { MotionProvider } from './motion-policy';
+import { setAgentGuard } from '../core/agent-registry';
+import { Checkbox } from '../components/checkbox';
+import { Switch } from '../components/switch';
+import { RadioGroup, RadioGroupItem } from '../components/radio-group';
+import { Tabs, TabsList, TabsTrigger } from '../components/tabs';
+import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from '../components/toggle-group';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../components/accordion';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/dropdown-menu';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '../components/context-menu';
+import { NumericInput } from '../components/numeric-input';
+import { OTPInput } from '../components/otp-input';
+import { SelectField } from '../components/select-field';
+import { Pressable } from '../components/pressable';
+import { AgentHidden } from './agent-control';
+import { LineChart } from '../charts/line-chart';
+import { Sparkline } from '../charts/sparkline';
+import { DatePickerModal } from '../blocks/datepicker/datepicker-modal';
+import { TimePickerModal } from '../blocks/datepicker/time-picker-modal';
+import { ToastContainer, ToastProvider, useToast } from '../components/toast';
+
+const run = runAgent;
+
+describe('text fields', () => {
+  it('drops a Textarea default once an agent writes to it', async () => {
+    await render(<Textarea aria-label="Notes" defaultValue="Ring twice" />);
+
+    await run([{ label: 'Notes', action: 'set', args: ['Leave at the door'] }]);
+
+    // React DOM warns at a `value` and a `defaultValue` together.
+    expect(screen.getByDisplayValue('Leave at the door').props.defaultValue).toBeUndefined();
+  });
+
+  it('names a field by its FormLabel and writes to an uncontrolled one', async () => {
+    const onChangeText = jest.fn();
+    await render(
+      <FormField>
+        <FormLabel>Display name</FormLabel>
+        <FormControl>
+          <Input defaultValue="Noor Haddad" onChangeText={onChangeText} />
+        </FormControl>
+      </FormField>
+    );
+    expect(agentQuery('display name')).toMatchObject([
+      {
+        kind: 'text-field',
+        label: 'Display name',
+        actions: ['set'],
+        state: { value: 'Noor Haddad' },
+      },
+    ]);
+
+    const outcome = await run([{ label: 'Display name', action: 'set', args: ['Ana Lima'] }]);
+    expect(outcome.results[0]).toMatchObject({ ok: true, state: { value: 'Ana Lima' } });
+    expect(onChangeText).toHaveBeenLastCalledWith('Ana Lima');
+    // Holding the text, the field drops its default: React DOM warns at both together.
+    expect(screen.getByDisplayValue('Ana Lima').props.defaultValue).toBeUndefined();
+
+    // After an agent writes, the user's keystrokes still land.
+    const user = userEvent.setup();
+    await user.type(screen.getByDisplayValue('Ana Lima'), '!');
+    expect(screen.getByDisplayValue('Ana Lima!')).toBeOnTheScreen();
+    expect(agentSnapshot()[0].state).toEqual({ value: 'Ana Lima!' });
+  });
+
+  it('writes to a controlled field through its owner', async () => {
+    function Email() {
+      const [email, setEmail] = useState('');
+      return (
+        <>
+          <Input aria-label="Work email" value={email} onChangeText={setEmail} />
+          <Text>{email.includes('@') ? 'Looks right' : 'Needs an @'}</Text>
+        </>
+      );
+    }
+    await render(<Email />);
+
+    const outcome = await run([{ label: 'work email', action: 'set', args: ['ana@example.com'] }]);
+    expect(outcome.results[0]).toMatchObject({ ok: true, state: { value: 'ana@example.com' } });
+    expect(screen.getByText('Looks right')).toBeOnTheScreen();
+  });
+
+  it('never reads a secret, and refuses what the field would refuse', async () => {
+    await render(
+      <>
+        <Input aria-label="Password" secureTextEntry defaultValue="hunter2" />
+        <Input aria-label="Code" maxLength={4} />
+        <Input aria-label="Plan" value="Studio" />
+        <Textarea aria-label="Notes" editable={false} />
+      </>
+    );
+    expect(agentQuery('password')[0].state).toEqual({ secret: true });
+    // Its state cannot show the change, so a write is not taken for one that did nothing.
+    expect((await run([{ label: 'Password', action: 'set', args: ['correct horse'] }])).ok).toBe(
+      true
+    );
+
+    expect(
+      (await run([{ label: 'Code', action: 'set', args: ['12345'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Code" takes at most 4 characters.' });
+    expect((await run([{ label: 'Plan', action: 'set', args: ['Pro'] }])).results[0]).toMatchObject(
+      {
+        ok: false,
+        error: '"Plan" has a value and no onChangeText, so it cannot change.',
+      }
+    );
+    expect((await run([{ label: 'Notes', action: 'set', args: ['x'] }])).results[0]).toMatchObject({
+      ok: false,
+      error: '"Notes" is read-only.',
+    });
+  });
+});
+
+describe('navigation', () => {
+  const sections = [
+    {
+      items: [
+        { key: 'home', label: 'Home' },
+        { key: 'forms', label: 'Forms' },
+      ],
+    },
+  ];
+
+  it('navigates through a closed drawer, then acts on what the new screen mounts', async () => {
+    function App() {
+      const [screenKey, setScreenKey] = useState('home');
+      return (
+        <>
+          <DrawerMenu
+            open={false}
+            onOpenChange={() => {}}
+            sections={sections}
+            value={screenKey}
+            onValueChange={setScreenKey}
+          />
+          {screenKey === 'forms' ? <Input aria-label="Work email" defaultValue="" /> : null}
+        </>
+      );
+    }
+    await render(<App />);
+    expect(agentQuery('menu')).toMatchObject([
+      {
+        kind: 'navigation',
+        actions: ['select'],
+        state: { value: 'home', items: [{ id: 'home', selected: true }, { id: 'forms' }] },
+      },
+    ]);
+
+    const outcome = await run([
+      { label: 'Menu', action: 'select', args: ['forms'] },
+      { label: 'Work email', action: 'set', args: ['ana@example.com'] },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.results[0]).toMatchObject({ state: { value: 'forms' } });
+    expect(screen.getByDisplayValue('ana@example.com')).toBeOnTheScreen();
+
+    expect(
+      (await run([{ label: 'Menu', action: 'select', args: ['nope'] }])).results[0]
+    ).toMatchObject({ ok: false, error: 'No item "nope". Items: home, forms.' });
+  });
+
+  it('names a tab bar, and refuses a label that matches two controls', async () => {
+    const items = [
+      { key: 'a', label: 'All' },
+      { key: 'b', label: 'Booked' },
+    ];
+    await render(
+      <>
+        <TabBar aria-label="Tabs" items={items} value="a" onValueChange={() => {}} />
+        <TabBar aria-label="Tabs" items={items} value="a" onValueChange={() => {}} />
+      </>
+    );
+    const outcome = await run([{ label: 'Tabs', action: 'select', args: ['b'] }]);
+    expect(outcome.results[0]).toMatchObject({ ok: false });
+    expect(outcome.results[0]).toHaveProperty(
+      'error',
+      expect.stringMatching(/^"Tabs" names 2 controls \(c\d+, c\d+\); use a ref\.$/)
+    );
+  });
+});
+
+describe('buttons', () => {
+  it('presses a button named by its text, then fills the sheet it opens', async () => {
+    const onSave = jest.fn();
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Button onPress={() => setOpen(true)}>
+            <Text aria-hidden>+</Text>
+            <ButtonText>Edit profile</ButtonText>
+          </Button>
+          {open ? (
+            <>
+              <Input aria-label="Display name" defaultValue="Noor" />
+              <Button onPress={onSave}>
+                <ButtonText>Save</ButtonText>
+              </Button>
+            </>
+          ) : null}
+          <Button>
+            <ButtonText>No handler</ButtonText>
+          </Button>
+        </>
+      );
+    }
+    await render(<App />);
+    expect(agentSnapshot().map(({ kind, label }) => `${kind}:${label}`)).toEqual([
+      'button:Edit profile',
+    ]);
+
+    const outcome = await run([
+      { label: 'Edit profile', action: 'press' },
+      { label: 'Display name', action: 'set', args: ['Ana'] },
+      { label: 'Save', action: 'press' },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(screen.getByDisplayValue('Ana')).toBeOnTheScreen();
+  });
+
+  it('refuses a disabled or busy button', async () => {
+    const onPress = jest.fn();
+    await render(
+      <>
+        <Button disabled onPress={onPress}>
+          <ButtonText>Delete</ButtonText>
+        </Button>
+        <Button loading onPress={onPress} aria-label="Pay">
+          <ButtonText>Pay now</ButtonText>
+        </Button>
+      </>
+    );
+    expect((await run([{ label: 'Delete', action: 'press' }])).results[0]).toMatchObject({
+      ok: false,
+      error: '"Delete" is disabled.',
+    });
+    expect((await run([{ label: 'Pay', action: 'press' }])).results[0]).toMatchObject({
+      ok: false,
+      error: '"Pay" is busy.',
+    });
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('overlays', () => {
+  // A closing sheet stays mounted for its exit animation; a person cannot reach its
+  // buttons in that time, so an agent must not either, or it can save twice.
+  it('drops a sheet’s controls the moment it starts closing', async () => {
+    function Editor({ open }: { open: boolean }) {
+      // Motion on, so the sheet stays mounted through its exit as it does in an app.
+      return (
+        <MotionProvider mode="full">
+          <Sheet open={open} onOpenChange={() => {}}>
+            <SheetContent>
+              <Button onPress={() => {}}>
+                <ButtonText>Save</ButtonText>
+              </Button>
+            </SheetContent>
+          </Sheet>
+        </MotionProvider>
+      );
+    }
+    const { rerender } = await render(<Editor open />);
+    expect(agentQuery('save')).toHaveLength(1);
+
+    await rerender(<Editor open={false} />);
+    expect(screen.getByText('Save')).toBeOnTheScreen();
+    expect(agentQuery('save')).toEqual([]);
+  });
+
+  // The screen behind a modal sheet is out of a person's reach, so out of an agent's.
+  it('hides the screen behind an open sheet, and says why a step cannot reach it', async () => {
+    function Screen() {
+      const [open, setOpen] = useState(false);
+      const { toast } = useToast();
+      return (
+        <>
+          <Input aria-label="Work email" defaultValue="" />
+          <Button onPress={() => setOpen(true)}>
+            <ButtonText>Edit profile</ButtonText>
+          </Button>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetContent>
+              <Button
+                onPress={() => {
+                  setOpen(false);
+                  toast({ title: 'Profile updated', variant: 'success' });
+                }}
+              >
+                <ButtonText>Save</ButtonText>
+              </Button>
+            </SheetContent>
+          </Sheet>
+          <ToastContainer />
+        </>
+      );
+    }
+    await render(
+      <ToastProvider>
+        <Screen />
+      </ToastProvider>
+    );
+    await run([{ label: 'Edit profile', action: 'press' }]);
+    expect(agentSnapshot().map(({ label }) => label)).toEqual(['Save']);
+    const behind = await run([{ label: 'Work email', action: 'set', args: ['x'] }]);
+    expect(behind.results[0]).toMatchObject({
+      ok: false,
+      error: '"Work email" is behind an open overlay; act on the overlay or close it first.',
+    });
+
+    // The save's toast is readable on any layer; the screen is reachable again.
+    await run([{ label: 'Save', action: 'press' }]);
+    expect(agentQuery('updated')).toMatchObject([
+      { kind: 'status', label: 'Profile updated', state: { variant: 'success' } },
+    ]);
+    expect((await run([{ label: 'Work email', action: 'set', args: ['x'] }])).ok).toBe(true);
+  });
+});
+
+describe('the rest of the library', () => {
+  it('sets on/off controls to a state, not a flip', async () => {
+    const onCheckedChange = jest.fn();
+    await render(
+      <>
+        <Checkbox label="Accept the terms" onCheckedChange={onCheckedChange} />
+        <Switch aria-label="Reminders" defaultChecked disabled />
+      </>
+    );
+    await run([{ label: 'Accept the terms', action: 'set', args: [true] }]);
+    await run([{ label: 'Accept the terms', action: 'set', args: [true] }]);
+    expect(onCheckedChange).toHaveBeenCalledTimes(1);
+    expect(agentQuery('accept')[0]).toMatchObject({ kind: 'checkbox', state: { checked: true } });
+    expect(
+      (await run([{ label: 'Reminders', action: 'set', args: [false] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Reminders" is disabled.' });
+    expect(
+      (await run([{ label: 'Accept the terms', action: 'set', args: ['yes'] }])).results[0]
+    ).toMatchObject({ ok: false, error: 'set takes true or false.' });
+  });
+
+  it('chooses in groups whose items name themselves', async () => {
+    function Screen() {
+      const [plan, setPlan] = useState('monthly');
+      const [tab, setTab] = useState('all');
+      return (
+        <>
+          <RadioGroup aria-label="Plan" value={plan} onValueChange={setPlan}>
+            <RadioGroupItem value="monthly" label="Monthly" />
+            <RadioGroupItem value="yearly" label="Yearly" />
+            <RadioGroupItem value="lifetime" label="Lifetime" disabled />
+          </RadioGroup>
+          <Tabs aria-label="Bookings" defaultValue="all" value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="all">
+                <Text>All</Text>
+              </TabsTrigger>
+              <TabsTrigger value="past">
+                <Text>Past</Text>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <ToggleGroup type="multiple" aria-label="Days" defaultValue={['tue']}>
+            <ToggleGroupItem value="tue">
+              <ToggleGroupItemText>Tue</ToggleGroupItemText>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="thu">
+              <ToggleGroupItemText>Thu</ToggleGroupItemText>
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </>
+      );
+    }
+    await render(<Screen />);
+    expect(agentQuery('plan')[0]).toMatchObject({
+      kind: 'radio-group',
+      actions: ['select'],
+      state: {
+        value: 'monthly',
+        items: [
+          { id: 'monthly', label: 'Monthly', selected: true },
+          { id: 'yearly', label: 'Yearly' },
+          { id: 'lifetime', label: 'Lifetime', disabled: true },
+        ],
+      },
+    });
+    const outcome = await run([
+      { label: 'Plan', action: 'select', args: ['yearly'] },
+      { label: 'Bookings', action: 'select', args: ['past'] },
+      { label: 'Days', action: 'toggle', args: ['thu'] },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.results.map((result) => result.ok && result.state.value)).toEqual([
+      'yearly',
+      'past',
+      ['tue', 'thu'],
+    ]);
+    expect(
+      (await run([{ label: 'Plan', action: 'select', args: ['lifetime'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Lifetime" is disabled.' });
+  });
+
+  it('opens accordion sections and disclosures', async () => {
+    await render(
+      <>
+        <Accordion aria-label="Questions">
+          <AccordionItem value="refunds">
+            <AccordionTrigger>
+              <Text>Can I get a refund?</Text>
+            </AccordionTrigger>
+            <AccordionContent>
+              <Text>Within 14 days.</Text>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+        <Collapsible>
+          <CollapsibleTrigger>
+            <Text>Show fees</Text>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Text>No fees on transfers.</Text>
+          </CollapsibleContent>
+        </Collapsible>
+      </>
+    );
+    await run([
+      { label: 'Questions', action: 'toggle', args: ['refunds'] },
+      { label: 'Show fees', action: 'set', args: [true] },
+    ]);
+    expect(screen.getByText('Within 14 days.')).toBeOnTheScreen();
+    expect(screen.getByText('No fees on transfers.')).toBeOnTheScreen();
+    expect(agentQuery('show fees')[0]).toMatchObject({ kind: 'disclosure', state: { open: true } });
+  });
+
+  it('opens a menu and presses its item, as a person does', async () => {
+    const onArchive = jest.fn();
+    await render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>
+          <Text>Order actions</Text>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem onPress={onArchive}>
+            <Text>Archive</Text>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    const outcome = await run([
+      { label: 'Order actions', action: 'press' },
+      { label: 'Archive', action: 'press' },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(onArchive).toHaveBeenCalledTimes(1);
+    expect(agentQuery('order actions')[0]).toMatchObject({ state: { expanded: false } });
+  });
+
+  it('opens a select field and picks an option', async () => {
+    function Field() {
+      const [group, setGroup] = useState('');
+      return (
+        <SelectField
+          label="Group"
+          value={group}
+          onValueChange={setGroup}
+          options={[
+            { value: 'flat', label: 'Flatmates' },
+            { value: 'trip', label: 'Lisbon trip' },
+          ]}
+        />
+      );
+    }
+    await render(<Field />);
+    const outcome = await run([
+      { label: 'Group', action: 'press' },
+      { label: 'Lisbon trip', action: 'press' },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(agentQuery('group')[0]).toMatchObject({
+      kind: 'select',
+      state: { value: 'Lisbon trip', expanded: false },
+    });
+  });
+
+  it('presses a context menu’s trigger as a tap does, and opens its menu', async () => {
+    const onOpenThread = jest.fn();
+    const onOpenNote = jest.fn();
+    await render(
+      <>
+        <ContextMenu>
+          <ContextMenuTrigger onPress={onOpenThread}>
+            <Text>Thread with Ines</Text>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem onPress={() => {}}>
+              <Text>Mute</Text>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Pressable onPress={onOpenNote}>
+              <Text>Note from Ola</Text>
+            </Pressable>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem onPress={() => {}}>
+              <Text>Pin</Text>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      </>
+    );
+    expect(agentQuery('thread with ines')[0]).toMatchObject({
+      kind: 'context-menu',
+      actions: ['open', 'press'],
+    });
+    expect(agentQuery('note from ola')[0]).toMatchObject({ actions: ['open', 'press'] });
+    await run([
+      { label: 'Thread with Ines', action: 'press' },
+      { label: 'Note from Ola', action: 'press' },
+    ]);
+    expect(onOpenThread).toHaveBeenCalledTimes(1);
+    expect(onOpenNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets numbers and codes within what the field takes', async () => {
+    const onComplete = jest.fn();
+    await render(
+      <>
+        <NumericInput aria-label="Budget" defaultValue={2500} min={0} max={5000} />
+        <OTPInput length={4} onComplete={onComplete} />
+      </>
+    );
+    expect(
+      (await run([{ label: 'Budget', action: 'set', args: [9000] }])).results[0]
+    ).toMatchObject({
+      ok: false,
+      error: '"Budget" takes 0 to 5000.',
+    });
+    await run([
+      { label: 'Budget', action: 'set', args: [3200] },
+      { label: '4-digit verification code', action: 'set', args: ['1234'] },
+    ]);
+    expect(agentQuery('budget')[0]).toMatchObject({ kind: 'number-field', state: { value: 3200 } });
+    expect(onComplete).toHaveBeenCalledWith('1234');
+    expect(
+      (await run([{ label: '4-digit verification code', action: 'set', args: ['12a'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"4-digit verification code" takes up to 4 digits.' });
+  });
+
+  it('leaves out a checkbox drawn for show, as a button with no handler', async () => {
+    await render(
+      <>
+        <Checkbox checked aria-label="Drawn" />
+        <Checkbox checked aria-label="Ash" onCheckedChange={() => {}} />
+      </>
+    );
+    expect(agentSnapshot().map(({ label }) => label)).toEqual(['Ash']);
+  });
+
+  it('registers any pressable with a handler, and leaves stateful ones to their owners', async () => {
+    const onPress = jest.fn();
+    await render(
+      <>
+        <Pressable accessibilityLabel="Open the order" onPress={onPress} />
+        <Pressable aria-label="Starred" aria-checked onPress={() => {}} />
+        <Pressable accessibilityLabel="Decoration" />
+      </>
+    );
+    expect(agentSnapshot().map(({ kind, label }) => `${kind}:${label}`)).toEqual([
+      'button:Open the order',
+    ]);
+    await run([{ label: 'Open the order', action: 'press' }]);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reach', () => {
+  it('keeps what AgentHidden wraps out of the snapshot', async () => {
+    await render(
+      <>
+        <Button onPress={() => {}}>
+          <ButtonText>Continue</ButtonText>
+        </Button>
+        <AgentHidden>
+          <Input aria-label="Card number" />
+          <Button onPress={() => {}}>
+            <ButtonText>Pay</ButtonText>
+          </Button>
+        </AgentHidden>
+      </>
+    );
+    expect(agentSnapshot().map(({ label }) => label)).toEqual(['Continue']);
+  });
+
+  it('hides a screen while it is out of view, as a tab a navigator keeps mounted', async () => {
+    function Screen({ focused, name }: { focused: boolean; name: string }) {
+      return (
+        <AgentHidden hidden={!focused}>
+          <Button onPress={() => {}}>
+            <ButtonText>{name}</ButtonText>
+          </Button>
+        </AgentHidden>
+      );
+    }
+    const { rerender } = await render(
+      <>
+        <Screen focused name="Settle up" />
+        <Screen focused={false} name="New group" />
+        <AgentHidden>
+          <Screen focused name="Pay" />
+        </AgentHidden>
+      </>
+    );
+    expect(agentSnapshot().map(({ label }) => label)).toEqual(['Settle up']);
+    await rerender(
+      <>
+        <Screen focused={false} name="Settle up" />
+        <Screen focused name="New group" />
+        <AgentHidden>
+          <Screen focused name="Pay" />
+        </AgentHidden>
+      </>
+    );
+    expect(agentSnapshot().map(({ label }) => label)).toEqual(['New group']);
+  });
+
+  it('reads a chart’s values, and leaves a decorative one out', async () => {
+    await render(
+      <>
+        <LineChart
+          accessibilityLabel="Weekly sales"
+          data={[
+            { label: 'Mon', value: 3 },
+            { label: 'Tue', value: 5 },
+          ]}
+          width={200}
+        />
+        <Sparkline accessibilityLabel="" data={[1, 2, 3]} />
+      </>
+    );
+    expect(agentSnapshot()).toMatchObject([
+      {
+        kind: 'chart',
+        label: 'Weekly sales',
+        actions: [],
+        state: {
+          values: [
+            { label: 'Mon', value: 3, text: '3' },
+            { label: 'Tue', value: 5, text: '5' },
+          ],
+        },
+      },
+    ]);
+  });
+});
+
+describe('pickers', () => {
+  it('sets a date and a time the way the picker would take them', async () => {
+    const onDate = jest.fn();
+    const onTime = jest.fn();
+    function Booking() {
+      const [date, setDate] = useState<string | null>(null);
+      const [time, setTime] = useState<string | null>(null);
+      return (
+        <>
+          <DatePickerModal
+            title="Check-in"
+            open={false}
+            onOpenChange={() => {}}
+            value={date}
+            onValueChange={(next) => {
+              onDate(next);
+              setDate(next);
+            }}
+            minDate="2026-12-01"
+          />
+          <TimePickerModal
+            title="Arrival"
+            open={false}
+            onOpenChange={() => {}}
+            value={time}
+            onValueChange={(next) => {
+              onTime(next);
+              setTime(next);
+            }}
+            minuteStep={15}
+          />
+        </>
+      );
+    }
+    await render(<Booking />);
+    expect(
+      (await run([{ label: 'Check-in', action: 'set', args: ['2026-11-30'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Check-in" takes 2026-12-01 to any date.' });
+    expect(
+      (await run([{ label: 'Check-in', action: 'set', args: ['2026-02-30'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Check-in" takes a date as YYYY-MM-DD.' });
+    expect(
+      (await run([{ label: 'Arrival', action: 'set', args: ['09:10'] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Arrival" takes minutes in steps of 15.' });
+    await run([
+      { label: 'Check-in', action: 'set', args: ['2026-12-04'] },
+      { label: 'Arrival', action: 'set', args: ['09:15'] },
+    ]);
+    expect(onDate).toHaveBeenCalledWith('2026-12-04');
+    expect(onTime).toHaveBeenCalledWith('09:15');
+  });
+});
+
+describe('a picker with a trigger', () => {
+  it('is one control to an agent, the field, not also a nameless button', async () => {
+    await render(
+      <DatePickerModal
+        title="Spent on"
+        open={false}
+        onOpenChange={() => {}}
+        value="2026-11-30"
+        onValueChange={() => {}}
+        trigger={<Text>Mon, 30 Nov 2026</Text>}
+      />
+    );
+    expect(agentSnapshot().map(({ kind, label }) => [kind, label])).toEqual([
+      ['date-field', 'Spent on'],
+    ]);
+  });
+});
+
+describe('an open picker', () => {
+  it('takes a date inside its sheet, kept by its confirm button', async () => {
+    const onValueChange = jest.fn();
+    await render(
+      <DatePickerModal
+        title="Check-in"
+        open
+        onOpenChange={() => {}}
+        value={null}
+        onValueChange={onValueChange}
+      />
+    );
+    const outcome = await run([
+      { label: 'Check-in', action: 'set', args: ['2026-12-04'] },
+      { label: 'Done', action: 'press' },
+    ]);
+    expect(outcome.ok).toBe(true);
+    expect(onValueChange).toHaveBeenCalledWith('2026-12-04');
+  });
+});
+
+describe('a guard', () => {
+  afterEach(() => setAgentGuard(undefined));
+
+  it('refuses or allows each step before it runs', async () => {
+    const onDelete = jest.fn();
+    const onKeep = jest.fn();
+    setAgentGuard(async ({ label }) =>
+      label?.startsWith('Delete') ? 'Ask the person before deleting.' : true
+    );
+    await render(
+      <>
+        <Button onPress={onDelete}>
+          <ButtonText>Delete account</ButtonText>
+        </Button>
+        <Button onPress={onKeep}>
+          <ButtonText>Keep account</ButtonText>
+        </Button>
+      </>
+    );
+    expect((await run([{ label: 'Delete account', action: 'press' }])).results[0]).toMatchObject({
+      ok: false,
+      error: 'Ask the person before deleting.',
+    });
+    expect((await run([{ label: 'Keep account', action: 'press' }])).ok).toBe(true);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onKeep).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds a control that needs a person until a guard approves it', async () => {
+    const onDelete = jest.fn();
+    const onBuy = jest.fn();
+    const onArchive = jest.fn();
+    await render(
+      <>
+        <Button variant="destructive" onPress={onDelete}>
+          <ButtonText>Delete project</ButtonText>
+        </Button>
+        <Button agentConfirm="Charges $20 to your card" onPress={onBuy}>
+          <ButtonText>Buy credits</ButtonText>
+        </Button>
+        <Button variant="destructive" agentConfirm={false} onPress={onArchive}>
+          <ButtonText>Archive</ButtonText>
+        </Button>
+      </>
+    );
+    expect(agentQuery('Buy credits')[0]).toMatchObject({ confirm: 'Charges $20 to your card' });
+    expect(agentQuery('Archive')[0]).not.toHaveProperty('confirm');
+
+    // No guard: a step that needs a person is refused, and the rest run.
+    expect((await run([{ label: 'Delete project', action: 'press' }])).results[0]).toMatchObject({
+      ok: false,
+      error: 'Waits for a person to approve "Delete project", and no guard can ask them.',
+    });
+    expect((await run([{ label: 'Archive', action: 'press' }])).ok).toBe(true);
+
+    // A guard sees what it is approving.
+    setAgentGuard(({ confirm }) => confirm === undefined || confirm.startsWith('Charges'));
+    expect((await run([{ label: 'Buy credits', action: 'press' }])).ok).toBe(true);
+    expect((await run([{ label: 'Delete project', action: 'press' }])).ok).toBe(false);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onBuy).toHaveBeenCalledTimes(1);
+    expect(onArchive).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a handler an agent made the change, and not a person', async () => {
+    const seen: boolean[] = [];
+    await render(
+      <Switch
+        aria-label="Weekly digest"
+        checked={false}
+        onCheckedChange={() => seen.push(isAgentActing())}
+      />
+    );
+    await run([{ label: 'Weekly digest', action: 'set', args: [true] }]);
+    await userEvent.setup().press(screen.getByRole('switch'));
+    expect(seen).toEqual([true, false]);
+  });
+});

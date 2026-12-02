@@ -1,0 +1,16 @@
+{
+  "name": "whileui",
+  "description": "The WhileUI skill and the MCP server that serves its component docs",
+  "author": {
+    "name": "WhileLoop",
+    "url": "https://github.com/whileloophq"
+  },
+  "homepage": "https://github.com/whileloophq/whileui",
+  "license": "MIT",
+  "mcpServers": {
+    "whileui": {
+      "command": "npx",
+      "args": ["-y", "@thewhileloop/whileui-mcp"]
+    }
+  }
+}

@@ -1,6 +1,6 @@
-# Vite Smoke Fixture
+# Vite smoke fixture
 
-This fixture verifies WhileUI web compatibility for portal-driven primitives.
+Builds WhileUI's portal-driven components with plain Vite, outside Expo.
 
 ## Coverage
 
@@ -15,8 +15,9 @@ This fixture verifies WhileUI web compatibility for portal-driven primitives.
 ```bash
 cd fixtures/vite-smoke
 bun install
-bun run dev
-bun run build
+bun run dev     # a dev server, to look at it
+bun run build   # a production build, as `verify` runs it
 ```
 
-If Vite parsing fails on rn-primitives `dist/*.mjs`, ensure `vite.config.ts` keeps `withWhileUIViteCompat`.
+If Vite fails to parse `@rn-primitives`' `dist/*.mjs`, check that `vite.config.ts` still
+wraps its config in `withWhileUIViteCompat`.

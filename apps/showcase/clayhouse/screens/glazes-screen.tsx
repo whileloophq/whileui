@@ -1,5 +1,5 @@
-import React, { memo, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import React, { useState } from 'react';
+import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import {
   Badge,
@@ -8,11 +8,13 @@ import {
   ButtonText,
   cn,
   focusRing,
+  Pressable,
   SearchField,
   Sheet,
   SheetContent,
   SheetFooter,
   SheetHeader,
+  SmartImage,
   Text,
   ToggleGroup,
   ToggleGroupItem,
@@ -23,7 +25,7 @@ import {
 } from '@thewhileloop/whileui';
 import { GLAZES, images, type Glaze, type GlazeFamily } from '../data';
 import { mono } from '../fonts';
-import { GUTTER, Reveal, Scrim, ScreenHeader } from '../ui';
+import { GUTTER, Reveal, Scrim, ScreenHeader, TabScreen } from '../ui';
 
 type Filter = 'all' | GlazeFamily;
 
@@ -46,8 +48,12 @@ function BucketLevel({ stock }: { stock: number }) {
           style={{ width: `${stock}%` }}
         />
       </View>
-      <Text className={cn('text-xs', low ? 'text-warning' : 'text-muted-foreground')} style={mono}>
-        {stock}%
+      <Text
+        size="xs"
+        className={cn('', low ? 'text-warning' : 'text-muted-foreground')}
+        style={mono}
+      >
+        {stock}% left
       </Text>
     </View>
   );
@@ -57,27 +63,35 @@ function FeaturedGlaze({ glaze, onPress }: { glaze: Glaze; onPress: () => void }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${glaze.name}, featured glaze, ${glaze.price} a pint`}
       onPress={onPress}
       className={cn('h-96 overflow-hidden rounded-xl active:opacity-90', focusRing)}
     >
-      <Image
+      <SmartImage
         source={images[glaze.image]}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+        alt=""
+        radius="none"
         className="absolute inset-0 h-full w-full"
       />
       <Scrim edge="bottom" height={180} tone="shade" />
       <View className="flex-1 justify-between p-5">
         <View className="self-start rounded-md bg-background/90 px-2.5 py-1">
-          <Text className="text-xs uppercase tracking-widest text-foreground" style={mono}>
+          <Text
+            variant="eyebrow"
+            size="xs"
+            className="uppercase tracking-widest text-foreground"
+            style={mono}
+          >
             Glaze of the week
           </Text>
         </View>
         <View>
-          <Text className="text-5xl font-bold text-white">{glaze.name}</Text>
-          <Text className="mt-1 text-base text-white/85">{glaze.note}</Text>
-          <Text className="mt-3 text-xs text-white/70" style={mono}>
+          <Text variant="display" className="font-bold text-white">
+            {glaze.name}
+          </Text>
+          <Text size="base" className="mt-1 text-white/85">
+            {glaze.note}
+          </Text>
+          <Text size="xs" className="mt-3 text-white/70" style={mono}>
             {`${glaze.cone} · ${glaze.atmosphere} · ${glaze.price} / pint`.toUpperCase()}
           </Text>
         </View>
@@ -90,21 +104,21 @@ function GlazeTile({ glaze, onPress }: { glaze: Glaze; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${glaze.name}, ${glaze.price} a pint, bucket ${glaze.stock}% full`}
       onPress={onPress}
       className={cn('w-[48%] rounded-xl active:opacity-80', focusRing)}
     >
-      <Image
-        source={images[glaze.image]}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-        className="h-48 w-full rounded-xl"
-      />
+      <SmartImage source={images[glaze.image]} alt="" radius="xl" className="h-48 w-full" />
       <View className="mt-3 flex-row items-baseline justify-between">
-        <Text className="text-2xl font-bold text-foreground">{glaze.name}</Text>
-        <Text className="text-sm text-muted-foreground">{glaze.price}</Text>
+        <Text size="xl" className="font-bold text-foreground">
+          {glaze.name}
+        </Text>
+        <Text size="sm" className="text-muted-foreground">
+          {glaze.price}
+        </Text>
       </View>
-      <Text className="text-sm text-muted-foreground">{glaze.cone}</Text>
+      <Text size="sm" className="text-muted-foreground">
+        {glaze.cone}
+      </Text>
       <BucketLevel stock={glaze.stock} />
     </Pressable>
   );
@@ -118,13 +132,15 @@ function GlazeSheet({ glaze, onClose }: { glaze: Glaze | null; onClose: () => vo
         <>
           <SheetHeader title={glaze.name} description={`${glaze.cone} · ${glaze.atmosphere}`} />
           <SheetContent>
-            <Image
+            <SmartImage
               source={images[glaze.image]}
-              resizeMode="cover"
-              accessibilityIgnoresInvertColors
-              className="h-48 w-full rounded-lg"
+              alt={`${glaze.name} on a test piece`}
+              radius="lg"
+              className="h-48 w-full"
             />
-            <Text className="mt-4 text-lg text-foreground">{glaze.note}</Text>
+            <Text size="lg" className="mt-4 text-foreground">
+              {glaze.note}
+            </Text>
             <View className="mt-3 flex-row gap-2">
               <Badge variant="outline">
                 <BadgeText>{glaze.cone}</BadgeText>
@@ -157,8 +173,7 @@ function GlazeSheet({ glaze, onClose }: { glaze: Glaze | null; onClose: () => vo
   );
 }
 
-// Memoised: it takes no props, so the kiln's once-a-second tick never re-renders it.
-export const GlazesScreen = memo(function GlazesScreen() {
+export function GlazesScreen() {
   const colors = useIconColors();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -170,7 +185,7 @@ export const GlazesScreen = memo(function GlazesScreen() {
   );
 
   return (
-    <View>
+    <TabScreen>
       <ScreenHeader title="Glazes" subtitle="The shared buckets, and how full they are." />
 
       <Reveal order={0}>
@@ -202,7 +217,9 @@ export const GlazesScreen = memo(function GlazesScreen() {
           {featured ? (
             <FeaturedGlaze glaze={featured} onPress={() => setSelected(featured)} />
           ) : (
-            <Text className="text-sm text-muted-foreground">Nothing matches “{query}”.</Text>
+            <Text size="sm" className="text-muted-foreground">
+              Nothing matches “{query}”.
+            </Text>
           )}
           {rest.length > 0 ? (
             <View className="flex-row flex-wrap justify-between gap-y-6">
@@ -216,28 +233,25 @@ export const GlazesScreen = memo(function GlazesScreen() {
 
       <Reveal order={2}>
         <View className="mt-12" style={{ paddingHorizontal: GUTTER }}>
-          <Image
+          <SmartImage
             source={images.glazeBuckets}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-            className="h-44 w-full rounded-xl"
+            alt="Glaze buckets lined up on the mixing bench"
+            radius="xl"
+            className="h-44 w-full"
           />
-          <Text
-            className="mt-4 text-xs uppercase tracking-widest text-muted-foreground"
-            style={mono}
-          >
+          <Text variant="eyebrow" size="xs" className="mt-4 uppercase tracking-widest" style={mono}>
             Mix day · Saturday 10:00
           </Text>
-          <Text className="mt-1 text-3xl font-bold text-foreground">
+          <Text size="2xl" className="mt-1 font-bold text-foreground">
             New buckets, weighed together
           </Text>
-          <Text className="mt-1 text-base text-muted-foreground">
+          <Text size="base" className="mt-1 text-muted-foreground">
             Bring a test tile. Whatever runs low this week gets mixed first.
           </Text>
         </View>
       </Reveal>
 
       <GlazeSheet glaze={selected} onClose={() => setSelected(null)} />
-    </View>
+    </TabScreen>
   );
-});
+}

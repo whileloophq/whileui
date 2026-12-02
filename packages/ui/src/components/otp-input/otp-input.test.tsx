@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, userEvent } from '../../test/render';
+import { nextTask } from '../../test/async';
 import { OTPInput } from './otp-input';
 
 const label = (length = 6) => `Enter ${length}-digit verification code`;
@@ -102,6 +103,27 @@ describe('OTPInput', () => {
     await user.clear(field);
 
     expect(onValueChange).toHaveBeenLastCalledWith('');
+  });
+
+  // `void onComplete(code)`: a code the server refused went unhandled.
+  it('takes a rejected code and stays editable for the next one', async () => {
+    const onComplete = jest.fn(() => Promise.reject(new Error('That code has expired.')));
+    const user = userEvent.setup();
+    function Controlled() {
+      const [value, setValue] = useState('');
+      return <OTPInput length={4} value={value} onValueChange={setValue} onComplete={onComplete} />;
+    }
+    await render(<Controlled />);
+    const field = screen.getByLabelText(label(4));
+
+    await user.type(field, '1234');
+    await nextTask();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(field).toBeEnabled();
+    await user.clear(field);
+    await user.type(field, '5678');
+    await nextTask();
+    expect(onComplete).toHaveBeenLastCalledWith('5678');
   });
 
   it('ignores input while disabled', async () => {

@@ -15,6 +15,7 @@ import {
   type MenuSheetSeparatorProps,
 } from '../../lib/menu-sheet';
 import { Pressable, type PressableProps } from '../pressable';
+import { agentNameOf, agentPressEvent, useAgentControl } from '../../lib/agent-control';
 
 export interface ContextMenuProps {
   children: React.ReactNode;
@@ -45,10 +46,36 @@ function ContextMenuTrigger({
   onLongPress,
   ...props
 }: ContextMenuTriggerProps) {
-  const { open, setOpen } = useMenuSheet();
+  const { open, setOpen, triggerId } = useMenuSheet();
   const openMenu = composeEventHandlers<GestureResponderEvent>(onLongPress ?? undefined, () =>
     setOpen(true)
   );
+  // `aria-expanded` keeps the base pressable from registering the tap, so it is offered
+  // here beside `open`: a tap on the trigger does its own job, and a long press opens the
+  // menu. With `asChild` the tap may sit on the child.
+  const child =
+    asChild && React.isValidElement(children)
+      ? (children as AsChildElement & { props: Pick<PressableProps, 'disabled'> })
+      : null;
+  const onPress = props.onPress ?? child?.props.onPress;
+  const disabled = props.disabled ?? child?.props.disabled;
+  useAgentControl({
+    kind: 'context-menu',
+    label: () => agentNameOf({ ...props, children }),
+    read: () => ({ expanded: open, ...(disabled ? { disabled: true } : null) }),
+    actions: {
+      open: () => setOpen(true),
+      ...(onPress
+        ? {
+            press: () => {
+              if (disabled)
+                throw new Error(`"${agentNameOf({ ...props, children })}" is disabled.`);
+              onPress(agentPressEvent());
+            },
+          }
+        : null),
+    },
+  });
   // A long press has no keyboard or mouse equivalent, so on web the menu also opens on
   // right-click and from the keyboard: the context-menu key, Shift+F10, Enter or Space.
   const web =
@@ -71,9 +98,9 @@ function ContextMenuTrigger({
         }
       : null;
 
-  if (asChild && React.isValidElement(children)) {
-    const child = children as AsChildElement;
+  if (child) {
     return React.cloneElement(child, {
+      nativeID: child.props.nativeID ?? triggerId,
       ...props,
       ...web,
       className: cn(child.props.className, className),
@@ -85,6 +112,7 @@ function ContextMenuTrigger({
 
   return (
     <Pressable
+      nativeID={triggerId}
       className={className}
       aria-expanded={open}
       delayLongPress={LONG_PRESS_MS}

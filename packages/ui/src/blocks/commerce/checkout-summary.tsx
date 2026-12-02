@@ -3,6 +3,8 @@ import { Text } from '../../components/text';
 import { Separator } from '../../components/separator';
 import { Button, ButtonText } from '../../components/button';
 import { cn } from '../../lib/cn';
+import { usePendingAction } from '../../lib/pending-action';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 
@@ -20,7 +22,12 @@ export interface CheckoutSummaryProps extends ViewProps {
   discount?: string;
   total: string;
   buttonLabel?: string;
-  onCheckout?: () => void;
+  /**
+   * Draws the checkout button. A returned promise holds it as `loading` does until it
+   * settles; a rejection leaves it ready to try again. Show why it failed yourself.
+   */
+  onCheckout?: () => void | Promise<void>;
+  /** The order is processing: the button says so and cannot be pressed. */
   loading?: boolean;
 }
 
@@ -39,6 +46,8 @@ export function CheckoutSummary({
   ...props
 }: CheckoutSummaryProps) {
   const visual = useVisualTokens();
+  const { pending, run } = usePendingAction();
+  const busy = loading || pending !== null;
   const label = typographyStyle(visual, 'label');
   const body = typographyStyle(visual, 'body');
   const emphasis = typographyStyle(visual, 'emphasis');
@@ -48,11 +57,14 @@ export function CheckoutSummary({
     <View
       className={cn('border border-border bg-card', className)}
       style={[
-        {
-          borderRadius: surfaceRadius(visual, 'xl'),
-          padding: surfacePadding(visual, 'default'),
-          borderWidth: visual.borderWidthHairline,
-        },
+        withoutClassOverrides(
+          {
+            borderRadius: surfaceRadius(visual, 'xl'),
+            padding: surfacePadding(visual, 'default'),
+            borderWidth: visual.borderWidthHairline,
+          },
+          className
+        ),
         style,
       ]}
       {...props}
@@ -148,8 +160,13 @@ export function CheckoutSummary({
 
       {/* Checkout Button */}
       {onCheckout && (
-        <Button className="mt-4 w-full" onPress={onCheckout} disabled={loading}>
-          <ButtonText>{loading ? 'Processing...' : buttonLabel}</ButtonText>
+        <Button
+          className="mt-4 w-full"
+          onPress={() => run('checkout', onCheckout)}
+          disabled={busy}
+          loading={busy}
+        >
+          <ButtonText>{busy ? 'Processing...' : buttonLabel}</ButtonText>
         </Button>
       )}
     </View>

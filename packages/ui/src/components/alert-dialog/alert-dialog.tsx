@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import {
   View,
-  Text,
   Alert,
   Platform,
   StyleSheet,
@@ -19,23 +18,30 @@ import {
   type TextProps,
   type PressableStateCallbackType,
 } from 'react-native';
+import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { textOfNode } from '../../lib/node-text';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
 import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../lib/overlay-host';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { KeyboardAvoiderContext, useKeyboardAvoidingSurface } from '../../lib/keyboard-lift';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { shadowStyle, typographyStyle } from '../../lib/recipes';
+import { controlHitSlop, shadowStyle, typographyStyle } from '../../lib/recipes';
 
 /** `overlay` = themed UI as an absolute layer inside the parent (no second RN Modal). Mount inside your sheet `Modal` for app-styled confirms. */
 export type AlertDialogPresentation = 'modal' | 'native' | 'overlay';
+export type AlertDialogActionVariant = 'default' | 'destructive';
 
 type NativeAlertCopy = {
   title: string;
   message: string;
   confirmLabel: string;
+  confirmVariant: AlertDialogActionVariant;
   cancelLabel: string;
   onConfirm: (() => void) | null;
   onCancel: (() => void) | null;
@@ -46,28 +52,11 @@ function emptyNativeCopy(): NativeAlertCopy {
     title: '',
     message: '',
     confirmLabel: 'OK',
+    confirmVariant: 'default',
     cancelLabel: 'Cancel',
     onConfirm: null,
     onCancel: null,
   };
-}
-
-function textFromNode(node: React.ReactNode): string {
-  if (node == null || typeof node === 'boolean') return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) {
-    return node
-      .reduce<string[]>((parts, child) => {
-        const text = textFromNode(child);
-        if (text) parts.push(text);
-        return parts;
-      }, [])
-      .join(' ');
-  }
-  if (React.isValidElement(node)) {
-    return textFromNode((node.props as { children?: React.ReactNode }).children);
-  }
-  return '';
 }
 
 /**
@@ -87,7 +76,7 @@ function titleTextFromChildren(node: React.ReactNode): string {
   if (!React.isValidElement(node)) return '';
 
   const children = (node.props as { children?: React.ReactNode }).children;
-  if (node.type === AlertDialogTitle) return textFromNode(children);
+  if (node.type === AlertDialogTitle) return textOfNode(children);
   return titleTextFromChildren(children);
 }
 
@@ -96,7 +85,7 @@ function textFromPressableChildren(
   children: React.ReactNode | ((state: PressableStateCallbackType) => React.ReactNode)
 ): string {
   if (typeof children === 'function') return '';
-  return textFromNode(children);
+  return textOfNode(children);
 }
 
 interface AlertDialogContextValue {
@@ -125,7 +114,7 @@ export interface AlertDialogTriggerProps extends PressableProps {
   asChild?: boolean;
 }
 
-export interface AlertDialogContentProps extends ViewProps, FrostedSurfaceProps {
+export interface AlertDialogContentProps extends ViewProps, FrostedSurfaceProps, OverlayFocusProps {
   className?: string;
   /**
    * `modal` — RN `Modal` + themed card (default).
@@ -133,6 +122,12 @@ export interface AlertDialogContentProps extends ViewProps, FrostedSurfaceProps 
    * `overlay` — same themed card as `modal`, but absolute fill inside the parent view (nest inside your `Modal`).
    */
   presentation?: AlertDialogPresentation;
+  /**
+   * iOS and Android, `presentation="modal"` only: once the dialog has closed, focus the text
+   * field that was focused when it opened, keyboard and all. The system alert and an
+   * overlay inside your own `Modal` leave focus to the platform. @default false
+   */
+  returnFocus?: boolean;
 }
 
 export interface AlertDialogHeaderProps extends ViewProps {
@@ -154,6 +149,8 @@ export interface AlertDialogDescriptionProps extends TextProps {
 export interface AlertDialogActionProps extends PressableProps {
   className?: string;
   asChild?: boolean;
+  /** Visual and native-system intent for the confirming action. */
+  variant?: AlertDialogActionVariant;
 }
 
 export interface AlertDialogCancelProps extends PressableProps {
@@ -239,6 +236,7 @@ function AlertDialogContent({
   frosted = false,
   blurIntensity,
   blurTintToken,
+  returnFocus,
   style,
   ...props
 }: AlertDialogContentProps) {
@@ -257,6 +255,9 @@ function AlertDialogContent({
   const useNativeAlert =
     presentation === 'native' && (Platform.OS === 'ios' || Platform.OS === 'android');
   const useOverlay = presentation === 'overlay';
+  // A confirmation that asks for typed input centres above the keyboard, as Dialog does.
+  const { lift, avoider } = useKeyboardAvoidingSurface(open && !useNativeAlert);
+  const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
   const prevOpenRef = useRef(false);
   const nativeAlertShownForOpenRef = useRef(false);
@@ -295,7 +296,7 @@ function AlertDialogContent({
         },
         {
           text: snap.confirmLabel || 'OK',
-          style: 'destructive' as const,
+          style: snap.confirmVariant,
           onPress: () => {
             snap.onConfirm?.();
             setOpen(false);
@@ -330,9 +331,9 @@ function AlertDialogContent({
   }, [open, useNativeAlert, setOpen, nativeCopyRef]);
 
   const themedBody = (
-    <View
+    <Animated.View
       className="flex-1 justify-center items-center px-4"
-      style={{ backgroundColor: colors.overlayStrong }}
+      style={[{ backgroundColor: colors.overlayStrong }, keyboardStyle]}
     >
       <OverlayBackdrop onDismiss={() => setOpen(false)} />
       <View
@@ -363,9 +364,11 @@ function AlertDialogContent({
         {...props}
       >
         {frostedSurface.overlay}
-        {children}
+        <KeyboardAvoiderContext.Provider value={avoider}>
+          {children}
+        </KeyboardAvoiderContext.Provider>
       </View>
-    </View>
+    </Animated.View>
   );
 
   if (useNativeAlert) {
@@ -402,7 +405,12 @@ function AlertDialogContent({
   }
 
   return (
-    <OverlayHost open={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+    <OverlayHost
+      open={open}
+      animationType="fade"
+      onRequestClose={() => setOpen(false)}
+      returnFocus={returnFocus}
+    >
       {themedBody}
     </OverlayHost>
   );
@@ -417,16 +425,19 @@ function AlertDialogHeader({ className, ...props }: AlertDialogHeaderProps) {
 }
 
 function AlertDialogFooter({ className, ...props }: AlertDialogFooterProps) {
-  return <View className={cn('flex flex-row justify-end gap-2 pt-4', className)} {...props} />;
+  return (
+    <View className={cn('flex flex-row flex-wrap justify-end gap-2 pt-3', className)} {...props} />
+  );
 }
 
 function AlertDialogTitle({ className, children, style, ...props }: AlertDialogTitleProps) {
   const nativeCopyRef = useAlertDialogNativeCopy();
   const visual = useVisualTokens();
+  const titleId = useOverlayTitleId();
 
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;
-    copy.title = textFromNode(children);
+    copy.title = textOfNode(children);
     return () => {
       copy.title = '';
     };
@@ -434,11 +445,12 @@ function AlertDialogTitle({ className, children, style, ...props }: AlertDialogT
 
   return (
     <Text
+      nativeID={titleId}
       // Gives VoiceOver and TalkBack something to land on first inside the modal, and
       // lets rotor navigation find it. Set before the spread so callers can override.
       accessibilityRole="header"
       className={cn('font-semibold text-foreground', className)}
-      style={[typographyStyle(visual, 'title'), style]}
+      style={[withoutClassOverrides(typographyStyle(visual, 'title'), className), style]}
       {...props}
     >
       {children}
@@ -457,7 +469,7 @@ function AlertDialogDescription({
 
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;
-    copy.message = textFromNode(children);
+    copy.message = textOfNode(children);
     return () => {
       copy.message = '';
     };
@@ -466,7 +478,7 @@ function AlertDialogDescription({
   return (
     <Text
       className={cn('text-muted-foreground', className)}
-      style={[typographyStyle(visual, 'label'), style]}
+      style={[withoutClassOverrides(typographyStyle(visual, 'body'), className), style]}
       {...props}
     >
       {children}
@@ -479,6 +491,7 @@ function AlertDialogAction({
   children,
   asChild,
   onPress,
+  variant = 'default',
   ...props
 }: AlertDialogActionProps) {
   const { setOpen, nativeCopyRef } = useContext(AlertDialogContext);
@@ -491,15 +504,17 @@ function AlertDialogAction({
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;
     copy.confirmLabel = textFromPressableChildren(children);
+    copy.confirmVariant = variant;
     copy.onConfirm = () => {
       const h = onPressRef.current;
       if (h) (h as (e?: unknown) => void)();
     };
     return () => {
       copy.confirmLabel = 'OK';
+      copy.confirmVariant = 'default';
       copy.onConfirm = null;
     };
-  }, [children, nativeCopyRef]);
+  }, [children, nativeCopyRef, variant]);
 
   if (asChild && React.isValidElement(children)) {
     const child = children as AsChildElement;
@@ -515,8 +530,14 @@ function AlertDialogAction({
   return (
     <Pressable
       feedback="strong"
+      hitSlop={controlHitSlop(visual, 'default')}
+      agentConfirm={variant === 'destructive'}
       {...props}
-      className={cn('inline-flex items-center justify-center bg-primary', className)}
+      className={cn(
+        'inline-flex items-center justify-center',
+        variant === 'destructive' ? 'bg-destructive' : 'bg-primary',
+        className
+      )}
       style={{
         minHeight: visual.controlHeightDefault,
         borderRadius: visual.radiusLg,
@@ -527,7 +548,10 @@ function AlertDialogAction({
     >
       {typeof children === 'string' ? (
         <Text
-          className="font-medium text-primary-foreground"
+          className={cn(
+            'font-medium',
+            variant === 'destructive' ? 'text-destructive-foreground' : 'text-primary-foreground'
+          )}
           style={typographyStyle(visual, 'label')}
         >
           {children}
@@ -563,6 +587,7 @@ function AlertDialogCancel({ className, children, onPress, ...props }: AlertDial
   return (
     <Pressable
       feedback="default"
+      hitSlop={controlHitSlop(visual, 'default')}
       {...props}
       className={cn(
         'inline-flex items-center justify-center border-border bg-transparent',

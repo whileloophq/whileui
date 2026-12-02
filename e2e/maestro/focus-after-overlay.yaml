@@ -1,0 +1,40 @@
+appId: dev.whileloop.showcase
+name: No caret without a keyboard after a sheet closes
+---
+# A field focused when a sheet opened came back after the sheet closed with its caret and
+# focus ring but no keyboard, and typing still went into it. An overlay now blurs the field
+# behind it as it opens. The search below is focused and typed into, the firing log opens
+# over it and closes, and more typing must not reach the search. The invite sheet asks for
+# `returnFocus`; return-focus.yaml holds that case.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Overlays.*'
+- scrollUntilVisible:
+    element:
+      id: 'open-firing-log'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Search members'
+- inputText: 'ine'
+- assertVisible: 'Ines Duarte'
+# The keyboard is up; the trigger sits above it.
+- tapOn:
+    id: 'open-firing-log'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'log-cancel'
+- waitForAnimationToEnd
+- assertNotVisible: "Kiln 2 · Thursday's glaze load"
+- takeScreenshot: focus-after-overlay
+# With the search still focused this would make it "inezz", which matches nobody.
+- inputText: 'zz'
+- assertVisible: 'Ines Duarte'
+- assertNotVisible: 'Nobody by that name yet.'

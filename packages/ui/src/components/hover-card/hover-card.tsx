@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import * as HoverCardPrimitive from '@rn-primitives/hover-card';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
 import { useNestedOverlay, useOverlayPortalTarget } from '../../lib/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
@@ -77,11 +78,14 @@ const HoverCardContent: ForwardRefComponent<HoverCardPrimitive.ContentRef, Hover
       useNestedOverlay(open, () => onOpenChange(false));
       const resolvedStyle = StyleSheet.flatten([
         Platform.OS === 'web' ? undefined : contentStyles,
-        {
-          borderRadius: surfaceRadius(visual, 'lg'),
-          borderWidth: visual.borderWidthHairline,
-          padding: surfacePadding(visual, 'sm'),
-        },
+        withoutClassOverrides(
+          {
+            borderRadius: surfaceRadius(visual, 'lg'),
+            borderWidth: visual.borderWidthHairline,
+            padding: surfacePadding(visual, 'sm'),
+          },
+          className
+        ),
         shadowStyle(visual, colors, 'md'),
         frostedSurface.surfaceStyle,
         style,

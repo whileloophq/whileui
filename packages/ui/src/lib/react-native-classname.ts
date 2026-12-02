@@ -13,8 +13,7 @@ declare module 'react-native' {
   interface PressableProps {
     className?: string;
   }
-  // Declaration merging requires the same parameter name, so it cannot be prefixed.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- declaration merging requires the same parameter name, so it cannot be prefixed
   interface FlatListProps<ItemT> {
     className?: string;
   }

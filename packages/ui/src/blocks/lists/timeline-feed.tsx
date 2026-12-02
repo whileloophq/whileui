@@ -5,6 +5,8 @@ import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding } from '../../lib/recipes';
 
+// class-overrides: none -- the token padding sits on the inner content wrapper, not the scroll view that takes the caller's class
+
 export interface TimelineItem {
   id: string;
   title: string;
@@ -25,9 +27,10 @@ function TimelineFeed({ className, items, showConnector = true, ...props }: Time
 
   return (
     <ScrollView className={cn('flex-1', className)} {...props}>
-      <View style={{ padding: surfacePadding(visual, 'sm') }}>
+      {/* A list, so a screen reader says how many entries there are. */}
+      <View role="list" style={{ padding: surfacePadding(visual, 'sm') }}>
         {items.map((item, index) => (
-          <View key={item.id} className="flex-row">
+          <View key={item.id} role="listitem" className="flex-row">
             <View className="items-center mr-4" style={{ minWidth: 16 }}>
               {showConnector && index > 0 && <View className="w-0.5 bg-border h-4" />}
               {item.icon ? (

@@ -2,10 +2,11 @@ import React from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
-import { Skeleton } from '../../components/skeleton';
+import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 
 export interface ListItemProps extends Omit<PressableProps, 'children'> {
   icon?: React.ReactNode;
@@ -42,9 +43,9 @@ function ListItemSkeleton({
   const rowStyle = useListRowStyle(compact, showBorder);
 
   return (
-    <View
+    <SkeletonGroup
       className={cn('flex-row items-center bg-card', showBorder && 'border-border', className)}
-      style={rowStyle}
+      style={withoutClassOverrides(rowStyle, className)}
     >
       <Skeleton className="mr-3 h-8 w-8" />
       <View className="flex-1 gap-1.5">
@@ -52,7 +53,7 @@ function ListItemSkeleton({
         <Skeleton className="h-3 w-1/3" />
       </View>
       <Skeleton className="h-4 w-4" />
-    </View>
+    </SkeletonGroup>
   );
 }
 
@@ -90,7 +91,7 @@ export function ListItem({
       )}
       style={(state) => {
         const callerStyle = typeof styleProp === 'function' ? styleProp(state) : styleProp;
-        return [rowStyle, callerStyle];
+        return [withoutClassOverrides(rowStyle, className), callerStyle];
       }}
       {...props}
     >

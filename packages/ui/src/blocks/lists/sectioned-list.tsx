@@ -19,7 +19,8 @@ export interface SectionedListProps<T> extends ViewProps {
 /**
  * Rows grouped under a heading wherever the section changes — a month, a day, a letter.
  * With every row in one section it draws no heading, which would only repeat what the
- * reader can see. Headings are headers, so a screen reader can jump between them.
+ * reader can see. Headings are headers, so a screen reader can jump between them, and
+ * each section's rows are a list, so it says how many there are.
  *
  * Every item renders: for a bounded list such as one page of results. Use a virtualized
  * `SectionList` for one that can grow without limit.
@@ -33,30 +34,39 @@ export function SectionedList<T>({
   className,
   ...props
 }: SectionedListProps<T>) {
-  const sections = items.map(sectionOf);
-  const headed = new Set(sections).size > 1;
+  // Consecutive runs, not a group-by: a section that recurs later is a new run, in order.
+  const runs: { title: string; items: T[] }[] = [];
+  for (const item of items) {
+    const title = sectionOf(item);
+    const last = runs.at(-1);
+    if (last && last.title === title) last.items.push(item);
+    else runs.push({ title, items: [item] });
+  }
+  const headed = new Set(runs.map((run) => run.title)).size > 1;
 
   return (
     <View className={cn('w-full', className)} {...props}>
-      {items.map((item, index) => {
-        const starts = index === 0 || sections[index] !== sections[index - 1];
-        return (
-          <Fragment key={keyOf(item)}>
-            {headed && starts ? (
-              <Text
-                variant="eyebrow"
-                accessibilityRole="header"
-                className="border-b border-border bg-muted px-3 py-1.5"
-              >
-                {sections[index]}
-              </Text>
-            ) : separators && index > 0 ? (
-              <Separator />
-            ) : null}
-            {renderItem(item)}
-          </Fragment>
-        );
-      })}
+      {runs.map((run, runIndex) => (
+        <Fragment key={`${runIndex}:${run.title}`}>
+          {headed ? (
+            <Text
+              variant="eyebrow"
+              accessibilityRole="header"
+              className="border-b border-border bg-muted px-3 py-1.5"
+            >
+              {run.title}
+            </Text>
+          ) : null}
+          <View role="list">
+            {run.items.map((item, index) => (
+              <View key={keyOf(item)} role="listitem">
+                {separators && index > 0 ? <Separator /> : null}
+                {renderItem(item)}
+              </View>
+            ))}
+          </View>
+        </Fragment>
+      ))}
     </View>
   );
 }

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useComposedRefs } from '@rn-primitives/hooks';
 import {
   TextInput,
   type TextInputInstance,
@@ -6,6 +7,7 @@ import {
   type TextStyle,
 } from 'react-native';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useFieldFont } from '../../lib/font-context';
 import { focusField } from '../../lib/focus-ring';
 import { tv, type VariantProps } from '../../lib/tv';
@@ -15,7 +17,14 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { textCursorColors, type TypographyRole, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { webAutofillField } from '../../lib/web-autofill';
-import { fieldAccessibilityProps, useFormFieldState } from '../form-field/form-field';
+import { useAgentTextField } from '../../lib/agent-control';
+import { useRevealWhileGrowing } from '../../lib/keyboard-reveal';
+import {
+  fieldAccessibilityProps,
+  useFormFieldState,
+  isCallerNamed,
+  useLabelledField,
+} from '../form-field/form-field';
 
 const textareaVariants = tv({
   base: 'w-full border-border bg-muted text-foreground',
@@ -51,16 +60,34 @@ const Textarea: ForwardRefComponent<TextInputInstance, TextareaProps> = React.fo
       placeholderTextColor,
       editable,
       'aria-invalid': ariaInvalid,
+      value,
+      defaultValue,
+      onChangeText,
+      onContentSizeChange,
       ...props
     },
     ref
   ) => {
+    const input = useRef<TextInputInstance>(null);
+    const composedRef = useComposedRefs(input, ref);
+    const revealGrowth = useRevealWhileGrowing(input, onContentSizeChange);
     const colors = useThemeColors();
     const interaction = useInteractionTokens();
     const visual = useVisualTokens();
     const field = useFormFieldState();
-    const font = useFieldFont();
+    const font = useFieldFont(className);
     const effectiveEditable = editable ?? !field.disabled;
+    useLabelledField(input, { editable: effectiveEditable, named: isCallerNamed(props) });
+    const text = useAgentTextField({
+      label: () =>
+        props.accessibilityLabel ?? props['aria-label'] ?? field.labelText ?? props.placeholder,
+      value,
+      defaultValue,
+      onChangeText,
+      editable: effectiveEditable,
+      secret: props.secureTextEntry,
+      maxLength: props.maxLength,
+    });
 
     const minHeight =
       size === 'sm'
@@ -70,26 +97,31 @@ const Textarea: ForwardRefComponent<TextInputInstance, TextareaProps> = React.fo
           : visual.textareaMinHeightDefault;
 
     const style: TextStyle = {
-      ...typographyStyle(visual, TEXTAREA_TEXT_ROLE[size ?? 'default'] ?? 'label'),
-      ...font,
-      minHeight,
-      borderWidth: visual.borderWidthControl,
-      borderRadius: visual.radiusLg,
-      paddingHorizontal: visual.controlPaddingXDefault,
-      paddingVertical: visual.controlPaddingYDefault,
+      ...withoutClassOverrides(
+        {
+          ...typographyStyle(visual, TEXTAREA_TEXT_ROLE[size ?? 'default'] ?? 'label'),
+          minHeight,
+          borderWidth: visual.borderWidthControl,
+          borderRadius: visual.radiusLg,
+          paddingHorizontal: visual.controlPaddingXDefault,
+          paddingVertical: visual.controlPaddingYDefault,
+        },
+        className
+      ),
+      ...font.style,
       ...(!effectiveEditable ? { opacity: interaction.disabledOpacity } : null),
     };
 
     return (
       <TextInput
-        ref={ref}
+        ref={composedRef}
         {...fieldAccessibilityProps(field, props)}
         className={cn(
           textareaVariants({ size }),
           field.invalid && 'border-destructive',
           focusField,
           webAutofillField,
-          className
+          font.className
         )}
         style={style}
         multiline
@@ -99,6 +131,12 @@ const Textarea: ForwardRefComponent<TextInputInstance, TextareaProps> = React.fo
         editable={effectiveEditable}
         aria-invalid={ariaInvalid ?? field.invalid}
         {...props}
+        value={text.value}
+        // Once an agent has written, the field holds the text: React DOM warns at a
+        // `value` and a `defaultValue` together.
+        defaultValue={text.value === undefined ? defaultValue : undefined}
+        onChangeText={text.onChangeText}
+        onContentSizeChange={revealGrowth}
       />
     );
   }

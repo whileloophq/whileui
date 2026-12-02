@@ -25,4 +25,25 @@ describe('Accordion', () => {
     expect(header).toBeExpanded();
     expect(screen.getByText('Yes.')).toBeOnTheScreen();
   });
+
+  it('keeps a disabled panel shut and says it is unavailable', async () => {
+    await render(
+      <Accordion type="single">
+        <AccordionItem value="billing">
+          <AccordionTrigger disabled>
+            <Text>Billing</Text>
+          </AccordionTrigger>
+          <AccordionContent>
+            <Text>Invoices.</Text>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+
+    const header = screen.getByRole('button', { name: 'Billing' });
+    expect(header).toBeDisabled();
+    await fireEvent.press(header);
+    expect(header).toBeCollapsed();
+    expect(screen.queryByText('Invoices.')).toBeNull();
+  });
 });

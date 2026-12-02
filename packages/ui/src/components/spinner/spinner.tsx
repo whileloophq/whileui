@@ -1,43 +1,25 @@
 import { ActivityIndicator, type ActivityIndicatorProps } from 'react-native';
-import { cn } from '../../lib/cn';
-import { tv, type VariantProps } from '../../lib/tv';
 import { useThemeColors } from '../../lib/theme-colors';
 
-const spinnerVariants = tv({
-  base: '',
-  variants: {
-    size: {
-      sm: '',
-      default: '',
-      lg: '',
-    },
-  },
-  defaultVariants: {
-    size: 'default',
-  },
-});
+const NATIVE_SIZE = { sm: 'small', default: 'small', lg: 'large' } as const;
 
-const sizeMap: Record<string, 'small' | 'large'> = {
-  sm: 'small',
-  default: 'small',
-  lg: 'large',
-};
-
-export interface SpinnerProps
-  extends Omit<ActivityIndicatorProps, 'size'>, VariantProps<typeof spinnerVariants> {
+export interface SpinnerProps extends Omit<ActivityIndicatorProps, 'size'> {
+  /**
+   * The platform indicator's size: `lg` draws the large one, `sm` and `default` the small
+   * one, the only two the native indicator has.
+   * @default 'default'
+   */
+  size?: 'sm' | 'default' | 'lg';
   className?: string;
 }
 
-function Spinner({ className, size, color, ...props }: SpinnerProps) {
+function Spinner({ size = 'default', color, ...props }: SpinnerProps) {
   const colors = useThemeColors();
-  const activityIndicatorSize =
-    size && size in sizeMap ? sizeMap[size as keyof typeof sizeMap] : 'small';
 
   return (
     <ActivityIndicator
-      size={activityIndicatorSize}
+      size={NATIVE_SIZE[size]}
       color={color ?? colors.foreground}
-      className={cn(spinnerVariants({ size }), className)}
       // `ActivityIndicator` renders `role="progressbar"`, and a progressbar with no name
       // fails WCAG 4.1.2. Override with what is loading when you know it.
       accessibilityLabel="Loading"
@@ -48,4 +30,4 @@ function Spinner({ className, size, color, ...props }: SpinnerProps) {
 
 Spinner.displayName = 'Spinner';
 
-export { Spinner, spinnerVariants };
+export { Spinner };

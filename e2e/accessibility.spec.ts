@@ -15,7 +15,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  */
 const ALLOWED: Record<string, number> = {
   'All Components': 0,
-  Controls: 1, // aria-allowed-attr — @rn-primitives/select's trigger
+  Controls: 0,
   Overlays: 0,
   Forms: 4, // a slider with no name, aria-level on a non-heading, two unlabelled inputs
   Auth: 0,

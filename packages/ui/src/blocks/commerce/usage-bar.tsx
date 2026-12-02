@@ -4,6 +4,8 @@ import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
 
+// class-overrides: none -- the caller's class lands on a wrapper with no token style; token type and radii sit only on the internal label, count and track
+
 export type UsageBarVariant = 'default' | 'warning' | 'exceeded';
 
 export interface UsageBarProps extends ViewProps {
@@ -50,7 +52,8 @@ export function UsageBar({ label, used, limit, variant, className, ...props }: U
 
   return (
     <View className={cn('gap-2', className)} {...props}>
-      <View className="flex-row items-center justify-between">
+      {/* The bar below says all of this to a screen reader, as one element. */}
+      <View aria-hidden className="flex-row items-center justify-between">
         <Text className="font-medium text-foreground" style={typographyStyle(visual, 'label')}>
           {label}
         </Text>
@@ -58,7 +61,14 @@ export function UsageBar({ label, used, limit, variant, className, ...props }: U
           {used}/{limit}
         </Text>
       </View>
-      <View className="h-2 overflow-hidden bg-muted" style={{ borderRadius: visual.radiusSm }}>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: limit, now: used, text: `${used} of ${limit}` }}
+        className="h-2 overflow-hidden bg-muted"
+        style={{ borderRadius: visual.radiusSm }}
+      >
         <View
           className={cn('h-full', progressClass)}
           style={{ borderRadius: visual.radiusSm, width: `${clamped}%` }}

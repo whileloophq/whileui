@@ -15,6 +15,7 @@ import {
   type MenuSheetSeparatorProps,
 } from '../../lib/menu-sheet';
 import { Pressable, type PressableProps } from '../pressable';
+import { agentNameOf, useAgentButton } from '../../lib/agent-control';
 
 export interface DropdownMenuProps {
   children: React.ReactNode;
@@ -42,14 +43,26 @@ function DropdownMenuTrigger({
   onPress,
   ...props
 }: DropdownMenuTriggerProps) {
-  const { open, setOpen } = useMenuSheet();
+  const { open, setOpen, triggerId } = useMenuSheet();
   const openMenu = composeEventHandlers<GestureResponderEvent>(onPress ?? undefined, () =>
     setOpen(true)
   );
+  // The trigger carries `aria-expanded`, so its pressable, or the Button it is cast on,
+  // leaves the press to this.
+  const asChildPress =
+    asChild && React.isValidElement(children)
+      ? (children as AsChildElement).props.onPress
+      : undefined;
+  useAgentButton({
+    label: () => agentNameOf({ ...props, children }),
+    onPress: asChildPress ? composeEventHandlers(asChildPress, openMenu) : openMenu,
+    read: () => ({ expanded: open }),
+  });
 
   if (asChild && React.isValidElement(children)) {
     const child = children as AsChildElement;
     return React.cloneElement(child, {
+      nativeID: child.props.nativeID ?? triggerId,
       ...props,
       className: cn(child.props.className, className),
       onPress: composeEventHandlers(child.props.onPress, openMenu),
@@ -58,7 +71,13 @@ function DropdownMenuTrigger({
   }
 
   return (
-    <Pressable className={className} aria-expanded={open} {...props} onPress={openMenu}>
+    <Pressable
+      nativeID={triggerId}
+      className={className}
+      aria-expanded={open}
+      {...props}
+      onPress={openMenu}
+    >
       {children}
     </Pressable>
   );

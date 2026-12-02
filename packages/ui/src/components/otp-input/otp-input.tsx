@@ -8,12 +8,16 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Text } from '../text';
+import { useAgentControl } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { tv } from '../../lib/tv';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
+import { settle } from '../../lib/pending-action';
+
+// class-overrides: none -- token styles sit only on the internal cells and digits; the caller's class goes to the root, which has no token style
 
 const otpCellVariants = tv({
   base: 'items-center justify-center border bg-muted',
@@ -36,8 +40,12 @@ export interface OTPInputProps extends Omit<ViewProps, 'children'> {
   value?: string;
   /** Called on each digit change. */
   onValueChange?: (value: string) => void;
-  /** Called when all digits are filled. */
-  onComplete?: (code: string) => void;
+  /**
+   * Called when all digits are filled. A rejection is caught and the field stays editable,
+   * so the person can enter the code again. Show why it failed yourself, such as with
+   * `variant="error"`.
+   */
+  onComplete?: (code: string) => void | Promise<void>;
   /** Error variant triggers shake. */
   variant?: 'default' | 'error';
   /** Cell size. */
@@ -93,8 +101,30 @@ function OTPInput({
     const cleaned = text.replace(/[^0-9]/g, '').slice(0, length);
     if (!isControlled) setInternalValue(cleaned);
     onValueChange?.(cleaned);
-    if (cleaned.length === length) onComplete?.(cleaned);
+    if (cleaned.length === length && onComplete) settle(() => onComplete(cleaned));
   };
+  const agentLabel = () =>
+    props['aria-label'] ?? props.accessibilityLabel ?? `${length}-digit verification code`;
+  useAgentControl({
+    kind: 'code-field',
+    label: agentLabel,
+    // A secure code is never read back; how much of it is filled is.
+    read: () => ({
+      ...(secure ? { secret: true, filled: val.length } : { value: val }),
+      length,
+      ...(disabled ? { disabled: true } : null),
+    }),
+    actions: {
+      set: (input) => {
+        const code = String(input);
+        if (disabled) throw new Error(`"${agentLabel()}" is disabled.`);
+        if (!/^\d*$/.test(code) || code.length > length) {
+          throw new Error(`"${agentLabel()}" takes up to ${length} digits.`);
+        }
+        update(code);
+      },
+    },
+  });
 
   const isError = variant === 'error';
   const cursorAt = focused ? Math.min(val.length, length - 1) : -1;

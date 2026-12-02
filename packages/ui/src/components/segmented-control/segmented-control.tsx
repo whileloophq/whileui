@@ -1,19 +1,21 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  type TextProps,
-  type ViewProps,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
+import { Text } from '../text';
 import * as RadioGroupPrimitive from '@rn-primitives/radio-group';
+import {
+  AgentChoicesProvider,
+  agentNameOf,
+  useAgentChoice,
+  useAgentChoiceGroup,
+} from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
 import { Pressable, type PressableProps } from '../pressable';
+import { ScrollFade } from '../scroll-fade';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { typographyStyle } from '../../lib/recipes';
+import { controlHitSlop, typographyStyle } from '../../lib/recipes';
 
 const segmentedControlVariants = tv({
   base: 'w-full flex-row items-center',
@@ -170,7 +172,8 @@ export interface SegmentedControlProps extends ViewProps {
   /**
    * `true` wraps segments onto more rows; `false` keeps one row and shares its width.
    * `'scroll'` keeps one row with each segment as wide as its label and scrolls
-   * sideways when they do not fit — for labels a phone cannot show in full.
+   * sideways when they do not fit, fading the edge with more past it (`ScrollFade`) —
+   * for labels a phone cannot show in full.
    * `'auto'` wraps above three segments.
    * @default 'auto'
    */
@@ -224,6 +227,13 @@ function SegmentedControl({
     },
     [disabled, onValueChange, value]
   );
+  const choices = useAgentChoiceGroup({
+    kind: 'segmented-control',
+    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    value,
+    disabled,
+    choose: handleValueChange,
+  });
 
   const contextValue = useMemo(
     () => ({
@@ -250,22 +260,19 @@ function SegmentedControl({
       )}
       // Flattened: on web the primitive's Radix root spreads this into an object, and a style
       // array became numeric keys the browser rejects.
-      style={StyleSheet.flatten([getSegmentedContainerStyle(visual, colors, variant), styleProp])}
+      style={StyleSheet.flatten([
+        withoutClassOverrides(getSegmentedContainerStyle(visual, colors, variant), className),
+        styleProp,
+      ])}
       {...props}
     >
-      {children}
+      <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
     </RadioGroupPrimitive.Root>
   );
 
   return (
     <SegmentedControlContext.Provider value={contextValue}>
-      {scroll ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {group}
-        </ScrollView>
-      ) : (
-        group
-      )}
+      {scroll ? <ScrollFade>{group}</ScrollFade> : group}
     </SegmentedControlContext.Provider>
   );
 }
@@ -281,12 +288,20 @@ function SegmentedControlItem({
   const { value, variant, size, wrap, scroll, disabled } = useContext(SegmentedControlContext);
   const selected = value === itemValue;
   const finalDisabled = disabled || Boolean(itemDisabled);
+  useAgentChoice({
+    id: itemValue,
+    label: agentNameOf({ ...props, children }),
+    disabled: finalDisabled,
+  });
   const visual = useVisualTokens();
   const colors = useThemeColors();
   const wrapBasisStyle: ViewStyle | undefined = wrap
     ? { flexBasis: `${visual.segmentedWrapBasisRatio * 100}%` }
     : undefined;
-  const tokenStyle = getSegmentedItemStyle(visual, colors, size, variant, selected);
+  const tokenStyle = withoutClassOverrides(
+    getSegmentedItemStyle(visual, colors, size, variant, selected),
+    className
+  );
   const contextValue = useMemo(() => ({ selected, size }), [selected, size]);
 
   return (
@@ -307,12 +322,13 @@ function SegmentedControlItem({
           focusIndicator="inset"
           feedback="default"
           disabled={finalDisabled}
+          // The caller's style comes last, so it can change the geometry and fill set here.
           style={(state) => [
-            typeof styleProp === 'function' ? styleProp(state) : styleProp,
             tokenStyle,
             wrapBasisStyle ?? null,
+            typeof styleProp === 'function' ? styleProp(state) : styleProp,
           ]}
-          hitSlop={4}
+          hitSlop={controlHitSlop(visual, size === 'compact' ? 'sm' : 'default')}
           {...props}
         >
           {typeof children === 'string' ? (
@@ -329,7 +345,10 @@ function SegmentedControlItem({
 function SegmentedControlItemText({ className, style, ...props }: SegmentedControlItemTextProps) {
   const { selected, size } = useContext(SegmentedControlItemContext);
   const visual = useVisualTokens();
-  const typography = typographyStyle(visual, size === 'compact' ? 'caption' : 'label');
+  const typography = withoutClassOverrides(
+    typographyStyle(visual, size === 'compact' ? 'caption' : 'label'),
+    className
+  );
 
   return (
     <Text

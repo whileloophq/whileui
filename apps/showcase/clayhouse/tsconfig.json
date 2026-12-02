@@ -18,6 +18,8 @@
     "../../../packages/ui/src/**/*.test.ts",
     "../../../packages/ui/src/**/*.test.tsx",
     "../../../packages/ui/src/test/**",
-    "../../../packages/ui/src/vite.ts"
+    "../../../packages/ui/src/vite.ts",
+    "../../../packages/ui/src/cli/**",
+    "scripts/**"
   ]
 }

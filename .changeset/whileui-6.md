@@ -1,0 +1,295 @@
+---
+'@thewhileloop/whileui': major
+---
+
+WhileUI 6 splits the renderer-free code into `@thewhileloop/whileui/core`, moves the date
+pickers and adds charts on subpaths of their own, so an app bundles only what it uses. It
+also redesigns toasts as a bar at the bottom of the screen, keeps fields usable with the
+keyboard up in every overlay, and adds a one-component app root, a setup CLI and an
+experimental bridge that lets an agent operate a screen. The breaking changes below each
+say what to change at the call site. Several are visual or accessibility changes with no
+type error, so read the whole list before upgrading.
+
+## Breaking changes
+
+- **`@thewhileloop/whileui/core` replaces `@thewhileloop/whileui/tokens`**, which is
+  removed. `./core` holds everything that needs no renderer: the theme and visual
+  contracts, the presets, `themeFromSeeds`, `themePresetToCss`, `checkThemeContrast`, the
+  colour maths, the money functions and the agent registry. It imports no React, React
+  Native or Uniwind, so a theme script, a test or a tool that draws nothing can use it
+  alone. Change the import path; every name `./tokens` had is in `./core`:
+
+  ```ts
+  import { themeFromSeeds, themePresetToCss } from '@thewhileloop/whileui/core';
+  ```
+
+- **The date pickers moved to `@thewhileloop/whileui/datepicker`**, and
+  `react-native-calendars` is an optional peer, so an app with no calendar no longer
+  bundles one. Import `DatePickerModal`, `DatePickerTrigger`, `DatePickerInline`,
+  `DateRangePickerModal`, `DateRangePickerTrigger`, `useCalendarTheme`,
+  `formatDisplayDate`, `formatRangeDisplay` and the `DateRange` and `CalendarTheme` types
+  from the subpath, and run `npx expo install react-native-calendars`. `TimePickerModal`
+  stays in the root entry. `culori` is no longer a dependency; the colour maths gives the
+  same answers.
+
+- **Toasts are a steady bar at the bottom of the screen.** `ToastContainer`'s `position`
+  defaults to `bottom`, where the stack sits above WhileUI's `BottomNav`,
+  `FloatingBottomNav`, `TabBar` and `DockedInput` and above the keyboard on its own. A toast
+  is a bar on the inverse surface, the container's width up to `max-w-md`, with a filled
+  check or exclamation mark, a one-line title and description, and a text-button action.
+  Three show at once, newer in front. On a phone a swipe dismisses a toast and its timer
+  holds while it is touched; the close button shows only on the web and on a toast with
+  `duration: 0`, and screen readers get a Dismiss action. On the web from 768px wide the
+  stack sits in the corner, 360px wide, opens into a list on hover or focus, and Escape
+  dismisses the front toast. The default duration is 4000 ms, or 6000 ms with an `action`.
+  `default` and `success` toasts are polite status messages (`role="status"`); only
+  `destructive` is an alert. At the call site:
+  - pass `position="top"` to `ToastContainer` to keep toasts at the top;
+  - drop any padding you added to clear a tab bar or the keyboard, and pass `offset` for
+    a bottom bar not built from WhileUI;
+  - a test that found a toast as an `alert` finds it as a `status` unless it is
+    `destructive`.
+
+- **`FormModalScreen` loses `savingText` and `savingSpinnerColor`.** While saving, Save
+  shows its spinner and Cancel waits; the form no longer moves down under a strip. Remove
+  both props.
+
+- **`ProductCard` takes `image`, any image source, in place of `imageUrl`.** Replace
+  `imageUrl={url}` with `image={{ uri: url }}`, or pass a bundled picture as it is. The
+  picture loads through `SmartImage` with its skeleton; a card without one shows an empty
+  panel.
+
+- **`Chat`'s empty state.** `exampleMessage` is removed; start the conversation with a
+  real message in `messages` instead. `suggestions` sit in one scrolling row above the
+  composer until the first message, and `ChatSuggestions` is that row: remove any
+  horizontal `ScrollView` or class override you used to keep it on one line. On a wide
+  window the composer and the suggestions keep to the conversation's column.
+
+- **Removed API.**
+  - `useThemeTokens`: rename to `useThemeColors`; the result is the same.
+  - `spinnerVariants`: put any classes on `Spinner`'s `className`.
+  - `LoadingScreen` is `LoadingState` filling the screen. Its `size` takes
+    `'sm' | 'default' | 'lg'` (change `md` to `default`), `spinnerColor` is removed, and
+    `message` also names the spinner for screen readers.
+  - `DialogOverlayProps`, which no component took.
+  - `expo-blur` as an optional peer. Frosted surfaces blur through the BlurView you pass to
+    `registerFrostedBlurView`, and keep a tint on iOS and Android without one.
+
+- **A class you pass beats the theme's value for the same property**, in every component
+  and block, and your `style` applies last. A `rounded-full`, `h-20`, `p-6`, `bg-*` or
+  `text-[17px]` that the theme's inline value used to override now applies, and
+  `rounded-*` and `border-*` beat the corners and sides a component sets one by one.
+  Classes for one platform or state (`web:`, `ios:`, `active:`) still lose; pass `style`
+  for those. Safe-area insets stay. Look for classes that never had an effect: they will
+  now apply.
+
+- **Look changes with no type error.** Check screens that use these:
+  - `<Text size="3xl">` renders at the display step; use `2xl` for the old size.
+  - `Alert` has no fill or border by default, and its description uses body type. For a
+    filled box, pass `className="border bg-destructive-soft"` (or the matching tone).
+  - An unselected `Toggle` or `ToggleGroup` item rests on `bg-muted` with full-strength
+    text.
+  - `ConfirmActionSheet` draws its actions with `Button`; a destructive one is the solid
+    `destructive` button.
+  - `ContentSkeleton` draws `PageSkeleton`'s layouts with `padding="sm"`.
+  - `Chat`'s suggestions, `TabBar`'s items and the toast action are at least the small
+    control height, and `Header`'s right actions at least that size.
+  - A default `Sheet` (`maxHeight="full"`) opens at full height, and a numeric `maxHeight`
+    sizes the sheet to its content up to that ceiling.
+
+- **Roles that change what tests and screen readers find.**
+  - On the web a `SelectTrigger` is a `combobox`, named by the value it shows after its
+    `FormLabel`. A test using `getByRole('button')` for it now uses
+    `getByRole('combobox')`.
+  - `PlanToggle` is a two-segment `SegmentedControl` and a radio group named "Billing
+    period" (`accessibilityLabel` renames it). Check its look if you styled the old track.
+  - `SectionedList` and `TimelineFeed` are lists: each section's rows sit in a list view
+    and each row in a list item. A `renderItem` whose root relied on being a direct child
+    of `SectionedList`'s outer view should check its layout.
+  - On iOS the tab bars carry the tab bar trait, so VoiceOver reads each item as a tab.
+
+- **Reduced motion without a provider.** Without `MotionProvider`, `useMotionPolicy()`
+  reports the system's reduced-motion setting at start-up, as Reanimated does, instead of
+  always full. Tests report reduced motion, so wrap a component in
+  `<MotionProvider mode="full">` to assert on its animation.
+
+- **Overlays and the keyboard.** Opening a `Sheet`, `Dialog` or `AlertDialog` blurs the
+  field focused behind it, and closing one closes the keyboard. To put the person back in
+  that field afterwards, pass `returnFocus` to `Sheet`, `DialogContent` or
+  `AlertDialogContent`. Inside these overlays, `KeyboardAwareScrollView` and
+  `SheetContent` default `automaticallyAdjustKeyboardInsets` to false and
+  `KeyboardAwareScreen` and `Chat` stop avoiding the keyboard themselves, because the
+  overlay does it. `Chat` measures where it sits on screen and raises its composer by the
+  part of the keyboard that covers it, so `keyboardVerticalOffset` is now extra height on
+  top of that: remove an offset you passed for a header.
+
+## Added
+
+- **`WhileUIProvider`**, the app root in one component: `FontProvider` when you pass
+  `fonts`, `MotionProvider`, `ToastProvider` with its `ToastContainer`, and `PortalHost`,
+  in the order they need. Your providers go inside it so they can raise toasts; one that
+  portalled content reads, such as a query client a `Popover` uses, goes outside it.
+
+- **Setup CLI.** `npx @thewhileloop/whileui init` installs WhileUI and its peers through
+  `expo install` in an Expo app on SDK 58, writes `metro.config.js`, completes
+  `global.css` and generates a light and dark theme (`--brand` builds it around one
+  colour); it never changes what a file already has. `doctor` checks any app and exits
+  non-zero on a missing peer, a wrong Metro wrapper, an unreachable stylesheet, missing
+  colour tokens or a missing `PortalHost`. `theme --brand <colour>` prints or writes a
+  full theme with its contrast failures. `@import '@thewhileloop/whileui/whileui.css';`
+  replaces the `@source` line in `global.css`; an existing `@source` keeps working. The
+  `@rn-primitives` packages behind Select, Popover, Tooltip and HoverCard are now
+  dependencies, so an app can remove them from its own.
+
+- **Charts on `@thewhileloop/whileui/charts`**: `LineChart`, `BarChart`, `DonutChart`,
+  `Sparkline` and `ProgressRing`, drawn with `react-native-svg` as an optional peer. Each
+  draws itself in under the motion policy, takes the theme's primary unless given a colour,
+  and is one image named by a summary of its data (`formatValue` reads amounts as money).
+  `LineChart` takes `labelInset` for an edge-to-edge chart, and a `Sparkline` with
+  `accessibilityLabel=""` is hidden from assistive technology.
+
+- **`@thewhileloop/whileui/expo-router`**, with expo-router as an optional peer.
+  `tabsFromRouter(props)` drives `BottomNav`, `FloatingBottomNav` or `TabBar` as the
+  `Tabs` navigator's `tabBar`; choosing the tab already showing emits `tabPress`, so the
+  stack pops. `focusedScreenLayout` hides unfocused screens from agents.
+  `useTabBarPosition()` sets the navigator's `tabBarPosition`. The experimental
+  `FormModalRoute` is a `FormModalScreen` for a form that is a whole route: while `dirty`,
+  every way of leaving asks first, including a swipe down, Android back and the browser's
+  back. Its `onSave` resolves once saved and rejects when it did not, which brings the
+  guard back. Toasts raised while it saves wait until it has gone; `holdToasts={false}`
+  shows them at once.
+
+- **Agent bridge (experimental), on `@thewhileloop/whileui/agent`.** In development,
+  `installAgentBridge()` lets an agent read and operate a screen through `snapshot`,
+  `query` and `act`: as `window.__agent` on the web, and through the Expo dev server on iOS
+  and Android. Every control registers itself with no change at the call site, and a step
+  names its control by ref or by label. An agent reaches only what a person can: the
+  newest open overlay, never a password's text, nothing inside `<AgentHidden>`.
+  - `installAgentBridge({ guard })` or `setAgentGuard` decides each step before it runs.
+    A control with `agentConfirm` (on by default for a destructive `Button` or
+    `AlertDialogAction`) is refused without a guard; pass `agentConfirm={false}` for a
+    trigger that only opens a confirming dialog.
+  - An `expect` step waits briefly for a control's state to hold the given values, and a
+    step that leaves its control unchanged fails, so an agent confirms its work.
+  - `agentTools` describes the three calls as model tools, `isAgentActing()` is true while
+    a step runs, and `enableAgentControls()` turns registration on for an app's own
+    assistant in a release build.
+  - `useAgentControl` registers a control the library does not have, with the same guard
+    and label lookup.
+
+- **Behaviour hooks (experimental)** for controls drawn your own way, each supplying roles,
+  state, activation and agent access while you draw every pixel: `useSingleSelection`,
+  `useMultiSelection`, `useToggle`, `useDisclosure`, `useSlider`, `useCombobox`,
+  `useSwipeActions`, `useReorder` with `useReorderRow`, `useCarousel`, `useRating` and
+  `useHoldToRepeat`. `useRovingFocus` and `rovingTabIndex` give a group of your own one
+  Tab stop and arrow keys on the web. An item is named by its own words; one that shows
+  none takes an `aria-label`.
+
+- **Interaction components (experimental)** built on those hooks: `Slider` and
+  `RangeSlider`, `Autocomplete`, `SwipeRow`, `ReorderableList`, `Carousel`, `Rating` and
+  `TokenInput`. Each works by touch, by keyboard on the web and with a screen reader, and
+  an agent sets it in one step. `NumericInput`'s steppers repeat while held.
+
+- **Money entry (experimental).** `AmountInput` and `useAmountInput` take the currency's
+  decimals, keyboard and placeholder, read a comma as the decimal point, and keep the value
+  as decimal text. `size="field"` puts it among other fields in the `Input` shell. From
+  `./core`, `amountToMinor`, `currencyDecimals` and `acceptAmountText` give the minor
+  units, a currency's decimals and the typing rule.
+
+- **Forms.** `useFocusChain(order, { onSubmit, submitKey })` makes Return move through a
+  form and submit from the last field. `FormModalScreen` takes `dirty` and asks before
+  Cancel throws input away. Pressing a `FormLabel` focuses its field, and on iOS a field in
+  a `FormField` is named by its label (`useFormFieldState()` gives `labelText` for a
+  custom control).
+
+- **Sheets you can pull down, and `Select` as a sheet.** `Sheet` and the Select sheet
+  follow a pull down on iOS and Android and close past a third of their height or on a
+  flick; a pull that starts in a list scrolls it to the top first. On a phone the `Select`
+  options rise as a sheet, with a search field past twelve options (`searchable`,
+  `searchPlaceholder`, `emptyText`, `label`). `Sheet` takes `label` for a sheet with no
+  titled header.
+
+- **Navigation.** The experimental `SideNav` shows an app's places down the left edge, and
+  `useNavLayout()` answers `bar` or `rail` at 1024px. `BottomNav` takes `action`, one main
+  action drawn between the tabs (`shortLabel` for `SideNav`), and `safeArea` for a bar at
+  the foot of the screen. `DrawerMenu` badges show nothing at 0 and `99+` above 99, and
+  the count is part of the item's name.
+
+- **Components and props.**
+  - Experimental `FieldTrigger`, a field that opens a sheet or picker; the date and time
+    pickers draw their triggers with it.
+  - Experimental `Fact`, a stored value with its label, and `IconTile`, an icon on a
+    tinted tile.
+  - `ScrollFade`, a horizontal row that fades an edge with more past it. `CodeBlock`,
+    `SegmentedControl wrap="scroll"` and `ChatSuggestions` use it. On iOS and Android it
+    fades once the app calls `registerEdgeFadeMask(MaskedView)`.
+  - `HeroScrollView`, a screen led by a picture.
+  - `FloatingBottomNav` takes `frosted`.
+  - `Card` takes `flush` for rows that run to its edge.
+  - `Checkbox` and `Switch` take `leading` and forward a ref.
+  - `Toggle` takes `size="icon"`, and `Button` takes `size="icon-sm"` (as do
+    `controlRecipe` and `controlHitSlop`).
+  - `ErrorState` takes `secondaryAction`.
+  - `Alert` takes `icon`.
+  - `AlertDialogAction` takes `variant="destructive"`.
+  - `OverlayHost` takes `closing`.
+  - Menus, `DrawerMenu`, `SelectContent` and `PopoverContent` take a `label`.
+  - Nav items take `testID`.
+  - `metricCardVariants` is exported.
+
+- **Themes.** A preset takes `darkVisual`, visual tokens that apply only in dark mode.
+  `ThemeBridge` and `useThemeBridge` take `themes={{ light, dark }}` to switch between
+  named Uniwind themes; `colorSchemeOf(theme)` reads a theme name ending in `-dark` as
+  dark. `colorWithOpacity(color, opacity)` puts a theme colour at an opacity.
+
+## Fixed
+
+- **Async callbacks settle.** `onSave`, `onRetry`, `onCheckout`, `onUpgrade`, `onSend`,
+  `onConfirm`, `onComplete` and `onRefresh` are typed `() => void | Promise<void>`. While a
+  returned promise runs, its button is busy and a second tap does nothing; a rejection is
+  caught and the button is ready again. `ConfirmActionSheet` stays open on a rejection and
+  shows the error's message. You can drop a `try`/`catch` or busy flag kept only for
+  this.
+
+- **Fields stay above the keyboard.** A `Sheet` rises with the keyboard, footer included,
+  on its duration and below the status bar; `Dialog` and `AlertDialog` centre above it,
+  and `Popover` keeps its content clear of it. A growing `Textarea` keeps its new line in
+  view, `DockedInput` and `SmartInput` sit on the keys, and on Android
+  `KeyboardAwareScrollView` keeps the focused field visible under a header.
+
+- **Touch targets.** Every control sized below the native minimum gains a `hitSlop` to
+  48dp, worked out from the preset, without changing how it looks; a `hitSlop` you pass
+  wins. `Button variant="link"` is at least 24px wide on the web.
+
+- **Names and announcements.**
+  - Dialogs, sheets, menus, the drawer and the pickers are named by their titles or
+    triggers.
+  - A loading `Button` keeps the name its words give it.
+  - `UsageBar` is a progress bar read as "8 of 10".
+  - `MetricCard`'s figure is not a heading.
+  - `TimePickerModal`'s wheel rows are hidden from screen readers on the web.
+  - The web Select listbox and Popover dialog have names.
+
+- **App font.** Every part that draws words takes the `FontProvider` font, and a weight
+  class on a field draws that weight.
+
+- **Layout.**
+  - On the web, an `Input` at a large text size no longer pushes its row past the screen.
+  - `Pagination` wraps its controls under the count on a narrow screen.
+  - `SmartImage` and `ProductCard`'s image show on iOS and Android.
+  - A single-line field never carries a line height.
+
+- **Behaviour.**
+  - A controlled `NumericInput` keeps a typed decimal point.
+  - A controlled single-choice `ToggleGroup` clears with `''`.
+  - `Slider` settles at a value its `onValueChange` held back.
+  - `Autocomplete` shows a `value` set from outside.
+  - `SplashScreen` finishes once however often its parent renders.
+  - `MenubarTrigger` takes a plain string.
+  - Skeletons pulse in step from one clock and hold still under reduced motion.
+  - A frosted surface without a registered BlurView tints instead of throwing on device.
+
+- **Vite.** `withWhileUIViteCompat` builds the app's own `.tsx` again, defines `__DEV__` and
+  `global`, and resolves the `.web` files of the published package. `./agent` and
+  `./charts` build in Vite. `SelectContent`'s `position` and `Pressable`'s
+  `focusIndicator` act on the web only.

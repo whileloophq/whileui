@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers } from '../../lib/compose-event-handlers';
 import {
   MenuSheetContent,
@@ -14,9 +15,11 @@ import {
   type MenuSheetLabelProps,
   type MenuSheetSeparatorProps,
 } from '../../lib/menu-sheet';
-import { controlRecipe } from '../../lib/recipes';
+import { controlHitSlop, controlRecipe } from '../../lib/recipes';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { Pressable, type PressableProps } from '../pressable';
+import { Text } from '../text';
+import { agentNameOf, useAgentButton } from '../../lib/agent-control';
 
 export interface MenubarProps extends ViewProps {
   className?: string;
@@ -40,7 +43,13 @@ function Menubar({ className, style, ...props }: MenubarProps) {
   return (
     <View
       className={cn('flex flex-row items-center gap-1 border-border bg-background p-1', className)}
-      style={[{ borderRadius: visual.radiusLg, borderWidth: visual.borderWidthHairline }, style]}
+      style={[
+        withoutClassOverrides(
+          { borderRadius: visual.radiusLg, borderWidth: visual.borderWidthHairline },
+          className
+        ),
+        style,
+      ]}
       {...props}
     />
   );
@@ -50,20 +59,34 @@ function MenubarMenu({ children }: MenubarMenuProps) {
   return <MenuSheetRoot>{children}</MenuSheetRoot>;
 }
 
-function MenubarTrigger({ className, style, onPress, ...props }: MenubarTriggerProps) {
-  const { open, setOpen } = useMenuSheet();
+function MenubarTrigger({ className, style, onPress, children, ...props }: MenubarTriggerProps) {
+  const { open, setOpen, triggerId } = useMenuSheet();
   const visual = useVisualTokens();
-  const tokenStyle = controlRecipe(visual, 'sm');
+  const tokenStyle = withoutClassOverrides(controlRecipe(visual, 'sm'), className);
+  const openMenu = composeEventHandlers<GestureResponderEvent>(onPress ?? undefined, () =>
+    setOpen(true)
+  );
+  useAgentButton({
+    label: () => agentNameOf({ ...props, children }),
+    onPress: openMenu,
+    read: () => ({ expanded: open }),
+  });
   return (
     <Pressable
+      nativeID={triggerId}
       className={cn('active:bg-state-pressed', className)}
       style={(state) => [tokenStyle, typeof style === 'function' ? style(state) : style]}
       aria-expanded={open}
+      hitSlop={controlHitSlop(visual, 'sm')}
       {...props}
-      onPress={composeEventHandlers<GestureResponderEvent>(onPress ?? undefined, () =>
-        setOpen(true)
+      onPress={openMenu}
+    >
+      {typeof children === 'string' ? (
+        <Text className="text-sm font-medium text-foreground">{children}</Text>
+      ) : (
+        children
       )}
-    />
+    </Pressable>
   );
 }
 

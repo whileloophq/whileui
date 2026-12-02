@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { View, type ViewProps } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -13,6 +13,8 @@ import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
+
+// class-overrides: none -- token type sits only on the internal tagline and loading text, which take no caller class
 
 export interface SplashScreenProps extends ViewProps {
   /** App name displayed below logo */
@@ -91,6 +93,14 @@ export function SplashScreen({
   const scale = useSharedValue(variant === 'scale' ? 0.8 : 1);
   const translateY = useSharedValue(variant === 'slide' ? 30 : 0);
   const loadingOpacity = useSharedValue(0);
+  // The latest callback, read when the timer fires. As an effect dependency, an inline
+  // callback restarted the entrance and the timer on every parent render, so a splash
+  // whose parent re-rendered more often than `duration` never finished.
+  const onCompleteRef = useRef(onAnimationComplete);
+  useEffect(() => {
+    onCompleteRef.current = onAnimationComplete;
+  });
+  const notifies = Boolean(onAnimationComplete);
 
   useEffect(() => {
     opacity.value = withTiming(1, {
@@ -116,20 +126,11 @@ export function SplashScreen({
       loadingOpacity.value = withDelay(duration * 0.5, withTiming(1, { duration: 400 }));
     }
 
-    if (onAnimationComplete) {
-      const timer = setTimeout(onAnimationComplete, duration);
+    if (notifies) {
+      const timer = setTimeout(() => onCompleteRef.current?.(), duration);
       return () => clearTimeout(timer);
     }
-  }, [
-    duration,
-    loadingOpacity,
-    onAnimationComplete,
-    opacity,
-    scale,
-    showLoading,
-    translateY,
-    variant,
-  ]);
+  }, [duration, loadingOpacity, notifies, opacity, scale, showLoading, translateY, variant]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -177,14 +178,22 @@ export function SplashScreen({
   );
 }
 
-export interface MinimalSplashProps extends Omit<SplashScreenProps, 'variant'> {}
+export interface MinimalSplashProps extends Omit<SplashScreenProps, 'variant'> {
+  /** Animation duration in ms. @default 600 */
+  duration?: number;
+  /** Whether to show loading indicator. @default false */
+  showLoading?: boolean;
+}
 
 /** Minimal splash with just logo and name */
 export function MinimalSplash(props: MinimalSplashProps) {
   return <SplashScreen variant="fade" duration={600} {...props} />;
 }
 
-export interface BrandedSplashProps extends Omit<SplashScreenProps, 'variant' | 'showLoading'> {}
+export interface BrandedSplashProps extends Omit<SplashScreenProps, 'variant' | 'showLoading'> {
+  /** Animation duration in ms. @default 800 */
+  duration?: number;
+}
 
 /** Branded splash with scale animation and loading */
 export function BrandedSplash(props: BrandedSplashProps) {

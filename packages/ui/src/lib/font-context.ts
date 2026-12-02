@@ -80,12 +80,13 @@ export function useResolveFontFamily(className?: string): ResolvedFontResult | u
 }
 
 /**
- * The family a text field types in: the app's regular weight. Without it a field on iOS
- * and Android typed in the system font beside text in the app's own, because a
- * `TextInput` reads no family from `FontProvider`. Returns only the family — a field
- * keeps its own padding.
+ * The family a text field types in, from the weight class on the field's own text, or the
+ * app's regular weight. Without it a field on iOS and Android typed in the system font
+ * beside text in the app's own, because a `TextInput` reads no family from
+ * `FontProvider`, and a `font-semibold` on the field drew nothing. Apply `style` and use
+ * `className` in place of the field's class: it drops the weight classes, as `Text` does.
+ * With no `FontProvider`, the class is returned whole and the platform draws the weight.
  */
-export function useFieldFont(): { fontFamily: string } | undefined {
-  const map = useContext(FontContext);
-  return map ? { fontFamily: map['font-normal'] } : undefined;
+export function useFieldFont(className?: string): { style?: ResolvedFont; className?: string } {
+  return useResolveFontFamily(className) ?? { className };
 }

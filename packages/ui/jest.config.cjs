@@ -10,6 +10,8 @@ module.exports = {
   moduleNameMapper: {
     '^react-native-worklets$': '<rootDir>/../../node_modules/react-native-worklets/src/mock.ts',
   },
+  // Gesture Handler's native module and detectors, replaced by its own test doubles.
+  setupFiles: ['react-native-gesture-handler/jestSetup'],
   setupFilesAfterEnv: ['<rootDir>/src/test/setup.ts'],
   testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'],
   // RN and its ecosystem publish untranspiled Flow/ESM; everything listed here

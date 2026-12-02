@@ -28,9 +28,10 @@ export interface MotionProviderProps {
   mode?: MotionMode;
 }
 
-// Without a provider, components still render and Reanimated still follows the system
-// setting. The provider is what switches the non-Reanimated paths to reduced or
-// disabled motion. Durations and the spring come from `INTERACTION_TOKENS` either way.
+// Without a provider, components still render and follow the system setting as it was
+// when the app started, which is what Reanimated reads too. The provider adds live
+// updates and the reduced, full and disabled modes. Durations and the spring come from
+// `INTERACTION_TOKENS` either way.
 const DEFAULT_MOTION_POLICY: MotionPolicy = {
   mode: 'system',
   reduceMotion: false,
@@ -51,7 +52,12 @@ const DEFAULT_MOTION_POLICY: MotionPolicy = {
   reanimatedReduceMotion: ReduceMotion.System,
 };
 
-const MotionPolicyContext = createContext<MotionPolicy>(DEFAULT_MOTION_POLICY);
+const DEFAULT_REDUCED_MOTION_POLICY: MotionPolicy = {
+  ...DEFAULT_MOTION_POLICY,
+  reduceMotion: true,
+};
+
+const MotionPolicyContext = createContext<MotionPolicy | null>(null);
 
 function useSystemReducedMotion(active: boolean) {
   const initialValue = useReducedMotion();
@@ -128,6 +134,9 @@ export function MotionProvider({ children, mode = 'system' }: MotionProviderProp
   return <MotionPolicyContext.Provider value={policy}>{children}</MotionPolicyContext.Provider>;
 }
 
-export function useMotionPolicy() {
-  return useContext(MotionPolicyContext);
+export function useMotionPolicy(): MotionPolicy {
+  const policy = useContext(MotionPolicyContext);
+  // A constant Reanimated reads once at startup, so this costs nothing per component.
+  const systemReduced = useReducedMotion();
+  return policy ?? (systemReduced ? DEFAULT_REDUCED_MOTION_POLICY : DEFAULT_MOTION_POLICY);
 }

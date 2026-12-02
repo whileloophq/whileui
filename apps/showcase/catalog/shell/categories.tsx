@@ -1,7 +1,5 @@
-import React from 'react';
-import { FlatList, Pressable } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { cn, focusRing, Text, useIconColors } from '@thewhileloop/whileui';
+import type { useIconColors } from '@thewhileloop/whileui';
 
 export type CategoryKey =
   | 'primitives'
@@ -16,29 +14,99 @@ export type CategoryKey =
   | 'lists'
   | 'commerce';
 
-export const categories: {
+export interface ShowcaseCategory {
   key: CategoryKey;
   label: string;
   icon: keyof typeof Feather.glyphMap;
-}[] = [
-  { key: 'primitives', label: 'All Components', icon: 'box' },
-  { key: 'controls', label: 'Controls', icon: 'sliders' },
-  { key: 'overlays', label: 'Overlays', icon: 'layers' },
-  { key: 'forms', label: 'Forms', icon: 'edit-3' },
-  { key: 'auth', label: 'Auth', icon: 'lock' },
-  { key: 'navigation', label: 'Navigation', icon: 'compass' },
-  { key: 'layout', label: 'Layout', icon: 'layout' },
-  { key: 'chat', label: 'Chat', icon: 'message-circle' },
-  { key: 'profile', label: 'Profile', icon: 'user' },
-  { key: 'lists', label: 'Lists', icon: 'list' },
-  { key: 'commerce', label: 'Commerce', icon: 'shopping-bag' },
+  group: 'Components' | 'Blocks';
+  /** One line under the cover title: what the screen holds. */
+  description: string;
+}
+
+/** Every category, in the order the catalog lists them. The browser suite reads the labels. */
+export const categories: ShowcaseCategory[] = [
+  {
+    key: 'primitives',
+    label: 'All Components',
+    icon: 'box',
+    group: 'Components',
+    description: 'Type, buttons, surfaces and badges: the primitives every block is built from.',
+  },
+  {
+    key: 'controls',
+    label: 'Controls',
+    icon: 'sliders',
+    group: 'Components',
+    description: 'Segments, radios, selects, toggles, data rows and one-time codes.',
+  },
+  {
+    key: 'overlays',
+    label: 'Overlays',
+    icon: 'layers',
+    group: 'Components',
+    description: 'Alerts, toasts, dialogs, menus and the sheets that stack on each other.',
+  },
+  {
+    key: 'forms',
+    label: 'Forms',
+    icon: 'edit-3',
+    group: 'Components',
+    description: 'Fields, date and time pickers, and the modal scaffold a form lives in.',
+  },
+  {
+    key: 'auth',
+    label: 'Auth',
+    icon: 'lock',
+    group: 'Blocks',
+    description: 'Sign in, sign up, verify and recover, as templates you copy into your app.',
+  },
+  {
+    key: 'navigation',
+    label: 'Navigation',
+    icon: 'compass',
+    group: 'Blocks',
+    description: 'Tab bars, headers and the page header a screen leads with.',
+  },
+  {
+    key: 'layout',
+    label: 'Layout',
+    icon: 'layout',
+    group: 'Blocks',
+    description: 'Action bars, sheets, keyboard handling, empty states and skeletons.',
+  },
+  {
+    key: 'chat',
+    label: 'Chat',
+    icon: 'message-circle',
+    group: 'Blocks',
+    description: 'A conversation with markdown, code and tool calls.',
+  },
+  {
+    key: 'profile',
+    label: 'Profile',
+    icon: 'user',
+    group: 'Blocks',
+    description: 'A profile header, an account card and grouped settings.',
+  },
+  {
+    key: 'lists',
+    label: 'Lists',
+    icon: 'list',
+    group: 'Blocks',
+    description: 'Sectioned lists, rows, notifications and a timeline.',
+  },
+  {
+    key: 'commerce',
+    label: 'Commerce',
+    icon: 'shopping-bag',
+    group: 'Blocks',
+    description: 'Product cards and the loading states they ship with.',
+  },
 ];
 
 type ShowcaseIconColors = ReturnType<typeof useIconColors>;
 
-type ShowcaseCategory = (typeof categories)[number];
-
-export function toDrawerItem(
+function toDrawerItem(
   category: ShowcaseCategory,
   activeKey: CategoryKey,
   colors: ShowcaseIconColors
@@ -57,86 +125,10 @@ export function toDrawerItem(
 }
 
 export function createShowcaseDrawerSections(activeKey: CategoryKey, colors: ShowcaseIconColors) {
-  return [
-    {
-      title: 'Components',
-      items: categories.slice(0, 4).map((item) => toDrawerItem(item, activeKey, colors)),
-    },
-    {
-      title: 'Blocks',
-      items: categories.slice(4).map((item) => toDrawerItem(item, activeKey, colors)),
-    },
-  ];
-}
-
-function CategoryPill({
-  category,
-  active,
-  onSelect,
-  colors,
-}: {
-  category: ShowcaseCategory;
-  active: boolean;
-  onSelect: (key: CategoryKey) => void;
-  colors: ShowcaseIconColors;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      aria-pressed={active}
-      onPress={() => onSelect(category.key)}
-      className={cn(
-        'flex-row items-center gap-2 rounded-full px-4 py-2.5',
-        focusRing,
-        active ? 'bg-primary' : 'bg-muted'
-      )}
-    >
-      <Feather
-        aria-hidden
-        name={category.icon}
-        size={14}
-        color={active ? colors.primaryForeground : colors.muted}
-      />
-      <Text
-        className={cn(
-          'text-sm font-medium',
-          active ? 'text-primary-foreground' : 'text-muted-foreground'
-        )}
-      >
-        {category.label}
-      </Text>
-    </Pressable>
-  );
-}
-
-export function CategoryStrip({
-  activeKey,
-  onSelect,
-  colors,
-}: {
-  activeKey: CategoryKey;
-  onSelect: (key: CategoryKey) => void;
-  colors: ShowcaseIconColors;
-}) {
-  const renderItem = React.useCallback(
-    ({ item }: { item: ShowcaseCategory }) => (
-      <CategoryPill
-        category={item}
-        active={activeKey === item.key}
-        onSelect={onSelect}
-        colors={colors}
-      />
-    ),
-    [activeKey, colors, onSelect]
-  );
-  return (
-    <FlatList
-      horizontal
-      data={categories}
-      keyExtractor={(item) => item.key}
-      renderItem={renderItem}
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}
-    />
-  );
+  return (['Components', 'Blocks'] as const).map((group) => ({
+    title: group,
+    items: categories
+      .filter((item) => item.group === group)
+      .map((item) => toDrawerItem(item, activeKey, colors)),
+  }));
 }

@@ -10,17 +10,21 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FieldTrigger } from '../../components/field-trigger';
 import { Pressable } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { Button, ButtonText } from '../../components/button';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { focusRingInset } from '../../lib/focus-ring';
 import { OverlayBackdrop } from '../../lib/overlay-backdrop';
 import { OverlayHost } from '../../lib/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { fieldRecipe, surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
+import { surfacePadding, touchHitSlop, surfaceRadius, typographyStyle } from '../../lib/recipes';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
+import { AgentHidden } from '../../lib/agent-control';
+import { AgentPickerDraft, agentTime, useAgentPicker } from './agent-picker';
 
 export type HourCycle = 'h12' | 'h23';
 
@@ -188,8 +192,12 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
         contentOffset={{ x: 0, y: index * ITEM_HEIGHT }}
         onMomentumScrollEnd={settle}
         onScrollEndDrag={Platform.OS === 'web' ? settle : undefined}
+        // The rows are for the finger; assistive tech uses the column above. A ScrollView
+        // does not translate `aria-hidden` (only View and Text do), so the native props
+        // hide the rows on Android and iOS and `aria-hidden` hides them on the web.
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
+        aria-hidden
       >
         {options.map((option) => {
           const on = option.value === selected;
@@ -201,6 +209,7 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
               focusIndicator="none"
               className="items-center justify-center"
               style={{ height: ITEM_HEIGHT }}
+              hitSlop={touchHitSlop(ITEM_HEIGHT)}
             >
               <Text
                 className={on ? 'font-medium text-foreground' : 'text-muted-foreground'}
@@ -285,17 +294,28 @@ function TimePickerModalSession({
   return (
     <>
       {trigger ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleOpen}
-          className={cn('w-full flex-row items-center border-border bg-muted', className)}
-          style={fieldRecipe(visual, 'default')}
-        >
-          {trigger}
-        </Pressable>
+        // The picker registers itself with agents as a field they set; the button that opens
+        // it would be a second, nameless control for the same value.
+        <AgentHidden>
+          <FieldTrigger onPress={handleOpen} aria-expanded={open} className={className}>
+            {trigger}
+          </FieldTrigger>
+        </AgentHidden>
       ) : null}
 
-      <OverlayHost open={open} animationType="slide" onRequestClose={handleDismiss}>
+      <OverlayHost open={open} label={title} animationType="slide" onRequestClose={handleDismiss}>
+        <AgentPickerDraft
+          kind="time-field"
+          label={title}
+          value={`${pad2(hour)}:${pad2(minute)}`}
+          onValueChange={(time) => {
+            if (!time) return;
+            const [nextHour, nextMinute] = time.split(':').map(Number);
+            setHour(nextHour);
+            setMinute(nextMinute);
+          }}
+          parse={([time]) => agentTime(time, title, step)}
+        />
         <View className="flex-1 justify-end" style={{ backgroundColor: colors.overlay }}>
           <OverlayBackdrop onDismiss={handleDismiss} />
           <View
@@ -375,6 +395,14 @@ function TimePickerModalSession({
  * `DatePickerModal`, so a form's date and time fields open the same way.
  */
 export function TimePickerModal(props: TimePickerModalProps) {
+  const label = props.title ?? 'Select time';
+  useAgentPicker({
+    kind: 'time-field',
+    label,
+    value: props.value,
+    onValueChange: props.onValueChange,
+    parse: ([time]) => agentTime(time, label, props.minuteStep ?? 1),
+  });
   // Remount per opening so the draft starts from the value each time, as the date
   // picker does; a draft that outlives a cancel would reopen on the abandoned pick.
   const sessionKey = props.open ? 'open' : 'closed';
@@ -395,16 +423,13 @@ export function TimePickerTrigger({
 }) {
   const visual = useVisualTokens();
   return (
-    <View className={cn('flex-1 flex-row items-center min-w-0', className)}>
-      <Text
-        className={cn('flex-1', value ? 'text-foreground' : 'text-muted-foreground')}
-        style={typographyStyle(visual, 'body')}
-        numberOfLines={1}
-      >
-        {value ? formatDisplayTime(value, hourCycle) : placeholder}
-      </Text>
-      <View className="ml-2 shrink-0 h-2 w-2 rotate-45 border-b-2 border-r-2 border-muted-foreground" />
-    </View>
+    <Text
+      className={cn(value ? 'text-foreground' : 'text-muted-foreground', className)}
+      style={withoutClassOverrides(typographyStyle(visual, 'body'), className)}
+      numberOfLines={1}
+    >
+      {value ? formatDisplayTime(value, hourCycle) : placeholder}
+    </Text>
   );
 }
 

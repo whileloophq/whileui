@@ -1,15 +1,15 @@
 // Clayhouse is a made-up studio. Every person, piece and price here is invented.
 
 export const images = {
-  hero: require('./assets/hero.jpg'),
-  kiln: require('./assets/kiln.jpg'),
-  celadon: require('./assets/glaze-celadon.jpg'),
-  tenmoku: require('./assets/glaze-tenmoku.jpg'),
-  shino: require('./assets/glaze-shino.jpg'),
-  wheel: require('./assets/wheel.jpg'),
-  testTiles: require('./assets/test-tiles.jpg'),
-  pickupShelf: require('./assets/pickup-shelf.jpg'),
-  glazeBuckets: require('./assets/glaze-buckets.jpg'),
+  hero: require('./assets/hero.webp'),
+  kiln: require('./assets/kiln.webp'),
+  celadon: require('./assets/glaze-celadon.webp'),
+  tenmoku: require('./assets/glaze-tenmoku.webp'),
+  shino: require('./assets/glaze-shino.webp'),
+  wheel: require('./assets/wheel.webp'),
+  testTiles: require('./assets/test-tiles.webp'),
+  pickupShelf: require('./assets/pickup-shelf.webp'),
+  glazeBuckets: require('./assets/glaze-buckets.webp'),
 } as const;
 
 export type ImageKey = keyof typeof images;
@@ -109,6 +109,8 @@ export const STUDIO_BOARD: {
   message: string;
   time: string;
   image?: ImageKey;
+  /** What the photo shows, for a screen reader. */
+  imageAlt?: string;
 }[] = [
   {
     id: 'unload',
@@ -118,6 +120,7 @@ export const STUDIO_BOARD: {
     message: 'Unloaded Kiln 1. 42 bisque pieces are on the pickup shelf, rack B.',
     time: '12m',
     image: 'pickupShelf',
+    imageAlt: 'Bisque bowls and cups on the pickup shelf',
   },
   {
     id: 'test-tile',
@@ -127,6 +130,7 @@ export const STUDIO_BOARD: {
     message: 'Ash Celadon over iron slip came out of the last firing. Top row is worth a look.',
     time: '1h',
     image: 'testTiles',
+    imageAlt: 'A grid of test tiles in celadon, iron and shino glazes',
   },
   {
     id: 'reclaim',

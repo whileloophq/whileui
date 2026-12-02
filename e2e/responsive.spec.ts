@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase } from './showcase';
 
 /**
- * `PLAN.md` > Web baseline promises "working layout from 320 px to desktop widths".
+ * `docs/architecture.md` > Platform contract promises working layout across the whole width range.
  * Nothing asserted it until a horizontal scrollbar turned up in review and there was no
  * way to tell a real overflow from a device-emulation artifact without measuring.
  *
@@ -81,10 +81,10 @@ test.describe('desktop width', () => {
     await openCategory(page, 'Layout');
 
     for (const [label, ceiling] of [
-      ['Container — size="sm"', 640],
-      ['Container — size="lg"', 1100],
+      ['size="sm"', 640],
+      ['size="lg"', 1100],
     ] as const) {
-      const demo = page.getByText(label, { exact: false }).first();
+      const demo = page.getByText(label, { exact: true }).first();
       await expect(demo).toBeVisible();
 
       // Measure the container itself, not the text node inside it.

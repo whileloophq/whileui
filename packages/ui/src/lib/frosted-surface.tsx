@@ -1,13 +1,13 @@
 import React from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useUniwind } from 'uniwind';
-import { formatRgb, parse } from 'culori';
+import { formatRgb, parseColor } from '../core/color';
 import { type ThemeColors, useThemeColors } from './theme-colors';
 import { type VisualTokens, useVisualTokens } from './visual-tokens';
-declare const require: undefined | ((id: string) => unknown);
+import { colorSchemeOf } from '../core/color-scheme';
 
 export type FrostedTintToken = 'surfaceElevated' | 'surfaceTranslucent' | 'card' | 'popover';
-export type FrostedBlurPreset = 'subtle' | 'medium' | 'strong';
+type FrostedBlurPreset = 'subtle' | 'medium' | 'strong';
 
 export interface FrostedSurfaceProps {
   /** Enable the optional frosted overlay. */
@@ -41,53 +41,28 @@ interface BlurViewProps {
 
 type BlurViewComponent = React.ComponentType<BlurViewProps>;
 // Consumers register their own BlurView — expo-blur's, or something else entirely — and
-// its props are theirs, not ours. Props are contravariant, so `any` is the only type
-// that accepts every component a caller could legitimately hand us.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// its props are theirs, not ours.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- props are contravariant, so only `any` accepts every component a caller could hand us
 type RegisteredBlurViewComponent = React.ComponentType<any>;
 
-let cachedBlurViewComponent: BlurViewComponent | null | undefined;
 let registeredBlurViewComponent: RegisteredBlurViewComponent | null = null;
 
 /**
- * Registers the app's BlurView implementation (e.g. from expo-blur).
- * Keep this opt-in so consumers who do not install blur libraries still compile.
+ * Registers the app's BlurView implementation (e.g. from expo-blur). Without one, frosted
+ * surfaces tint only on iOS and Android, and use CSS `backdrop-filter` on the web.
  */
 export function registerFrostedBlurView(
   blurView: RegisteredBlurViewComponent | null | undefined
 ): void {
   registeredBlurViewComponent = blurView ?? null;
-  cachedBlurViewComponent = undefined;
 }
 
+/**
+ * The BlurView the app registered, or null. The library never loads a blur library on its
+ * own: a require by a computed name worked under Jest but not Metro, which threw on device.
+ */
 function getBlurViewComponent(): BlurViewComponent | null {
-  if (registeredBlurViewComponent) {
-    return registeredBlurViewComponent as BlurViewComponent;
-  }
-
-  if (cachedBlurViewComponent !== undefined) {
-    return cachedBlurViewComponent;
-  }
-
-  const runtimeRequire =
-    typeof require === 'function'
-      ? require
-      : ((globalThis as { require?: (id: string) => unknown }).require ?? null);
-  if (!runtimeRequire) {
-    cachedBlurViewComponent = null;
-    return cachedBlurViewComponent;
-  }
-
-  try {
-    const packageName = ['expo', 'blur'].join('-');
-    const maybeBlurModule = runtimeRequire(packageName) as { BlurView?: BlurViewComponent };
-    cachedBlurViewComponent =
-      typeof maybeBlurModule?.BlurView === 'function' ? maybeBlurModule.BlurView : null;
-  } catch {
-    cachedBlurViewComponent = null;
-  }
-
-  return cachedBlurViewComponent;
+  return registeredBlurViewComponent as BlurViewComponent | null;
 }
 
 function resolveTintColor(colors: ThemeColors, tintToken: FrostedTintToken): string {
@@ -101,7 +76,7 @@ function scaleColorAlpha(color: string, alphaScale: number): string {
   if (alphaScale === 1) return color;
 
   try {
-    const parsed = parse(color);
+    const parsed = parseColor(color);
     if (!parsed) return color;
 
     const currentAlpha = typeof parsed.alpha === 'number' ? parsed.alpha : 1;
@@ -112,7 +87,7 @@ function scaleColorAlpha(color: string, alphaScale: number): string {
       alpha: Math.min(1, Math.max(0, currentAlpha * alphaScale)),
     };
 
-    return formatRgb(nextColor) ?? color;
+    return formatRgb(nextColor);
   } catch {
     return color;
   }
@@ -163,7 +138,7 @@ function FrostedOverlay({
 }) {
   const { theme } = useUniwind();
   const BlurView = getBlurViewComponent();
-  const blurTint: BlurTint = theme === 'dark' ? 'dark' : 'light';
+  const blurTint: BlurTint = colorSchemeOf(theme);
   const blurProps =
     Platform.OS === 'android' && androidExperimentalBlurEnabled
       ? ({ experimentalBlurMethod: 'dimezisBlurView' } as const)

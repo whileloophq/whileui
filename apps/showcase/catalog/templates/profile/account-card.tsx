@@ -2,8 +2,17 @@
  * AccountCard — Copy-paste template
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
-import { View, Pressable, type PressableProps } from 'react-native';
-import { Avatar, AvatarFallback, AvatarImage, Text, cn, focusRing } from '@thewhileloop/whileui';
+import { View } from 'react-native';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  cn,
+  focusRing,
+  Pressable,
+  type PressableProps,
+  Text,
+} from '@thewhileloop/whileui';
 
 export interface AccountCardProps extends Omit<PressableProps, 'children'> {
   name: string;

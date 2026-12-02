@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Ledgerline",
+    "slug": "ledgerline",
+    "version": "1.0.0",
+    "scheme": "ledgerline",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b0c0e",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.whileloop.ledgerline"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#050609"
+      },
+      "package": "dev.whileloop.ledgerline",
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-status-bar",
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#050609"
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

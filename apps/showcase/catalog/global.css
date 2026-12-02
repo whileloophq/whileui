@@ -1,564 +1,77 @@
 @import 'tailwindcss';
 @import 'uniwind';
 
+/* In this monorepo the package source is scanned directly. An app installed from npm uses
+   `@import '@thewhileloop/whileui/whileui.css';` instead. */
 @source '../../../packages/ui/src';
 
-/* ═══════════════════════════════════════════════════════════════
-   WhileUI Showcase Theme — "Cosmic Aura Redesign"
-   A premium visual skin featuring strictly abstract canvas backdrops,
-   restrained glassmorphic surfaces, and a studio-grade rose & cyan 
-   accent system.
-   ═══════════════════════════════════════════════════════════════ */
+/* Generated from the catalog's seeds by scripts/theme.ts (themeFromSeeds). Do not edit. */
+@import './theme.generated.css';
 
+/* ─────────────────────────────────────────────────────────────────
+   WhileUI catalog — ink on paper.
+   Inter Tight sets every component through FontProvider. Bricolage
+   Grotesque speaks only in the catalog's own chrome (the wordmark,
+   covers and section numbers), so what a consumer gets and what the
+   catalog says about it stay visibly apart.
+   ───────────────────────────────────────────────────────────────── */
 @theme {
-  /* ═══════════════════════════════════════════════════════════
-     FOUNDATION TOKENS
-     ═══════════════════════════════════════════════════════════ */
+  --font-sans: InterTight_400Regular;
 
-  /* ─── Spacing Scale ────────────────────────────────────────── */
-  --spacing: 0.25rem;
-  --spacing-0: 0px;
-  --spacing-0.5: 2px;
-  --spacing-1: 4px;
-  --spacing-1.5: 6px;
-  --spacing-2: 8px;
-  --spacing-2.5: 10px;
-  --spacing-3: 12px;
-  --spacing-3.5: 14px;
-  --spacing-4: 16px;
-  --spacing-5: 20px;
-  --spacing-6: 24px;
-  --spacing-7: 28px;
-  --spacing-8: 32px;
-  --spacing-9: 36px;
-  --spacing-10: 40px;
-  --spacing-11: 44px;
-  --spacing-12: 48px;
-  --spacing-14: 56px;
-  --spacing-16: 64px;
-  --spacing-20: 80px;
-  --spacing-24: 96px;
-  --spacing-28: 112px;
-  --spacing-32: 128px;
-  --spacing-36: 144px;
-  --spacing-40: 160px;
-  --spacing-44: 176px;
-  --spacing-48: 192px;
-  --spacing-52: 208px;
-  --spacing-56: 224px;
-  --spacing-60: 240px;
-  --spacing-64: 256px;
-  --spacing-72: 288px;
-  --spacing-80: 320px;
-  --spacing-96: 384px;
-
-  /* ─── Typography Scale ─────────────────────────────────────── */
   --text-xs: 0.6875rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
   --text-lg: 1.0625rem;
-  --text-xl: 1.3125rem;
-  --text-2xl: 1.625rem;
-  --text-3xl: 2rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
   --text-4xl: 2.5rem;
-  --text-5xl: 3.25rem;
-  --text-6xl: 4rem;
+  --text-5xl: 3.5rem;
+  --text-6xl: 4.5rem;
 
-  /* ─── Letter Spacing ───────────────────────────────────────── */
-  --tracking-tighter: -0.05em;
-  --tracking-tight: -0.03em;
-  --tracking-normal: -0.01em;
-  --tracking-wide: 0.01em;
-  --tracking-wider: 0.06em;
-  --tracking-widest: 0.14em;
+  --tracking-tighter: -0.04em;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.08em;
+  --tracking-widest: 0.16em;
 
-  /* ─── Line Height ──────────────────────────────────────────── */
   --leading-none: 1;
   --leading-tight: 1.1;
   --leading-snug: 1.25;
-  --leading-normal: 1.45;
-  --leading-relaxed: 1.6;
-  --leading-loose: 1.9;
-
-  /* ─── Border Radius (Organic and Balanced) ─────────────────── */
-  --radius-none: 0;
-  --radius-sm: 12px;
-  --radius-md: 20px;
-  --radius-lg: 28px;
-  --radius-xl: 36px;
-  --radius-2xl: 44px;
-  --radius-3xl: 60px;
-  --radius-full: 9999px;
-
-  /* ─── Font (Plus Jakarta Sans) ─────────────────────────────── */
-  --font-sans: PlusJakartaSans_400Regular;
-
-  /* ─── Shadows (Studio Layered Restrained Glow) ─────────────── */
-  --shadow-sm: 0 2px 8px oklch(0.12 0.02 330 / 0.08);
-  --shadow-md: 0 8px 24px oklch(0.12 0.02 330 / 0.12);
-  --shadow-lg: 0 16px 40px oklch(0.12 0.02 330 / 0.16);
-  /* Rose ambient glow for hero states */
-  --shadow-xl: 0 16px 48px oklch(0.64 0.2 350 / 0.06), 0 4px 12px oklch(0.12 0.02 330 / 0.08);
-  /* Cyan ambient glow for active/selected highlights */
-  --shadow-2xl: 0 16px 48px oklch(0.72 0.16 200 / 0.08), 0 4px 12px oklch(0.12 0.02 330 / 0.08);
-  --shadow-none: 0 0 0 rgba(0, 0, 0, 0);
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
 }
 
-@theme static {
-  --ui-radius-sm: 10;
-  --ui-radius-md: 14;
-  --ui-radius-lg: 18;
-  --ui-radius-xl: 24;
-  --ui-control-height-sm: 36;
-  --ui-control-height-default: 44;
-  --ui-control-height-lg: 52;
-  --ui-control-padding-x-sm: 12;
-  --ui-control-padding-x-default: 16;
-  --ui-control-padding-x-lg: 24;
-  --ui-control-padding-y-sm: 8;
-  --ui-control-padding-y-default: 10;
-  --ui-control-padding-y-lg: 14;
-  --ui-surface-padding-sm: 16;
-  --ui-surface-padding-default: 24;
-  --ui-surface-padding-lg: 32;
-  --ui-badge-radius: 999;
-  --ui-badge-padding-x: 10;
-  --ui-badge-padding-y: 4;
-  --ui-font-size-xs: 11;
-  --ui-font-size-sm: 13;
-  --ui-font-size-base: 15;
-  --ui-font-size-lg: 17;
-  --ui-font-size-xl: 20;
-  --ui-font-size-2xl: 24;
-  --ui-font-size-display: 36;
-  --ui-letter-spacing-caption: 0.2;
-  --ui-letter-spacing-label: 0.1;
-  --ui-letter-spacing-body: 0;
-  --ui-letter-spacing-title: -0.2;
-  --ui-letter-spacing-headline: -0.4;
-  --ui-border-width-hairline: 1;
-  --ui-border-width-control: 1;
-  --ui-border-width-emphasis: 2;
-  --ui-focus-ring-width: 2;
-  --ui-shadow-opacity-sm: 0.06;
-  --ui-shadow-opacity-md: 0.1;
-  --ui-shadow-opacity-lg: 0.16;
-  --ui-shadow-radius-sm: 3;
-  --ui-shadow-radius-md: 12;
-  --ui-shadow-radius-lg: 28;
-  --ui-shadow-offset-y-sm: 1;
-  --ui-shadow-offset-y-md: 4;
-  --ui-shadow-offset-y-lg: 12;
-  --ui-shadow-elevation-sm: 1;
-  --ui-shadow-elevation-md: 4;
-  --ui-shadow-elevation-lg: 10;
-  --ui-touch-target-min-size: 44;
-  --ui-drawer-width-ratio: 0.84;
-  --ui-drawer-max-width-web: 380;
-  --ui-drawer-frosted-inset: 10;
-  --ui-drawer-frosted-radius: 34;
-  --ui-drawer-content-top-padding: 0;
-  --ui-drawer-item-font-size: 15;
-  --ui-drawer-badge-min-width: 20;
-  --ui-nav-section-title-font-size: 11;
-  --ui-nav-item-badge-font-size: 11;
-  --ui-bottom-nav-badge-font-size: 10;
-  --ui-data-row-compact-description-size: 11;
-  --ui-data-row-right-max-width-ratio: 0.45;
-  --ui-segmented-wrap-basis-ratio: 0.48;
-  --ui-textarea-min-height-default: 80;
-  --ui-textarea-min-height-sm: 60;
-  --ui-textarea-min-height-lg: 120;
-  --ui-chat-bubble-max-width-ratio: 0.85;
-  --ui-chat-system-bubble-max-width-ratio: 0.9;
-  --ui-smart-input-max-height: 120;
-  --ui-form-modal-content-min-height-ratio: 0.4;
-  --ui-sheet-tablet-breakpoint: 600;
-  --ui-sheet-max-width: 400;
-  --ui-sheet-half-max-height-ratio: 0.56;
-  --ui-sheet-half-min-height: 340;
-  --ui-swipe-action-width: 80;
-  --ui-skeleton-shimmer-band-width: 56;
-  --ui-blur-intensity-subtle: 18;
-  --ui-blur-intensity-medium: 26;
-  --ui-blur-intensity-strong: 34;
-  --ui-blur-saturation-pct: 145;
-  --ui-frosted-highlight-height: 2;
-  --ui-frosted-backdrop-blur-intensity: 22;
-  --ui-frosted-backdrop-blur-scale: 0.72;
-  --ui-frosted-android-tint-alpha-scale: 1.18;
-  --ui-frosted-android-experimental-blur: 1;
-}
-
+/* One family per weight: React Native has no synthetic weights. */
 .font-normal,
 .font-sans {
-  font-family: 'PlusJakartaSans_400Regular';
+  font-family: 'InterTight_400Regular';
   font-weight: 400;
 }
 .font-medium {
-  font-family: 'PlusJakartaSans_500Medium';
+  font-family: 'InterTight_500Medium';
   font-weight: 500;
 }
 .font-semibold {
-  font-family: 'PlusJakartaSans_600SemiBold';
+  font-family: 'InterTight_600SemiBold';
   font-weight: 600;
 }
 .font-bold {
-  font-family: 'PlusJakartaSans_700Bold';
+  font-family: 'InterTight_700Bold';
   font-weight: 700;
 }
-.font-extrabold {
-  font-family: 'PlusJakartaSans_800ExtraBold';
-  font-weight: 800;
-}
 
-@layer theme {
-  :root {
-    /* ═══════════════════════════════════════════════════════════
-       LIGHT THEME — Cosmic Plum & Subtle Aurora Teal Accent
-       ═══════════════════════════════════════════════════════════ */
-    @variant light {
-      --color-background: oklch(0.975 0.012 330); /* Warm cream/rose-tinted canvas */
-      --color-foreground: oklch(0.22 0.03 315); /* Deep plum-charcoal text */
-      --color-card: oklch(1 0.006 330 / 0.72); /* Translucent soft card */
-      --color-card-foreground: oklch(0.22 0.03 315);
-      --color-popover: oklch(0.975 0.012 330); /* Opaque — see the dark theme note. */
-      --color-popover-foreground: oklch(0.22 0.03 315);
-
-      --color-primary: oklch(0.5 0.15 335); /* Deeper rose/plum */
-      --color-primary-foreground: oklch(0.99 0.008 330);
-      --color-secondary: oklch(0.94 0.018 325 / 0.78); /* Soft secondary surface */
-      --color-secondary-foreground: oklch(0.38 0.035 315);
-      --color-accent: oklch(0.58 0.11 205); /* Aurora teal/cyan accent */
-      --color-accent-foreground: oklch(0.98 0.006 205);
-
-      --color-muted: oklch(0.93 0.012 325 / 0.75);
-      --color-muted-foreground: oklch(0.52 0.026 315);
-      --color-destructive: oklch(0.48 0.14 25); /* Deep wine/red */
-      --color-destructive-foreground: oklch(0.99 0.008 25);
-      --color-border: oklch(0.28 0.025 315 / 0.12); /* Subtle plum-border */
-      --color-input: oklch(0.94 0.018 325 / 0.78);
-      --color-ring: oklch(0.58 0.11 205);
-
-      /* Status */
-      --color-success: oklch(0.58 0.12 145); /* Sage Green Success */
-      --color-success-foreground: #ffffff;
-      --color-warning: oklch(0.72 0.1 75); /* Warm ochre warning */
-      --color-warning-foreground: oklch(0.25 0.04 75);
-      --color-info: oklch(0.56 0.1 220); /* Soft steel blue info */
-      --color-info-foreground: #ffffff;
-
-      /* Surface + Effects */
-      --color-overlay: oklch(0.22 0.03 315 / 0.3);
-      --color-overlay-strong: oklch(0.22 0.03 315 / 0.5);
-      --color-surface-elevated: oklch(1 0.006 330 / 0.85);
-      --color-surface-border: oklch(0.28 0.025 315 / 0.08);
-      --color-surface-highlight: oklch(0.5 0.15 335 / 0.15); /* Plum/rose highlights */
-      --color-surface-translucent: oklch(1 0.006 330 / 0.4);
-      --color-surface-translucent-border: oklch(0.28 0.025 315 / 0.08);
-      --color-shadow: oklch(0.22 0.03 315);
-
-      /* Feedback */
-      --color-state-hover: oklch(0.5 0.15 335 / 0.08);
-      --color-state-pressed: oklch(0.5 0.15 335 / 0.15);
-      --color-state-disabled: oklch(0.38 0.035 315 / 0.2);
-
-      --color-primary-active: oklch(0.44 0.13 335);
-      --color-secondary-active: oklch(0.94 0.018 325 / 0.95);
-      --color-destructive-active: oklch(0.42 0.13 25);
-
-      --color-primary-soft: oklch(0.5 0.15 335 / 0.18);
-      --color-primary-soft-subtle: oklch(0.5 0.15 335 / 0.08);
-      --color-secondary-soft: oklch(0.94 0.018 325 / 0.05);
-      --color-muted-soft: oklch(0.93 0.012 325 / 0.3);
-      --color-destructive-soft: oklch(0.48 0.14 25 / 0.18);
-      --color-destructive-soft-border: oklch(0.48 0.14 25 / 0.32);
-      --color-success-soft: oklch(0.58 0.12 145 / 0.18);
-      --color-success-soft-border: oklch(0.58 0.12 145 / 0.32);
-      --color-warning-soft: oklch(0.72 0.1 75 / 0.18);
-      --color-warning-soft-border: oklch(0.72 0.1 75 / 0.36);
-      --color-info-soft: oklch(0.56 0.1 220 / 0.18);
-      --color-info-soft-border: oklch(0.56 0.1 220 / 0.32);
-
-      /* React Native Fallbacks */
-      --app-color-background: #fcf4fb;
-      --app-color-foreground: #201624;
-      --app-color-card: #ffffff;
-      --app-color-card-foreground: #201624;
-      --app-color-popover: #ffffff;
-      --app-color-popover-foreground: #201624;
-      --app-color-primary: #943b84;
-      --app-color-primary-foreground: #fffafe;
-      --app-color-secondary: #f2e7f2;
-      --app-color-secondary-foreground: #493d4f;
-      --app-color-muted: #ece5ec;
-      --app-color-muted-foreground: #6f6573;
-      --app-color-border: rgba(46, 37, 49, 0.12);
-      --app-color-input: rgba(242, 231, 242, 0.78);
-      --app-color-ring: rgba(0, 140, 153, 0.5);
-      --app-color-accent: #008c99;
-      --app-color-accent-foreground: #f4fafa;
-      --app-color-destructive: #9d3533;
-      --app-color-destructive-foreground: #fffaf9;
-      --app-color-success: #478d4b;
-      --app-color-success-foreground: #ffffff;
-      --app-color-warning: #c99b5a;
-      --app-color-warning-foreground: #2d1f0a;
-      --app-color-info: #0a819d;
-      --app-color-info-foreground: #ffffff;
-
-      /* React Native Fallbacks - Surface, Feedback & Effects */
-      --app-color-overlay: rgba(32, 22, 36, 0.3);
-      --app-color-overlay-strong: rgba(32, 22, 36, 0.5);
-      --app-color-surface-elevated: #ffffff;
-      --app-color-surface-translucent: rgba(255, 254, 255, 0.4);
-      --app-color-surface-translucent-border: rgba(46, 37, 49, 0.08);
-      --app-color-surface-border: rgba(46, 37, 49, 0.08);
-      --app-color-surface-highlight: rgba(148, 59, 132, 0.15);
-      --app-color-state-hover: rgba(148, 59, 132, 0.08);
-      --app-color-state-pressed: rgba(148, 59, 132, 0.15);
-      --app-color-state-disabled: rgba(111, 101, 115, 0.2);
-      --app-color-shadow: #201624;
-      --app-color-primary-active: #7e3271;
-      --app-color-secondary-active: rgba(242, 231, 242, 0.95);
-      --app-color-destructive-active: #812b2a;
-      --app-color-primary-soft: rgba(148, 59, 132, 0.18);
-      --app-color-primary-soft-subtle: rgba(148, 59, 132, 0.08);
-      --app-color-secondary-soft: rgba(0, 140, 153, 0.1);
-      --app-color-muted-soft: rgba(236, 229, 236, 0.3);
-      --app-color-destructive-soft: rgba(157, 53, 51, 0.18);
-      --app-color-destructive-soft-border: rgba(157, 53, 51, 0.32);
-      --app-color-success-soft: rgba(71, 141, 75, 0.18);
-      --app-color-success-soft-border: rgba(71, 141, 75, 0.32);
-      --app-color-warning-soft: rgba(201, 155, 90, 0.18);
-      --app-color-warning-soft-border: rgba(201, 155, 90, 0.36);
-      --app-color-info-soft: rgba(10, 129, 157, 0.18);
-      --app-color-info-soft-border: rgba(10, 129, 157, 0.32);
-
-      /* Visual Tokens */
-      --ui-radius-sm: 12;
-      --ui-radius-md: 20;
-      --ui-radius-lg: 28;
-      --ui-radius-xl: 36;
-
-      --ui-control-height-sm: 36;
-      --ui-control-height-default: 44;
-      --ui-control-height-lg: 54;
-      --ui-control-padding-x-default: 18;
-
-      /* Depth */
-      --ui-shadow-opacity-sm: 0.08;
-      --ui-shadow-opacity-md: 0.12;
-      --ui-shadow-opacity-lg: 0.16;
-      --ui-shadow-radius-sm: 8;
-      --ui-shadow-radius-md: 24;
-      --ui-shadow-radius-lg: 40;
-
-      /* Glass */
-      --ui-blur-intensity-subtle: 20;
-      --ui-blur-intensity-medium: 30;
-      --ui-blur-intensity-strong: 50;
-      --ui-blur-saturation-pct: 100;
-      --ui-frosted-backdrop-blur-intensity: 30;
-
-      /* Showcase-only Backdrop Tuning */
-      --ui-showcase-backdrop-base: rgba(252, 244, 251, 1);
-      --ui-showcase-backdrop-band: rgba(148, 59, 132, 0.04);
-      --ui-showcase-backdrop-geo-a: rgba(148, 59, 132, 0.12);
-      --ui-showcase-backdrop-geo-b: rgba(0, 140, 153, 0.1);
-      --ui-showcase-backdrop-geo-c: rgba(255, 255, 255, 0.03);
-      --ui-showcase-backdrop-veil: rgba(255, 255, 255, 0.25);
-      --ui-showcase-backdrop-tint: rgba(148, 59, 132, 0.02);
-      --ui-showcase-backdrop-frost: rgba(255, 255, 255, 0.03);
-      --ui-showcase-backdrop-image-opacity: 0.85;
-      --ui-showcase-backdrop-image-blur: 8;
-      --ui-showcase-backdrop-blur-intensity: 8;
-    }
-
-    /* ═══════════════════════════════════════════════════════════
-       DARK THEME — Cosmic Plum & Subtle Aurora Teal Accent
-       ═══════════════════════════════════════════════════════════ */
-    @variant dark {
-      /* ─── Foundation Colors ────────────────────────────────── */
-      --color-background: oklch(0.115 0.025 315); /* Deep plum-black canvas */
-      --color-foreground: oklch(0.96 0.012 330); /* Warm ivory text */
-      --color-card: oklch(0.18 0.035 315 / 0.68); /* Translucent dark glass */
-      --color-card-foreground: oklch(0.96 0.012 330);
-      --color-popover: oklch(
-        0.24 0.04 315
-      ); /* Opaque: popovers float over arbitrary content, so alpha here shows the page through them. Glass surfaces use --color-surface-translucent. */
-      --color-popover-foreground: oklch(0.96 0.012 330);
-
-      --color-primary: oklch(0.58 0.16 335); /* Muted plum-rose */
-      --color-primary-foreground: oklch(0.98 0.01 330);
-      --color-secondary: oklch(0.24 0.04 315 / 0.74); /* Translucent secondary surface */
-      --color-secondary-foreground: oklch(0.82 0.025 325);
-      --color-accent: oklch(0.67 0.13 205); /* Aurora teal/cyan accent */
-      --color-accent-foreground: oklch(0.1 0.02 220);
-
-      --color-muted: oklch(0.25 0.025 315 / 0.72);
-      --color-muted-foreground: oklch(0.7 0.025 325);
-      --color-destructive: oklch(0.5 0.15 25); /* Deep wine/red */
-      --color-destructive-foreground: oklch(0.98 0.01 25);
-      --color-border: oklch(0.92 0.02 330 / 0.1); /* Low-opacity hairline border */
-      --color-input: oklch(0.18 0.035 315 / 0.68);
-      --color-ring: oklch(0.67 0.13 205);
-
-      /* ─── Status Colors ────────────────────────────────────── */
-      --color-success: oklch(0.68 0.12 145); /* Sage green success */
-      --color-success-foreground: oklch(0.12 0.02 145);
-      --color-warning: oklch(0.78 0.1 80); /* Warm ochre warning */
-      --color-warning-foreground: oklch(0.2 0.04 80);
-      --color-info: oklch(0.66 0.12 240); /* Soft steel/slate blue info */
-      --color-info-foreground: oklch(0.12 0.02 240);
-
-      /* ─── Surface + Effect Colors ──────────────────────────── */
-      --color-overlay: rgba(0, 0, 0, 0.7);
-      --color-overlay-strong: rgba(0, 0, 0, 0.85);
-      --color-surface-elevated: oklch(0.24 0.04 315 / 0.72);
-      --color-surface-border: oklch(1 0 0 / 0.1);
-      --color-surface-highlight: oklch(0.58 0.16 335 / 0.15); /* Plum/rose highlights */
-      --color-surface-translucent: oklch(0.18 0.035 315 / 0.4);
-      --color-surface-translucent-border: oklch(0.58 0.16 335 / 0.12);
-      --color-shadow: #000000;
-
-      /* ─── Feedback + Semantic Helpers ──────────────────────── */
-      --color-state-hover: oklch(0.58 0.16 335 / 0.12);
-      --color-state-pressed: oklch(0.58 0.16 335 / 0.2);
-      --color-state-disabled: oklch(1 0 0 / 0.1);
-      --color-primary-active: oklch(0.62 0.14 335);
-      --color-secondary-active: oklch(1 0 0 / 0.15);
-      --color-destructive-active: oklch(0.44 0.14 25);
-
-      --color-primary-soft: oklch(0.58 0.16 335 / 0.18);
-      --color-primary-soft-subtle: oklch(0.58 0.16 335 / 0.09);
-      --color-secondary-soft: oklch(1 0 0 / 0.05);
-      --color-muted-soft: oklch(0.25 0.025 315 / 0.03);
-      --color-destructive-soft: oklch(0.5 0.15 25 / 0.18);
-      --color-destructive-soft-border: oklch(0.5 0.15 25 / 0.38);
-      --color-success-soft: oklch(0.68 0.12 145 / 0.18);
-      --color-success-soft-border: oklch(0.68 0.12 145 / 0.36);
-      --color-warning-soft: oklch(0.78 0.1 80 / 0.18);
-      --color-warning-soft-border: oklch(0.78 0.1 80 / 0.38);
-      --color-info-soft: oklch(0.66 0.12 240 / 0.14);
-      --color-info-soft-border: oklch(0.66 0.12 240 / 0.36);
-
-      /* ─── React Native Fallback Colors ─────────────────────── */
-      --app-color-background: #08030b;
-      --app-color-foreground: #f7eff6;
-      --app-color-card: #170c1c;
-      --app-color-card-foreground: #f7eff6;
-      --app-color-popover: #1f1224;
-      --app-color-popover-foreground: #f7eff6;
-      --app-color-primary: #b14f9f;
-      --app-color-primary-foreground: #fdf6fc;
-      --app-color-secondary: #26192c;
-      --app-color-secondary-foreground: #cdbfcd;
-      --app-color-muted: #261e2a;
-      --app-color-muted-foreground: #a799a7;
-      --app-color-border: rgba(237, 224, 235, 0.1);
-      --app-color-input: rgba(38, 25, 44, 0.74);
-      --app-color-ring: rgba(0, 171, 187, 0.5);
-      --app-color-accent: #00abbb;
-      --app-color-accent-foreground: #000407;
-      --app-color-destructive: #a83634;
-      --app-color-destructive-foreground: #fff6f5;
-      --app-color-success: #66ac69;
-      --app-color-success-foreground: #030703;
-      --app-color-warning: #d9b06b;
-      --app-color-warning-foreground: #1f1401;
-      --app-color-info: #419bd4;
-      --app-color-info-foreground: #01060c;
-
-      /* React Native Fallbacks - Surface, Feedback & Effects */
-      --app-color-overlay: rgba(0, 0, 0, 0.7);
-      --app-color-overlay-strong: rgba(0, 0, 0, 0.85);
-      --app-color-surface-elevated: #1f1224;
-      --app-color-surface-translucent: rgba(23, 12, 28, 0.4);
-      --app-color-surface-translucent-border: rgba(177, 79, 159, 0.12);
-      --app-color-surface-border: rgba(255, 255, 255, 0.1);
-      --app-color-surface-highlight: rgba(177, 79, 159, 0.15);
-      --app-color-state-hover: rgba(177, 79, 159, 0.12);
-      --app-color-state-pressed: rgba(177, 79, 159, 0.2);
-      --app-color-state-disabled: rgba(255, 255, 255, 0.1);
-      --app-color-shadow: #000000;
-      --app-color-primary-active: #c265b1;
-      --app-color-secondary-active: rgba(255, 255, 255, 0.15);
-      --app-color-destructive-active: #ba4644;
-      --app-color-primary-soft: rgba(177, 79, 159, 0.18);
-      --app-color-primary-soft-subtle: rgba(177, 79, 159, 0.09);
-      --app-color-secondary-soft: rgba(255, 255, 255, 0.05);
-      --app-color-muted-soft: rgba(255, 255, 255, 0.03);
-      --app-color-destructive-soft: rgba(168, 54, 52, 0.18);
-      --app-color-destructive-soft-border: rgba(168, 54, 52, 0.38);
-      --app-color-success-soft: rgba(102, 172, 105, 0.18);
-      --app-color-success-soft-border: rgba(102, 172, 105, 0.36);
-      --app-color-warning-soft: rgba(217, 176, 107, 0.18);
-      --app-color-warning-soft-border: rgba(217, 176, 107, 0.38);
-      --app-color-info-soft: rgba(65, 155, 212, 0.14);
-      --app-color-info-soft-border: rgba(65, 155, 212, 0.36);
-
-      /* ─── Visual Tokens (runtime, dark) ────────────────────── */
-      --ui-radius-sm: 12;
-      --ui-radius-md: 20;
-      --ui-radius-lg: 28;
-      --ui-radius-xl: 36;
-
-      --ui-control-height-sm: 36;
-      --ui-control-height-default: 44;
-      --ui-control-height-lg: 54;
-      --ui-control-padding-x-default: 18;
-
-      /* Depth: Subtle neutral and color space glows */
-      --ui-shadow-opacity-sm: 0.2;
-      --ui-shadow-opacity-md: 0.4;
-      --ui-shadow-opacity-lg: 0.6;
-      --ui-shadow-radius-sm: 12;
-      --ui-shadow-radius-md: 24;
-      --ui-shadow-radius-lg: 48;
-
-      /* Glass: Premium frosted glass effects */
-      --ui-blur-intensity-subtle: 20;
-      --ui-blur-intensity-medium: 40;
-      --ui-blur-intensity-strong: 60;
-      --ui-blur-saturation-pct: 140;
-      --ui-frosted-backdrop-blur-intensity: 40;
-
-      /* ─── Showcase-only Backdrop Tuning ────────────────────── */
-      --ui-showcase-backdrop-base: rgba(8, 3, 11, 1);
-      --ui-showcase-backdrop-band: rgba(177, 79, 159, 0.04);
-      --ui-showcase-backdrop-geo-a: rgba(177, 79, 159, 0.12);
-      --ui-showcase-backdrop-geo-b: rgba(0, 171, 187, 0.1);
-      --ui-showcase-backdrop-geo-c: rgba(255, 255, 255, 0.03);
-      --ui-showcase-backdrop-veil: rgba(0, 0, 0, 0.4);
-      --ui-showcase-backdrop-tint: rgba(177, 79, 159, 0.02);
-      --ui-showcase-backdrop-frost: rgba(255, 255, 255, 0.03);
-      --ui-showcase-backdrop-image-opacity: 0.25;
-      --ui-showcase-backdrop-image-blur: 24;
-      --ui-showcase-backdrop-blur-intensity: 24;
-    }
-  }
-}
-
-/* ─── Web: Cosmic Space Backdrop ───────────────────────────────── */
 @layer base {
   html,
   body {
     height: 100%;
     margin: 0;
+    background: var(--color-background);
   }
+  /* The app scrolls inside its own views; the page itself never does. */
   body {
     overflow: hidden;
-    background:
-      /* Top Left: Extremely soft glowing plum leak */
-      radial-gradient(circle at 10% 10%, oklch(0.58 0.16 335 / 0.07), transparent 50%),
-      /* Bottom Right: Very soft aurora teal wash */
-        radial-gradient(circle at 90% 90%, oklch(0.67 0.13 205 / 0.05), transparent 50%),
-      /* Base Space Velvet Background */ var(--color-background);
-    background-size:
-      100% 100%,
-      100% 100%,
-      100% 100%;
   }
   #root {
     display: flex;

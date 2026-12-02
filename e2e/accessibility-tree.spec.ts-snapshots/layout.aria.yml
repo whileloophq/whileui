@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout" [pressed]
@@ -12,31 +15,70 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: "Container — size=\"sm\" Caps content width and centres it. Resize the window: on a phone this is a plain full-width View, because every size is wider than any phone. On a wide screen it stops the line length running away. Container — size=\"lg\" Wider column for dashboards and multi-column content. Bars & Overlays Action Bar Sticky bottom action row with safe-area support"
+- text: Blocks
+- heading "Layout" [level=1]
+- text: Action bars, sheets, keyboard handling, empty states and skeletons.
+- heading "Immersive header" [level=2]
+- text: "A screen led by a picture: the page rises over it as you scroll"
+- button "Open the studio weekend"
+- heading "Container" [level=2]
+- text: "Caps reading width on a wide screen; on a phone it is the full width size=\"sm\" Reset your password: one short column, easy to read. size=\"lg\" This week at Print works: twelve makers, four workshops and a Sunday firing. Bars & Overlays"
+- heading "Action bar" [level=2]
+- text: The actions a screen ends with, clear of the home indicator
 - button "Cancel"
 - button "Save Changes"
-- text: Smart Input Screen-owned keyboard handling, a safe-area dock, and rotating examples The card on its own. Open the keyboard screen to see it docked above the keyboard.
+- heading "Composer" [level=2]
+- text: A message field docked above the keyboard, with example prompts Write to the studio from a full screen, with the field kept above the keyboard.
 - button "Open keyboard screen"
 - button "Attach": 
 - textbox /e\.g\..*/
 - button "Send": 
-- text: Keyboard Aware Scroll View A form that keeps the focused field above the keyboard, in a native sheet too
+- heading "Forms and the keyboard" [level=2]
+- text: The focused field stays above the keyboard, in a native sheet too
 - button "Open form sheet"
-- text: Confirm Action Sheet Reusable destructive confirmation sheet with action model
-- button "Open Confirm Sheet"
-- text: Sheet Bottom sheet modal with header, scrollable content, footer
+- heading "Confirm from a sheet" [level=2]
+- text: "/A booking given up: what changes for whom, and the sheet waits for it Sunday raku firing Booked by Mara Lindqvist Kiln Raku, yard Shelf space Half a shelf Paid €\\d+\\.\\d+, card Note None/"
+- button "Give up this booking"
+- heading "Sheet" [level=2]
+- text: A header, a body that scrolls, and actions; pull it down to close
 - button "Open Sheet"
-- text: Placeholders & Loading Empty State When there's no content to show No messages yet When you receive messages, they'll appear here.
+- text: Placeholders & Loading
+- heading "Empty" [level=2]
+- text: Nothing here yet, and what to do about it No messages yet When a client writes to you, the message lands here.
 - button "Compose"
-- text: Error State Something went wrong Connection lost Check your internet connection and try again.
+- heading "Error" [level=2]
+- text: What went wrong, a way to try again, and a way out Connection lost Check your internet connection and try again.
 - button "Try again"
-- text: Loading State A section still fetching, in flow
+- button "Work offline"
+- heading "Loading" [level=2]
+- text: A section still fetching, in the flow of the page
 - progressbar "Loading activity":
   - img
-- text: "Loading activity Content Skeleton Layout placeholder while loading. Use instead of spinner when you need layout preview. Full page preview (list) Variants list card generic Page Skeleton Variant-based page layouts: dashboard, list, settings, card, generic. dashboard list settings card generic Screen Skeleton Header slot or placeholder plus page content skeleton. Overview AppShell loading swap Keep shell mounted, swap only content with skeleton."
+- text: Loading activity
+- heading "Placeholders" [level=2]
+- text: The shape of content on its way, instead of a spinner Inbox, loading Elsewhere on the page Recent bookings Featured workshop Studio notes
+- heading "Page placeholders" [level=2]
+- text: "Whole pages on their way: a dashboard, a list, settings Takings Clients Settings Workshops About the studio"
+- heading "Screen placeholders" [level=2]
+- text: A page placeholder with a header, real or stand-in Overview
+- heading "Screen loading" [level=2]
+- text: The header and tab bar stay; only the content swaps for a placeholder
 - button "Show Content"
-- text: Settings Loading Screen Content is being fetched
+- text: Settings
+- heading "Loading screen" [level=2]
+- text: A whole screen waiting on its first data
 - button "Show Loading"
-- text: Infrastructure Error Boundary Catches React errors and renders ErrorState
-- button "Throw error (ErrorBoundary demo)"
-- text: Pull to Refresh Themed ScrollView + RefreshControl Pull down to refresh Uses useThemeTokens for RefreshControl colors.
+- heading "Launch screen" [level=2]
+- text: "What shows while the app gets its first data: animated, minimal or branded"
+- radiogroup "Launch screen":
+  - radio "Animated"
+  - radio "Minimal"
+  - radio "Branded" [checked]
+- text: Tidewater Tide tables for the coast
+- button "Replay"
+- text: Infrastructure
+- heading "Crash guard" [level=2]
+- text: A part that throws shows an error instead of a blank screen
+- button "Open the October report"
+- heading "Pull to refresh" [level=2]
+- text: Pull the list to fetch what is new Inbox · 3 unread Pull down to check for new messages.

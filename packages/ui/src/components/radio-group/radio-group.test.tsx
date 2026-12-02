@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { RadioGroup, RadioGroupItem } from './radio-group';
 
@@ -34,5 +35,20 @@ describe('RadioGroup', () => {
     expect(team).toBeDisabled();
     await fireEvent.press(team);
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('a class on RadioGroupItem', () => {
+  it("beats the theme's radius", async () => {
+    await render(
+      <RadioGroup defaultValue="free">
+        <RadioGroupItem value="free" label="Free plan" className="rounded-[3px]" />
+        <RadioGroupItem value="pro" label="Pro plan" />
+      </RadioGroup>
+    );
+    const radius = (name: string) =>
+      StyleSheet.flatten(screen.getByRole('radio', { name }).props.style).borderRadius;
+    expect(radius('Free plan')).toBeUndefined();
+    expect(radius('Pro plan')).toBeGreaterThan(0);
   });
 });

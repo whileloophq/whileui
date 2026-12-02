@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 import * as RadioGroupPrimitive from '@rn-primitives/radio-group';
+import { AgentChoicesProvider, useAgentChoice, useAgentChoiceGroup } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
+import { touchHitSlop } from '../../lib/recipes';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { ControlLabel } from '../checkbox/control-label';
 import { Pressable, type PressableProps } from '../pressable';
@@ -58,6 +61,13 @@ function RadioGroup({
     },
     [onValueChange]
   );
+  const choices = useAgentChoiceGroup({
+    kind: 'radio-group',
+    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    value,
+    disabled,
+    choose: handleValueChange,
+  });
 
   return (
     <RadioGroupValueContext.Provider value={value}>
@@ -71,7 +81,7 @@ function RadioGroup({
         style={StyleSheet.flatten(style)}
         {...props}
       >
-        {children}
+        <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
       </RadioGroupPrimitive.Root>
     </RadioGroupValueContext.Provider>
   );
@@ -86,6 +96,11 @@ function RadioGroupItem({
   ...props
 }: RadioGroupItemProps) {
   const selected = useContext(RadioGroupValueContext) === itemValue;
+  useAgentChoice({
+    id: itemValue,
+    label: props['aria-label'] ?? props.accessibilityLabel ?? label,
+    disabled: Boolean(disabled),
+  });
   const visual = useVisualTokens();
   const size = Math.max(18, Math.round(visual.controlHeightSm * 0.55));
   const dotSize = Math.max(8, Math.round(size * 0.5));
@@ -108,8 +123,13 @@ function RadioGroupItem({
           label ? 'flex-row items-start gap-3' : 'items-center justify-center',
           className
         )}
-        style={{ borderRadius: label ? visual.radiusSm : size / 2 }}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        style={withoutClassOverrides(
+          { borderRadius: label ? visual.radiusSm : size / 2 },
+          className
+        )}
+        // Worked out from the circle, which is smaller than the minimum on every side; a fixed
+        // 12 left the default 18pt circle at 42.
+        hitSlop={touchHitSlop(size, size)}
         {...props}
       >
         <View

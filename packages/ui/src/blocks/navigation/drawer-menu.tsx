@@ -14,11 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
+import { useAgentNavigation, type AgentNavigationOptions } from '../../lib/agent-control';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { shadowStyle, surfaceRadius } from '../../lib/recipes';
+import { shadowStyle, surfaceRadius, touchHitSlop } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { OverlayBackdrop } from '../../lib/overlay-backdrop';
+import { CountPill, navItemName } from './nav-badge';
 import { OverlayHost } from '../../lib/overlay-host';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import {
@@ -52,7 +55,12 @@ export interface DrawerMenuProps extends FrostedSurfaceProps {
   onValueChange?: (key: string) => void;
   header?: React.ReactNode;
   footer?: React.ReactNode;
-  /** Max width in px. On web, defaults to 360 when not provided. */
+  /**
+   * The drawer's accessible name, announced when it opens.
+   * @default 'Menu'
+   */
+  label?: string;
+  /** The widest the drawer grows, in px, on the web. Defaults to 360. */
   maxWidth?: number;
   className?: string;
   style?: StyleProp<ViewStyle>;
@@ -86,6 +94,8 @@ function DrawerItemRow({ item, active, onSelect, visual }: DrawerItemRowProps) {
         active && 'bg-primary-soft-subtle'
       )}
       style={pressStyle}
+      hitSlop={touchHitSlop(visual.touchTargetMinSize)}
+      aria-label={navItemName(item.label, item.badge)}
     >
       <View aria-hidden>{item.icon}</View>
       <Text
@@ -97,19 +107,7 @@ function DrawerItemRow({ item, active, onSelect, visual }: DrawerItemRowProps) {
       >
         {item.label}
       </Text>
-      {item.badge === undefined ? null : (
-        <View
-          className="bg-primary px-2 py-0.5 items-center"
-          style={{ minWidth: visual.drawerBadgeMinWidth, borderRadius: visual.badgeRadius }}
-        >
-          <Text
-            className="font-semibold text-primary-foreground"
-            style={{ fontSize: visual.navItemBadgeFontSize }}
-          >
-            {item.badge}
-          </Text>
-        </View>
-      )}
+      {item.badge ? <CountPill count={item.badge} /> : null}
     </Pressable>
   );
 }
@@ -239,6 +237,11 @@ function drawerPanelClassName(frosted: boolean, className: string | undefined) {
   );
 }
 
+function DrawerAgentNavigation(props: AgentNavigationOptions) {
+  useAgentNavigation(props);
+  return null;
+}
+
 export function DrawerMenu({
   open: visible,
   onOpenChange,
@@ -247,6 +250,7 @@ export function DrawerMenu({
   onValueChange: onSelect,
   header,
   footer,
+  label = 'Menu',
   maxWidth,
   className,
   style,
@@ -286,8 +290,18 @@ export function DrawerMenu({
     },
     [onSelect]
   );
+  // Agents navigate through the drawer while it is closed, on the screen's layer, and
+  // through its own layer while it is open, as a person would.
+  const agentNavigation = (
+    <DrawerAgentNavigation
+      label={label}
+      items={sections.flatMap((section) => section.items)}
+      value={activeKey}
+      onValueChange={onSelect}
+    />
+  );
 
-  if (!mounted) return null;
+  if (!mounted) return agentNavigation;
 
   const drawerTree = (
     <Animated.View style={[StyleSheet.absoluteFill, containerStyle]}>
@@ -310,11 +324,16 @@ export function DrawerMenu({
             bottom: layout.inset,
             left: layout.inset,
             width: Math.max(layout.width - layout.inset, 0),
-            borderTopRightRadius: layout.radius,
-            borderBottomRightRadius: layout.radius,
-            borderTopLeftRadius: layout.floating ? layout.radius : 0,
-            borderBottomLeftRadius: layout.floating ? layout.radius : 0,
           },
+          withoutClassOverrides(
+            {
+              borderTopRightRadius: layout.radius,
+              borderBottomRightRadius: layout.radius,
+              borderTopLeftRadius: layout.floating ? layout.radius : 0,
+              borderBottomLeftRadius: layout.floating ? layout.radius : 0,
+            },
+            className
+          ),
           shadowStyle(visual, colors, frosted ? 'lg' : 'md'),
           drawerStyle,
           frostedSurface.surfaceStyle,
@@ -340,7 +359,14 @@ export function DrawerMenu({
   );
 
   return (
-    <OverlayHost open={mounted} animationType="none" onRequestClose={visible ? onClose : undefined}>
+    <OverlayHost
+      open={mounted}
+      closing={!visible}
+      label={label}
+      animationType="none"
+      onRequestClose={visible ? onClose : undefined}
+    >
+      {agentNavigation}
       {drawerTree}
     </OverlayHost>
   );

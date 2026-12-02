@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { CATEGORIES, openCategory, openShowcase } from './showcase';
 
 /**
@@ -14,6 +14,21 @@ import { CATEGORIES, openCategory, openShowcase } from './showcase';
  * So: no uncaught error on any screen, and the one component that was broken has to
  * actually be there.
  */
+/**
+ * The first paint, timed. With expo-font 58.0.8 a web font load never settled in WebKit, so
+ * an app that waits for its fonts, as the catalog does, stayed blank for the loader's 12 s
+ * timeout, or for good if it waits for success only. Every other spec waits 30 s for its
+ * first control and would have passed the slow case.
+ */
+test('paints its first screen within five seconds', async ({ page }) => {
+  const start = Date.now();
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Publish', exact: true }).first()).toBeVisible({
+    timeout: 5_000,
+  });
+  expect(Date.now() - start).toBeLessThan(5_000);
+});
+
 test.describe('runtime integrity', () => {
   for (const category of CATEGORIES) {
     test(`${category} renders without an uncaught error`, async ({ page }) => {
@@ -31,7 +46,7 @@ test.describe('runtime integrity', () => {
     await openShowcase(page);
     await openCategory(page, 'Controls');
 
-    const trigger = page.getByRole('button', { name: /Select a framework/ }).first();
+    const trigger = page.getByRole('combobox', { name: /Choose a language/ }).first();
     await expect(trigger).toBeVisible();
 
     // It collapsed to 24px with no padding when its styles were being dropped. The
@@ -46,6 +61,29 @@ test.describe('runtime integrity', () => {
  * while 32 browser tests passed. Opening it and choosing something is the cheapest
  * assertion that would have caught both the render failure and a see-through panel.
  */
+/**
+ * A locator's box once the layout has stopped moving. A viewport change re-lays the page
+ * (two columns to one), so a box read straight after it can catch the trigger mid-change.
+ */
+async function settledBox(locator: Locator) {
+  let previous: Awaited<ReturnType<Locator['boundingBox']>> = null;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const box = await locator.boundingBox();
+    if (
+      box &&
+      previous &&
+      box.x === previous.x &&
+      box.width === previous.width &&
+      box.height === previous.height
+    ) {
+      return box;
+    }
+    previous = box;
+    await locator.page().waitForTimeout(100);
+  }
+  return previous;
+}
+
 test.describe('Select', () => {
   test.beforeEach(async ({ page }) => {
     await openShowcase(page);
@@ -53,23 +91,59 @@ test.describe('Select', () => {
   });
 
   test('opens, offers options and takes a choice', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: /Select a framework/ }).first();
+    const trigger = page.getByRole('combobox', { name: /Choose a language/ }).first();
     await trigger.click();
 
     await expect(page.getByRole('option').first()).toBeVisible();
 
     await page
-      .getByRole('option', { name: /Flutter/ })
+      .getByRole('option', { name: /Español/ })
       .first()
       .click();
 
     await expect(page.getByRole('option')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Flutter/ }).first()).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /Español/ }).first()).toBeVisible();
+  });
+
+  // The primitive forced `role="button"` on a trigger Radix gives combobox attributes,
+  // and axe failed every Select on `aria-allowed-attr`. As a combobox it names itself
+  // from its text, and the listbox takes the trigger's name.
+  test('is a named combobox, and its listbox works from the keyboard', async ({ page }) => {
+    // Radix hides everything outside an open list from assistive technology, the trigger
+    // included, so the locator has to reach hidden elements to read its state.
+    const trigger = page.getByRole('combobox', {
+      name: 'Choose a language',
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const listbox = page.getByRole('listbox', { name: 'Choose a language' });
+    await expect(listbox).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('option', { name: 'English' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'Español' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    // Typeahead inside the open list, then Enter takes the focused option.
+    await page.keyboard.press('ArrowDown');
+    await expect(listbox).toBeVisible();
+    await page.keyboard.type('Fr');
+    await expect(page.getByRole('option', { name: 'Français' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Français', exact: true })).toBeFocused();
   });
 
   test('its panel is opaque, not see-through', async ({ page }) => {
     await page
-      .getByRole('button', { name: /Select a framework/ })
+      .getByRole('combobox', { name: /Choose a language/ })
       .first()
       .click();
     await expect(page.getByRole('option').first()).toBeVisible();
@@ -85,8 +159,13 @@ test.describe('Select', () => {
         while (node) {
           const bg = getComputedStyle(node).backgroundColor;
           if (bg !== 'rgba(0, 0, 0, 0)') {
-            const match = /rgba?\([^)]*?(?:,\s*([\d.]+))?\)$/.exec(bg);
-            return match?.[1] ? parseFloat(match[1]) : 1;
+            // `rgb(r, g, b)` is opaque; `rgba(r, g, b, a)` carries its alpha last. The
+            // previous pattern read the blue channel of an opaque colour as its alpha.
+            const channels = /^rgba?\(([^)]+)\)$/
+              .exec(bg)?.[1]
+              .split(/[\s,/]+/)
+              .map(Number);
+            return channels?.length === 4 ? channels[3] : 1;
           }
           node = node.parentElement;
         }
@@ -98,7 +177,7 @@ test.describe('Select', () => {
 
   test('focused options use the subtle interaction state', async ({ page }) => {
     await page
-      .getByRole('button', { name: /Select a framework/ })
+      .getByRole('combobox', { name: /Choose a language/ })
       .first()
       .click();
 
@@ -130,15 +209,13 @@ test.describe('Select', () => {
   test('long values truncate without displacing the chevron', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
 
-    const trigger = page.getByRole('button', { name: /Select a framework/ }).first();
-    const initialHeight = (await trigger.boundingBox())?.height ?? 0;
+    const trigger = page.getByRole('combobox', { name: /Choose a country/ }).first();
+    const initialHeight = (await settledBox(trigger))?.height ?? 0;
     await trigger.click();
-    await page
-      .getByRole('option', { name: 'React Native for desktop and embedded devices' })
-      .click();
+    await page.getByRole('option', { name: 'Saint Vincent and the Grenadines' }).click();
 
     const selectedTrigger = page
-      .getByRole('button', { name: /React Native for desktop and embedded devices/ })
+      .getByRole('combobox', { name: /Saint Vincent and the Grenadines/ })
       .first();
     const value = selectedTrigger.getByTestId('select-value');
     const chevron = selectedTrigger.getByTestId('select-chevron');
@@ -163,13 +240,13 @@ test.describe('Select', () => {
   test('its panel and long options stay inside a mobile viewport', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
 
-    const trigger = page.getByRole('button', { name: /Select a framework/ }).first();
-    const triggerBox = await trigger.boundingBox();
+    const trigger = page.getByRole('combobox', { name: /Choose a country/ }).first();
+    const triggerBox = await settledBox(trigger);
     await trigger.click();
 
     const panel = page.getByRole('listbox').first();
     const longOption = page.getByRole('option', {
-      name: 'React Native for desktop and embedded devices',
+      name: 'Saint Vincent and the Grenadines',
     });
     await expect(longOption).toBeVisible();
 
@@ -224,7 +301,7 @@ test('Select placeholder meets AA contrast', async ({ page }) => {
     };
 
     const el = [...document.querySelectorAll('*')].find(
-      (e) => e.textContent?.trim() === 'Select a framework' && e.children.length === 0
+      (e) => e.textContent?.trim() === 'Choose a language' && e.children.length === 0
     );
     if (!el) return 0;
 

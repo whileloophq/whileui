@@ -7,6 +7,8 @@ import { cn } from '../../lib/cn';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
 
+// class-overrides: none -- the root is a Card, which applies the caller's class itself; token radii sit only on the internal progress and segment bars
+
 const metricCardVariants = tv({
   base: '',
   variants: {
@@ -81,7 +83,9 @@ function MetricCard({
         {icon && <View aria-hidden>{icon}</View>}
       </View>
 
-      <Text variant="heading" className="mb-1">
+      {/* Headline size, not the heading variant: a figure is not a heading, and a screen of
+          cards would otherwise announce every number as a top-level one. */}
+      <Text size="2xl" className="mb-1 font-bold tracking-tight">
         {value}
       </Text>
 

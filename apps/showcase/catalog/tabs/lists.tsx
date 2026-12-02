@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import {
+  Card,
   DataRow,
   DataRowCenter,
   DataRowLabel,
@@ -14,7 +15,9 @@ import {
   TimelineFeed,
   useIconColors,
 } from '@thewhileloop/whileui';
-import { Section } from '../ui';
+import { Section, Sections } from '../ui';
+import { StudioInbox } from './studio-inbox';
+import { KilnOrder } from './kiln-order';
 
 const EXPENSES = [
   { id: '1', month: 'November 2026', name: 'Ramen', amount: '¥2,400' },
@@ -28,12 +31,12 @@ export function ListsBlocksTab() {
   const [page, setPage] = useState(1);
 
   return (
-    <View className="gap-6">
+    <Sections>
       <Section
-        title="Sectioned List"
+        title="Expenses by month"
         subtitle="Headings where the section changes; none when there is one section"
       >
-        <View className="overflow-hidden rounded-xl border border-border">
+        <Card flush shadow="none">
           <SectionedList
             items={EXPENSES}
             sectionOf={(expense) => expense.month}
@@ -56,58 +59,69 @@ export function ListsBlocksTab() {
             onPageChange={setPage}
             className="border-t border-border px-3 py-2"
           />
-        </View>
+        </Card>
       </Section>
 
-      <Section title="List Items" subtitle="Standard list rows">
+      <Section
+        title="Notification settings"
+        subtitle="Rows with an icon, a line of detail and a control"
+      >
         <View className="rounded-xl overflow-hidden border border-border">
           <ListItem
             icon={<Feather name="mail" size={20} color={colors.muted} />}
-            title="Email Notifications"
-            subtitle="Receive updates via email"
+            title="Email"
+            subtitle="A weekly summary and anything urgent"
             rightText="On"
           />
           <ListItem
             icon={<Feather name="smartphone" size={20} color={colors.muted} />}
-            title="Push Notifications"
-            subtitle="Get notified on your device"
+            title="Push"
+            subtitle="Mentions and replies on this phone"
           />
           <ListItem
             icon={<Feather name="volume-2" size={20} color={colors.muted} />}
-            title="Sound Effects"
+            title="Sounds"
             description="Play sounds for actions and notifications"
             showBorder={false}
           />
         </View>
       </Section>
 
-      <Section title="Notifications" subtitle="Activity feed items">
+      <Section title="Studio inbox" subtitle="Swipe a message to archive or delete it">
+        <StudioInbox />
+      </Section>
+
+      <Section title="Kiln loading order" subtitle="Drag a piece by its grip to reorder">
+        <KilnOrder />
+      </Section>
+
+      <Section title="Activity" subtitle="What happened, who did it, and when">
         <View className="rounded-xl overflow-hidden border border-border">
           <NotificationItem
             avatarFallback="SM"
             title="Sarah Miller"
-            message="Starred your component library"
+            message="Booked wheel throwing for Saturday"
             time="2m ago"
             read={false}
           />
           <NotificationItem
             avatarFallback="TK"
             title="Tom Kang"
-            message="Requested access to your workspace"
+            message="Asked to move her firing to next week"
             time="1h ago"
             read={true}
           />
           <NotificationItem
             icon={<Feather name="award" size={20} color={colors.primary} />}
-            title="Milestone reached!"
-            message="Your library has 1,000 installs"
+            title="A hundred bookings"
+            message="Your studio passed 100 bookings this month"
             time="2d ago"
             read={true}
           />
         </View>
       </Section>
 
-      <Section title="Loading States" subtitle="Component-level skeleton placeholders">
+      <Section title="Loading" subtitle="Rows that hold their shape while they load">
         <View className="rounded-xl overflow-hidden border border-border">
           <ListItem loading title="" />
           <ListItem loading title="" />
@@ -119,12 +133,12 @@ export function ListsBlocksTab() {
         </View>
       </Section>
 
-      <Section title="Timeline Feed" subtitle="Vertical feed with connecting lines">
+      <Section title="Order tracking" subtitle="Steps in order, joined by a line">
         <TimelineFeed
           items={[
             {
               id: '1',
-              title: 'Order Placed',
+              title: 'Order placed',
               subtitle: 'Your order has been received',
               time: '10:30 AM',
             },
@@ -138,6 +152,6 @@ export function ListsBlocksTab() {
           ]}
         />
       </Section>
-    </View>
+    </Sections>
   );
 }

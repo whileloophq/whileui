@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import { render, screen, userEvent } from '../../test/render';
 import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from './toggle-group';
 
@@ -46,5 +48,98 @@ describe('ToggleGroup', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(['USD', 'JPY']);
     expect(screen.getByRole('checkbox', { name: 'USD' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'EUR' })).not.toBeChecked();
+  });
+});
+
+// A caller's class beats the value the component sets inline from its tokens. Uniwind
+// applies inline style after className, so the inline value is left out where a class sets
+// the same property; kept, it would beat `rounded-full` with no error.
+describe('ToggleGroup classes', () => {
+  it("lets an item's classes replace its token radius, height and fill", async () => {
+    await render(
+      <ToggleGroup type="single" value="a" onValueChange={() => {}}>
+        <ToggleGroupItem value="a" className="h-[78px] rounded-full bg-lime">
+          <ToggleGroupItemText className="text-[17px]">A</ToggleGroupItemText>
+        </ToggleGroupItem>
+        <ToggleGroupItem value="b">
+          <ToggleGroupItemText>B</ToggleGroupItemText>
+        </ToggleGroupItem>
+      </ToggleGroup>
+    );
+    const styled = StyleSheet.flatten(screen.getByRole('radio', { name: 'A' }).props.style);
+    expect(styled.borderRadius).toBeUndefined();
+    expect(styled.minHeight).toBeUndefined();
+    expect(styled.backgroundColor).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByText('A').props.style).fontSize).toBeUndefined();
+    const plain = StyleSheet.flatten(screen.getByRole('radio', { name: 'B' }).props.style);
+    expect(plain.borderRadius).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(screen.getByText('B').props.style).fontSize).toBeGreaterThan(0);
+  });
+});
+
+describe('ToggleGroup appearance', () => {
+  it('rests on a fill when off and swaps it for the accent when on', async () => {
+    await render(<Currencies type="single" defaultValue="USD" />);
+    const classes = (name: string) =>
+      String(screen.getByRole('radio', { name }).props.className).split(/\s+/);
+    // Off: a surface of its own, so the item reads as a control.
+    expect(classes('EUR')).toContain('bg-muted');
+    expect(classes('EUR')).not.toContain('bg-accent');
+    // On: the accent replaces the resting fill rather than stacking on it.
+    expect(classes('USD')).toContain('bg-accent');
+    expect(classes('USD')).not.toContain('bg-muted');
+  });
+});
+
+describe('ToggleGroup item content', () => {
+  it('hands a function its pressed state and the colour its text would use', async () => {
+    const seen: Record<string, { pressed: boolean; color: string }> = {};
+    await render(
+      <ToggleGroup type="single" defaultValue="left">
+        {['left', 'right'].map((value) => (
+          <ToggleGroupItem key={value} value={value} accessibilityLabel={value}>
+            {(state) => {
+              seen[value] = state;
+              return null;
+            }}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    );
+    expect(seen.left?.pressed).toBe(true);
+    expect(seen.right?.pressed).toBe(false);
+    // On and off differ, so an icon follows its item the way the item's text does.
+    expect(seen.left?.color).not.toBe(seen.right?.color);
+    const onColor = seen.left?.color;
+
+    await userEvent.setup().press(screen.getByRole('radio', { name: 'right' }));
+    expect(seen.right).toEqual({ pressed: true, color: onColor });
+    expect(seen.left?.pressed).toBe(false);
+  });
+
+  it('clears when its owner sets the value back to nothing after a press', async () => {
+    const user = userEvent.setup();
+    function Entry() {
+      const [value, setValue] = useState('');
+      return (
+        <>
+          <ToggleGroup
+            type="single"
+            value={value}
+            onValueChange={(next) => setValue(next as string)}
+            accessibilityLabel="Entry"
+          >
+            <ToggleGroupItem value="10:00" accessibilityLabel="10:00" />
+            <ToggleGroupItem value="11:00" accessibilityLabel="11:00" />
+          </ToggleGroup>
+          <Text onPress={() => setValue('')}>Sold out</Text>
+        </>
+      );
+    }
+    await render(<Entry />);
+    await user.press(screen.getByRole('radio', { name: '10:00' }));
+    expect(screen.getByRole('radio', { name: '10:00' })).toBeChecked();
+    await user.press(screen.getByText('Sold out'));
+    expect(screen.getByRole('radio', { name: '10:00' })).not.toBeChecked();
   });
 });

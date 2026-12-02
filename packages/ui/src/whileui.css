@@ -1,0 +1,12 @@
+/*
+ * Points Tailwind at WhileUI's compiled components, so their classes are generated.
+ * Tailwind does not scan node_modules, and an app that forgot to point it here got
+ * every component unstyled with no error. Import this after Tailwind and Uniwind:
+ *
+ *   @import 'tailwindcss';
+ *   @import 'uniwind';
+ *   @import '@thewhileloop/whileui/whileui.css';
+ *
+ * The path below is relative to this file, which ships next to the compiled code.
+ */
+@source './';

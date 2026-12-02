@@ -1,6 +1,7 @@
 import { RefreshControl } from 'react-native';
 import { render, screen } from '../../test/render';
 import { Text } from '../../components/text';
+import { nextTask } from '../../test/async';
 import { PullToRefreshScrollView } from './pull-to-refresh-scroll-view';
 
 describe('PullToRefreshScrollView', () => {
@@ -58,5 +59,20 @@ describe('PullToRefreshScrollView', () => {
       .getByTestId('refresh-scroll')
       .props.onAccessibilityAction({ nativeEvent: { actionName: 'refresh' } });
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  // The doc told every caller to catch; one that did not left an unhandled rejection.
+  it('catches a refresh that fails, from a pull or the accessibility action', async () => {
+    const onRefresh = jest.fn(() => Promise.reject(new Error('Offline')));
+    await render(
+      <PullToRefreshScrollView refreshing={false} onRefresh={onRefresh} testID="refresh-scroll">
+        <Text>Activity</Text>
+      </PullToRefreshScrollView>
+    );
+    const scrollView = screen.getByTestId('refresh-scroll');
+    scrollView.props.refreshControl.props.onRefresh();
+    scrollView.props.onAccessibilityAction({ nativeEvent: { actionName: 'refresh' } });
+    await nextTask();
+    expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 });

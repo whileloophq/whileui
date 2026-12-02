@@ -1,5 +1,5 @@
 import { createRef, useState } from 'react';
-import { Text, type TextInputInstance } from 'react-native';
+import { StyleSheet, Text, type TextInputInstance } from 'react-native';
 import { render, screen, userEvent } from '../../test/render';
 import { Input } from './input';
 
@@ -57,5 +57,15 @@ describe('Input', () => {
     const ref = createRef<TextInputInstance>();
     await render(<Input ref={ref} placeholder="Email" />);
     expect(ref.current).not.toBeNull();
+  });
+
+  it('never carries a line height on a single-line field, which iOS would leave behind', async () => {
+    await render(<Input accessibilityLabel="Search" style={{ lineHeight: 60, color: 'red' }} />);
+    const style = StyleSheet.flatten(screen.getByLabelText('Search').props.style);
+    // A reused native field kept a line height for its placeholder, drawing it half a line low.
+    expect(style.lineHeight).toBeUndefined();
+    // The caller's style is merged with the token style, not swapped in for it.
+    expect(style.color).toBe('red');
+    expect(style.fontSize).toEqual(expect.any(Number));
   });
 });

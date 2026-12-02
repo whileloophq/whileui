@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Button,
@@ -18,11 +18,19 @@ import {
 export function KeyboardDockScreen({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState('');
   const [sent, setSent] = useState('');
+  // The words scroll above the dock: in landscape, with the keyboard up, the dock and the
+  // keys leave too little height for all of them, and the dock covered the title.
+  const [dockHeight, setDockHeight] = useState(0);
 
   return (
     <KeyboardAwareScreen style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
-        <View className="flex-1 px-5 pt-4">
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="px-5 pt-4"
+          contentContainerStyle={{ paddingBottom: dockHeight }}
+          keyboardShouldPersistTaps="handled"
+        >
           <Button
             variant="outline"
             accessibilityLabel="Close keyboard screen"
@@ -39,9 +47,9 @@ export function KeyboardDockScreen({ onClose }: { onClose: () => void }) {
           <Text className="mt-6 text-base text-foreground" testID="keyboard-sent">
             {sent.length > 0 ? `Sent: ${sent}` : 'Nothing sent'}
           </Text>
-        </View>
+        </ScrollView>
       </SafeAreaView>
-      <DockedInput>
+      <DockedInput onHeightChange={setDockHeight}>
         <SmartInput
           accessibilityLabel="Message"
           testID="keyboard-message"

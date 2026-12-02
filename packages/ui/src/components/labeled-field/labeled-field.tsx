@@ -9,17 +9,25 @@ import {
   type FormFieldProps,
 } from '../form-field';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 export interface LabeledFieldProps extends Omit<FormFieldProps, 'children'> {
+  /** The field's label, drawn as a `FormLabel` above the control. */
   label?: React.ReactNode;
+  /** Help below the control, shown while there is no `error`. */
   hint?: React.ReactNode;
+  /** A message below the control in place of the hint; it also marks the field invalid. */
   error?: React.ReactNode;
+  /** Content before the control inside the bordered box, such as an icon. */
   leftSlot?: React.ReactNode;
+  /** Content after the control inside the bordered box, such as a button. */
   rightSlot?: React.ReactNode;
+  /** Classes for the bordered box around the slots and the control. */
   controlWrapperClassName?: string;
+  /** The control, usually an `Input` inside `LabeledFieldControl`. */
   children: React.ReactNode;
 }
 
@@ -56,11 +64,14 @@ function LabeledField({
             controlWrapperClassName
           )}
           style={[
-            {
-              borderRadius: visual.radiusLg,
-              borderWidth: visual.borderWidthControl,
-              paddingHorizontal: visual.controlPaddingXDefault,
-            },
+            withoutClassOverrides(
+              {
+                borderRadius: visual.radiusLg,
+                borderWidth: visual.borderWidthControl,
+                paddingHorizontal: visual.controlPaddingXDefault,
+              },
+              controlWrapperClassName
+            ),
             disabled ? { opacity: interaction.disabledOpacitySoft } : null,
           ]}
         >

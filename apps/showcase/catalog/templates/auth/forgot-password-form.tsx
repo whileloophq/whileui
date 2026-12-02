@@ -41,7 +41,7 @@ export function ForgotPasswordForm({ onSubmit, onBackToSignIn }: ForgotPasswordF
         <View className="gap-2">
           <Label nativeID="forgot-email">Email</Label>
           <Input
-            placeholder="you@email.com"
+            placeholder="you@example.com"
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}

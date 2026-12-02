@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth" [pressed]
 - button "Navigation"
 - button "Layout"
@@ -12,10 +15,14 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: Sign In Email & password authentication
+- text: Blocks
+- heading "Auth" [level=1]
+- text: Sign in, sign up, verify and recover, as templates you copy into your app.
+- heading "Sign in" [level=2]
+- text: Email and password, with a link to recover it
 - heading "Welcome back" [level=1]
 - text: Sign in to your account to continue. Email
-- textbox "you@email.com"
+- textbox "you@example.com"
 - text: Password
 - button "Forgot?"
 - textbox "••••••••"
@@ -24,14 +31,15 @@
 - button "Google"
 - button "Apple"
 - button "Don't have an account? Sign Up"
-- text: Sign Up New account registration
+- heading "Create an account" [level=2]
+- text: Name, email and a password with its rules
 - heading "Create an account" [level=1]
 - text: Enter your details to get started. First name
 - textbox "Jane"
 - text: Last name
 - textbox "Doe"
 - text: Email
-- textbox "you@email.com"
+- textbox "you@example.com"
 - text: Password
 - textbox "••••••••"
 - button "Create Account"
@@ -39,30 +47,36 @@
 - button "Google"
 - button "Apple"
 - button "Already have an account? Sign In"
-- text: Forgot Password Password recovery flow
+- heading "Forgot password" [level=2]
+- text: Ask for a reset link by email
 - heading "Forgot Password" [level=1]
 - text: Enter your email to reset your password. Email
-- textbox "you@email.com"
+- textbox "you@example.com"
 - button "Send Reset Link"
 - button "Remember your password? Back to Sign In"
-- text: Verify Email OTP verification
+- heading "Verify email" [level=2]
+- text: A six-digit code from the inbox
 - heading "Verify Email" [level=1]
 - text: We sent a verification code to your email. Enter it below to continue. Verification Code
 - textbox /\d+/
 - button "Verify Email"
 - button "Didn't receive code? Resend"
-- text: Reset Password Set a new password
+- heading "Set a new password" [level=2]
+- text: Twice, so a typo cannot lock you out
 - heading "Reset Password" [level=1]
 - text: Enter your new password below. New Password
 - textbox "********"
 - text: Confirm Password
 - textbox "********"
 - button "Reset Password"
-- text: Social Login Third-party authentication
+- heading "Continue with" [level=2]
+- text: Sign in with another account
 - heading "Social Connections" [level=1]
 - text: Connect your account with social providers.
 - button "G Continue with Google"
 - button "A Continue with Apple"
 - button "GH Continue with GitHub"
-- text: By clicking continue, you agree to our Terms of Service and Privacy Policy. User Menu Signed-in user dropdown
-- button "U"
+- text: By clicking continue, you agree to our Terms of Service and Privacy Policy.
+- heading "Account menu" [level=2]
+- text: The signed-in person, and where they go next
+- button "Account menu, My Account": U

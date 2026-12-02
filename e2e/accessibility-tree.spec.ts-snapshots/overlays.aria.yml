@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays" [pressed]
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,41 +15,64 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: Feedback Alerts, toasts, skeleton, and spinners
-- alert: 💡 Design tokens Customize every component by editing global.css — no code changes needed.
-- button "Submit with an error"
-- button "Toast"
-- button "Success"
-- button "Error"
-- progressbar "Loading":
+- text: Components
+- heading "Overlays" [level=1]
+- text: Alerts, toasts, dialogs, menus and the sheets that stack on each other.
+- heading "Notices" [level=2]
+- text: Inline status with one quiet rule; announced only when one appears
+- alert: Your trial ends in 3 days Choose a plan to keep your projects and history.
+- alert: Changes published The latest version is now visible to everyone.
+- alert: Payment needs attention Update the card before the subscription renews on December 2.
+- button "Save offline"
+- heading "Toasts" [level=2]
+- text: Word of something done out of sight, and a way to it
+- button "Copy link"
+- button "Send invoice"
+- button "Upload video"
+- button "Archive thread"
+- heading "Loading" [level=2]
+- text: A spinner for a wait, skeletons for a layout on its way
+- progressbar "Syncing":
   - img
-- progressbar "Loading":
-  - img
-- text: pulse shimmer Overlays Dialogs, popovers, and menus
-- button "Dialog"
-- button "Delete"
-- button "Sheet + native confirm"
-- button "Nested overlays"
-- button "Popover"
-- button "Tooltip"
-- button "Menu"
-- button "Long press for context menu"
-- text: Disclosure Accordions, collapsibles, and tabs
-- button "Is it fully native?"
+- text: /Syncing \d+ files… Pulse Shimmer/
+- heading "Dialogs" [level=2]
+- text: A focused task, and a confirmation before something final
+- button "Rename project"
+- button "Delete project"
+- heading "Sheets" [level=2]
+- text: A full screen with a system confirm above it, and a sheet holding other overlays
+- button "Order details"
+- button "Manage regions"
+- heading "Studio members" [level=2]
+- text: Sheets you type in, with their buttons kept above the keyboard
+- button "Invite a member"
+- button "Log a firing"
+- textbox "Search members"
+- text: Ama Mensah · Ines Duarte · Kenji Mori · Noor Haddad
+- heading "Popovers and menus" [level=2]
+- text: Anchored to what opened them; a long press opens one too
+- button "Share"
+- button "Keyboard shortcuts": 
+- button "Workspace"
+- button "Are we still on for Friday?": Are we still on for Friday? Long press to reply or copy
+- heading "Disclosure" [level=2]
+- text: Questions that open, a list that expands, and tabs
+- button "Do bookings reach my calendar?"
 - button "Can I customize the theme?"
-- button "Does it support dark mode?"
+- button "What if a client cancels?"
 - text: What's included
 - button "Show"
 - tablist:
   - tab "Preview" [selected]
   - tab "Code"
 - tabpanel "Preview":
-  - heading "Welcome back" [level=1]
-  - text: Your workspace is ready. Email
-  - textbox "you@company.com"
-  - button "Continue"
-- text: /Data Display Avatars, aspect ratios, and hover cards WU JD MK \d+:9/
-- link "@whileui (Hover/Press)"
+  - heading "Book a class" [level=1]
+  - text: /Print works · wheel throwing, Saturdays at \d+ Email/
+  - textbox "you@example.com"
+  - button "Book a place"
+- heading "People and media" [level=2]
+- text: Avatars, a fixed aspect ratio, and a profile on hover ML JD SK Maya, Jon and Sam are editing Spring launch · cover
+- link "@maya.lin"
 - button "File"
 - button "Edit"
 - button "View"

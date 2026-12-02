@@ -1,6 +1,8 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { Text } from '../text';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
+import { TAB_GROUP_ROLE } from '../../lib/single-selection';
 
 describe('Tabs', () => {
   it('selects a tab, shows its panel and reports the change once', async () => {
@@ -33,5 +35,58 @@ describe('Tabs', () => {
     expect(onValueChange).toHaveBeenCalledWith('code');
     expect(screen.getByRole('tab', { name: 'Code' })).toBeSelected();
     expect(screen.getByText('Source')).toBeOnTheScreen();
+  });
+
+  // `style` goes after the token style, so a caller can change a trigger's geometry.
+  it("lets a caller style override a trigger's token geometry and fill", async () => {
+    await render(
+      <Tabs defaultValue="preview">
+        <TabsList>
+          <TabsTrigger value="preview" style={{ borderRadius: 0, backgroundColor: '#123456' }}>
+            <Text>Preview</Text>
+          </TabsTrigger>
+          <TabsTrigger value="code">
+            <Text>Code</Text>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('tab', { name: 'Preview' }).props.style);
+    expect(style).toMatchObject({ borderRadius: 0, backgroundColor: '#123456' });
+    const untouched = StyleSheet.flatten(screen.getByRole('tab', { name: 'Code' }).props.style);
+    expect(untouched.minHeight).toBeGreaterThan(0);
+  });
+});
+
+/** An unnamed group is not an accessibility element, so walk up to it from a member. */
+function groupAround(member: ReturnType<typeof screen.getByRole>, role: string) {
+  let node = member.parent;
+  while (node && (node.props.role ?? node.props.accessibilityRole) !== role) node = node.parent;
+  return node!;
+}
+
+// A caller's class beats the value the component sets inline from its tokens. Uniwind
+// applies inline style after className, so the inline value is left out where a class sets
+// the same property; kept, it would beat `rounded-full` with no error.
+describe('Tabs classes', () => {
+  it("lets a trigger's classes replace its token radius and fill", async () => {
+    await render(
+      <Tabs defaultValue="preview">
+        <TabsList className="bg-cream">
+          <TabsTrigger value="preview" className="rounded-none bg-forest">
+            <Text>Preview</Text>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('tab', { name: 'Preview' }).props.style);
+    expect(style.borderRadius).toBeUndefined();
+    expect(style.backgroundColor).toBeUndefined();
+    expect(style.minHeight).toBeGreaterThan(0);
+    expect(
+      StyleSheet.flatten(
+        groupAround(screen.getByRole('tab', { name: 'Preview' }), TAB_GROUP_ROLE).props.style
+      ).backgroundColor
+    ).toBeUndefined();
   });
 });

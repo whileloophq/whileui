@@ -8,6 +8,7 @@ import {
   type PressableStateCallbackType,
   type ViewStyle,
 } from 'react-native';
+import { agentNameOf, useAgentButton } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { focusRing, focusRingInset } from '../../lib/focus-ring';
 import {
@@ -21,7 +22,7 @@ import type { ForwardRefComponent } from '../../lib/ref-types';
 export type FocusIndicator = 'ring' | 'inset' | 'none';
 
 export interface PressableProps extends RNPressableProps {
-  /** Additional Tailwind classes. */
+  /** Additional classes. */
   className?: string;
   /** Semantic press feedback. `none` preserves a plain React Native Pressable. */
   feedback?: PressedVariant;
@@ -30,10 +31,17 @@ export interface PressableProps extends RNPressableProps {
   /** Loading controls are busy and non-interactive, just like disabled controls. */
   loading?: boolean;
   /**
-   * Keyboard focus on web: `inset` inside a track, `none` when a proxy draws it.
+   * Web only: the keyboard focus style. `inset` inside a track, `none` when a proxy
+   * draws it. No effect on iOS or Android, where the platform draws focus itself.
    * @default 'ring'
    */
   focusIndicator?: FocusIndicator;
+  /**
+   * What a person must approve before an agent presses this, as a short sentence such as
+   * `Delete the project`; `true` uses its label. The bridge's guard sees it, and without a
+   * guard the press is refused. No effect on a person's press.
+   */
+  agentConfirm?: string | boolean;
 }
 
 const FOCUS_CLASSES: Record<FocusIndicator, string | undefined> = {
@@ -89,6 +97,17 @@ function disabledOpacity(
  * React Native folds them into native accessibility state and React Native Web emits
  * them as written, so one prop serves every target.
  */
+// A pressable that carries state, or a role with its own meaning, is registered by the
+// component that owns that state, as a checkbox, a tab or a disclosure: not as a button.
+const STATE_PROPS = [
+  'aria-checked',
+  'aria-pressed',
+  'aria-expanded',
+  'aria-selected',
+  'aria-current',
+] as const;
+const STATEFUL_ROLES = new Set(['checkbox', 'switch', 'radio', 'tab', 'option', 'combobox']);
+
 const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.forwardRef(
   (
     {
@@ -104,6 +123,7 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
       style,
       onKeyDown,
       onKeyUp,
+      agentConfirm,
       ...props
     },
     ref
@@ -139,6 +159,18 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
     };
 
     const resolvedRole = role ?? accessibilityRole;
+    const stateful =
+      STATE_PROPS.some((key) => (props as Record<string, unknown>)[key] !== undefined) ||
+      STATEFUL_ROLES.has(resolvedRole ?? '');
+    // Every press in the library and its apps lands here, so this is where agents reach it.
+    useAgentButton({
+      kind: resolvedRole === 'link' || resolvedRole === 'menuitem' ? resolvedRole : 'button',
+      label: () => agentNameOf(props),
+      onPress: stateful ? undefined : props.onPress,
+      disabled,
+      busy: loading,
+      confirm: agentConfirm,
+    });
     const spaceActivates =
       Platform.OS === 'web' && interactive && !unavailable && SPACE_ROLES.has(resolvedRole ?? '');
     // Keydown only stops the page scrolling; the press lands on keyup, as on a native

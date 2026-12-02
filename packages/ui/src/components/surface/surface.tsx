@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, type ViewInstance, type ViewProps } from 'react-native';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
 import {
   useShadowStyle,
@@ -61,7 +62,11 @@ const Surface: ForwardRefComponent<ViewInstance, SurfaceProps> = React.forwardRe
     },
     ref
   ) => {
-    const recipe = useSurfaceRecipe({ padding, radius, bordered });
+    // The caller's `p-6` or `rounded-full` wins over the preset's padding and radius.
+    const recipe = withoutClassOverrides(
+      useSurfaceRecipe({ padding, radius, bordered }),
+      className
+    );
     const depth = useShadowStyle(shadow ?? LEVEL_SHADOW[level]);
     const frost = useFrostedSurface({
       frosted,

@@ -5,8 +5,11 @@ import { Badge, BadgeText } from '../../components/badge';
 import { Skeleton } from '../../components/skeleton';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
+import { usePendingAction } from '../../lib/pending-action';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
+
+// class-overrides: none -- the root is a Card, which applies the caller's class itself; token type sits only on the internal price and renewal text
 
 export interface SubscriptionCardProps extends ViewProps {
   /** Current plan label. */
@@ -21,8 +24,11 @@ export interface SubscriptionCardProps extends ViewProps {
   isActive?: boolean;
   /** Manage action. */
   onManage?: () => void;
-  /** Upgrade action. */
-  onUpgrade?: () => void;
+  /**
+   * Upgrade action. A returned promise keeps the button busy until it settles; a rejection
+   * leaves it ready to try again. Show why it failed yourself.
+   */
+  onUpgrade?: () => void | Promise<void>;
   manageLabel?: string;
   upgradeLabel?: string;
   /** Show a skeleton placeholder instead of content. */
@@ -69,6 +75,7 @@ export function SubscriptionCard({
   ...props
 }: SubscriptionCardProps) {
   const visual = useVisualTokens();
+  const { pending, run } = usePendingAction();
 
   if (loading) {
     return <SubscriptionCardSkeleton className={className} />;
@@ -107,7 +114,11 @@ export function SubscriptionCard({
         <Button variant="outline" onPress={onManage} disabled={!onManage}>
           <ButtonText>{manageLabel}</ButtonText>
         </Button>
-        <Button onPress={onUpgrade} disabled={!onUpgrade}>
+        <Button
+          onPress={onUpgrade ? () => run('upgrade', onUpgrade) : undefined}
+          disabled={!onUpgrade}
+          loading={pending !== null}
+        >
           <ButtonText>{upgradeLabel}</ButtonText>
         </Button>
       </CardFooter>

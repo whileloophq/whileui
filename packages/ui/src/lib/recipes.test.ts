@@ -1,7 +1,16 @@
 import { Platform } from 'react-native';
-import { shadowStyle, textCursorColors, typographyStyle } from './recipes';
-import { WHILEUI_LIGHT_THEME_COLORS } from './theme-contract';
-import { VISUAL_TOKEN_SPECS, type VisualTokens } from './visual-token-contract';
+import {
+  colorWithOpacity,
+  controlHitSlop,
+  controlRecipe,
+  shadowStyle,
+  textCursorColors,
+  TOUCH_MINIMUM,
+  touchHitSlop,
+  typographyStyle,
+} from './recipes';
+import { WHILEUI_LIGHT_THEME_COLORS } from '../core/theme-contract';
+import { VISUAL_TOKEN_SPECS, type VisualTokens } from '../core/visual-token-contract';
 
 const DEFAULT_VISUAL_TOKENS = Object.fromEntries(
   VISUAL_TOKEN_SPECS.map((spec) => [spec.key, spec.fallback])
@@ -73,5 +82,70 @@ describe('display typography', () => {
     const headline = typographyStyle(DEFAULT_VISUAL_TOKENS, 'headline');
     expect(display.fontSize).toBe(36);
     expect(display.fontSize).toBeGreaterThan(headline.fontSize as number);
+  });
+});
+
+describe('controlHitSlop', () => {
+  const tokens = (heights: Partial<VisualTokens>) => ({ ...DEFAULT_VISUAL_TOKENS, ...heights });
+
+  it('makes up the touch minimum above and below a short control', () => {
+    const slop = controlHitSlop(tokens({ controlHeightSm: 32 }), 'sm');
+    expect(slop).toEqual({ top: 8, bottom: 8 });
+  });
+
+  it('rounds up, so an odd shortfall still reaches the minimum', () => {
+    const slop = controlHitSlop(tokens({ controlHeightDefault: 41 }), 'default');
+    expect(41 + (slop?.top ?? 0) + (slop?.bottom ?? 0)).toBeGreaterThanOrEqual(TOUCH_MINIMUM);
+  });
+
+  it('widens a square icon control on every side', () => {
+    expect(controlHitSlop(tokens({ controlHeightDefault: 40 }), 'icon')).toEqual({
+      top: 4,
+      bottom: 4,
+      left: 4,
+      right: 4,
+    });
+  });
+
+  it('makes a small icon control a square of the small height, with slop on every side', () => {
+    const visual = tokens({ controlHeightSm: 32 });
+    expect(controlHitSlop(visual, 'icon-sm')).toEqual({ top: 8, bottom: 8, left: 8, right: 8 });
+    expect(controlRecipe(visual, 'icon-sm')).toMatchObject({
+      minHeight: 32,
+      minWidth: 32,
+      width: 32,
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+    });
+  });
+
+  it('adds nothing to a control already at the minimum', () => {
+    expect(controlHitSlop(tokens({ controlHeightLg: 52 }), 'lg')).toBeUndefined();
+    expect(controlHitSlop(tokens({ controlHeightDefault: 48 }), 'default')).toBeUndefined();
+  });
+});
+
+describe('touchHitSlop', () => {
+  it('reaches the minimum above and below, and at the sides only when given a width', () => {
+    expect(touchHitSlop(44)).toEqual({ top: 2, bottom: 2 });
+    expect(touchHitSlop(18, 18)).toEqual({ top: 15, bottom: 15, left: 15, right: 15 });
+    expect(touchHitSlop(32, 60)).toEqual({ top: 8, bottom: 8 });
+  });
+
+  it('adds nothing to a control already at the minimum', () => {
+    expect(touchHitSlop(TOUCH_MINIMUM, TOUCH_MINIMUM)).toBeUndefined();
+  });
+});
+
+describe('colorWithOpacity', () => {
+  it('takes any colour the theme holds and returns it at the opacity', () => {
+    expect(colorWithOpacity('#ff0000', 0.5)).toBe('rgba(255, 0, 0, 0.5)');
+    expect(colorWithOpacity('oklch(0.628 0.2577 29.23)', 0.25)).toMatch(
+      /^rgba\(255, 0, 0, 0\.25\)$/
+    );
+  });
+
+  it('leaves a value it cannot parse alone', () => {
+    expect(colorWithOpacity('var(--color-primary)', 0.5)).toBe('var(--color-primary)');
   });
 });

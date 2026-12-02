@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,15 +15,23 @@
 - button "Profile" [pressed]
 - button "Lists"
 - button "Commerce"
-- text: Profile Header User profile with stats SM
-- button "Edit Profile"
-- text: Sarah Miller
-- img "Verified": ✓
-- text: /@sarahmiller Product designer building beautiful interfaces\. React Native enthusiast\. \d+ Following [\d,.]+[bkmBKM]+ Followers \d+ Projects Account Card Compact user info/
-- button "SM Sarah Miller Pro sarah@whileui.dev"
-- text: Settings Grouped preference controls Preferences  Push Notifications
-- switch "Push Notifications" [checked] [disabled]
-- text:  Dark Mode
-- switch "Dark Mode" [disabled]
-- button " Privacy Public"
-- button " Sign Out"
+- text: Blocks
+- heading "Profile" [level=1]
+- text: A profile header, an account card and grouped settings.
+- heading "Profile" [level=2]
+- text: A person, their numbers, and one action NH
+- button "Edit profile"
+- text: Noor Haddad
+- img "Verified"
+- text: /@noorhaddad Type designer in Lisbon\. Draws display faces for magazines, and the odd wine label\. \d+ Typefaces [\d,.]+[bkmBKM]+ Followers \d+ Following/
+- heading "Account" [level=2]
+- text: Who is signed in, compactly
+- button "NH Noor Haddad Pro noor@example.com"
+- heading "Settings" [level=2]
+- text: Grouped rows, with switches and links Preferences Push notifications
+- switch "Push notifications" [checked] [disabled]
+- text: Dark mode
+- switch "Dark mode" [disabled]
+- button "Privacy Everyone"
+- button "Help"
+- button "Sign out"

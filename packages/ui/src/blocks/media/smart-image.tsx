@@ -5,7 +5,17 @@ import { Skeleton } from '../../components/skeleton';
 import { cn } from '../../lib/cn';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens, type VisualTokens } from '../../lib/visual-tokens';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import type { ForwardRefComponent } from '../../lib/ref-types';
+
+/**
+ * The image's own style never changes. On iOS expo-image starts a load again when its
+ * style changes, so fading it in by its own opacity looped: loaded, shown, reloading,
+ * hidden, hundreds of times a second, and it never stayed visible. The skeleton covers it
+ * instead. It is sized here rather than by a class because Uniwind styles React Native's
+ * own components only, and a class on expo-image's Image is dropped.
+ */
+const IMAGE_FILL = { width: '100%', height: '100%' } as const;
 
 const smartImageVariants = tv({
   base: 'overflow-hidden',
@@ -99,13 +109,9 @@ const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.for
       <View
         ref={ref}
         className={cn(smartImageVariants({ radius, objectFit }), className)}
-        style={[{ borderRadius }, style]}
+        style={[withoutClassOverrides({ borderRadius }, className), style]}
         {...props}
       >
-        {skeleton && phase === 'loading' && (
-          // Corner radius is inherited from the clipping container (overflow-hidden).
-          <Skeleton className={cn('absolute inset-0', skeletonClassName)} />
-        )}
         <Image
           source={imageSource}
           // expo-image's web renderer reads only `accessibilityLabel` (its `alt` alias is
@@ -119,15 +125,13 @@ const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.for
           onLoadStart={() => setPhase((current) => (current === 'fallback' ? current : 'loading'))}
           onLoad={handleLoad}
           onError={handleError}
-          className={cn(
-            'w-full h-full',
-            objectFit === 'cover' && 'object-cover',
-            objectFit === 'contain' && 'object-contain',
-            objectFit === 'fill' && 'object-fill',
-            objectFit === 'scale-down' && 'object-scale-down'
-          )}
-          style={{ opacity: phase === 'loading' ? 0 : 1 }}
+          contentFit={objectFit ?? 'cover'}
+          style={IMAGE_FILL}
         />
+        {skeleton && phase === 'loading' && (
+          // Over the image until it loads. Corner radius comes from the clipping container.
+          <Skeleton className={cn('absolute inset-0', skeletonClassName)} />
+        )}
       </View>
     );
   }

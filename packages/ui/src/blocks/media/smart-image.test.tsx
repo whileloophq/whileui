@@ -1,4 +1,5 @@
-import { act, render } from '../../test/render';
+import { StyleSheet } from 'react-native';
+import { act, render, screen } from '../../test/render';
 import { SmartImage } from './smart-image';
 
 type Rendered = Awaited<ReturnType<typeof render>>;
@@ -19,6 +20,26 @@ function skeletonIn(result: Rendered) {
 }
 
 describe('SmartImage', () => {
+  it('sizes and fits its image through props, which expo-image reads, not classes', async () => {
+    const result = await render(
+      <SmartImage source={{ uri: 'a.png' }} alt="Bowl" objectFit="contain" />
+    );
+    const image = imageIn(result);
+    // Uniwind drops a class on a component it does not wrap, so a sized class would leave
+    // the image at no size on device.
+    expect(image.props.className).toBeUndefined();
+    expect(image.props.style).toEqual(expect.objectContaining({ width: '100%', height: '100%' }));
+    expect(image.props.contentFit).toBe('contain');
+  });
+
+  it('keeps the image’s own props still as it loads, so iOS does not load it again', async () => {
+    const result = await render(<SmartImage source={{ uri: 'a.png' }} alt="Bowl" />);
+    const before = imageIn(result).props.style;
+    await act(async () => imageIn(result).props.onLoad({ nativeEvent: {} }));
+    expect(imageIn(result).props.style).toEqual(before);
+    expect(skeletonIn(result)).toHaveLength(0);
+  });
+
   it('exposes its image to screen readers under its alt text', async () => {
     const result = await render(<SmartImage source={{ uri: 'a.png' }} alt="Celadon bowl" />);
     const image = imageIn(result);
@@ -39,5 +60,22 @@ describe('SmartImage', () => {
 
     await act(async () => imageIn(result).props.onLoadStart());
     expect(skeletonIn(result)).toHaveLength(1);
+  });
+});
+
+// Uniwind applies inline style after `className`, so the token radius beat a caller's class.
+describe('SmartImage class overrides', () => {
+  it("lets a caller's radius class beat the token radius", async () => {
+    await render(<SmartImage testID="themed" source={{ uri: 'a.png' }} alt="Bowl" />);
+    expect(StyleSheet.flatten(screen.getByTestId('themed').props.style).borderRadius).toEqual(
+      expect.any(Number)
+    );
+
+    await render(
+      <SmartImage testID="classed" source={{ uri: 'a.png' }} alt="Bowl" className="rounded-[3px]" />
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('classed').props.style)).not.toHaveProperty(
+      'borderRadius'
+    );
   });
 });

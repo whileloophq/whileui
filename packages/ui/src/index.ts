@@ -2,6 +2,94 @@ import './lib/react-native-classname';
 
 export { cn } from './lib/cn';
 export { focusRing, focusRingInset } from './lib/focus-ring';
+export { rovingTabIndex, useRovingFocus, type RovingFocus } from './lib/roving-focus';
+export {
+  useMultiSelection,
+  type MultiSelectionItem,
+  type UseMultiSelectionProps,
+} from './lib/multi-selection';
+export {
+  useSingleSelection,
+  type SingleSelection,
+  type SingleSelectionGroupProps,
+  type SingleSelectionItem,
+  type SingleSelectionItemProps,
+  type UseSingleSelectionProps,
+} from './lib/single-selection';
+export {
+  useToggle,
+  type ToggleControlProps,
+  type ToggleState,
+  type UseToggleProps,
+} from './lib/toggle';
+export {
+  useRating,
+  type Rating as RatingBehavior,
+  type RatingGroupProps,
+  type UseRatingProps,
+} from './lib/rating';
+export { amountToMinor, currencyDecimals } from './core/amount';
+export {
+  useAmountInput,
+  type AmountFieldProps,
+  type AmountInput as AmountInputBehavior,
+  type UseAmountInputProps,
+} from './lib/amount';
+export {
+  useHoldToRepeat,
+  type HoldToRepeatProps,
+  type UseHoldToRepeatProps,
+} from './lib/hold-to-repeat';
+export {
+  useCarousel,
+  type Carousel as CarouselBehavior,
+  type CarouselScrollProps,
+  type CarouselSlide,
+  type CarouselSlideProps,
+  type UseCarouselProps,
+} from './lib/carousel';
+export {
+  useReorder,
+  useReorderRow,
+  type ReorderHandleProps,
+  type ReorderItem,
+  type ReorderList,
+  type ReorderRow,
+  type UseReorderProps,
+} from './lib/reorder';
+export {
+  useSwipeActions,
+  type SwipeAction,
+  type SwipeActionsRow,
+  type SwipeSide,
+  type UseSwipeActionsProps,
+} from './lib/swipe-actions';
+export {
+  useCombobox,
+  type Combobox,
+  type ComboboxInputProps,
+  type ComboboxOption,
+  type ComboboxOptionProps,
+  type UseComboboxProps,
+} from './lib/combobox';
+export {
+  useSlider,
+  type Slider as SliderBehavior,
+  type SliderThumbProps,
+  type UseSliderProps,
+} from './lib/slider';
+export {
+  useDisclosure,
+  type Disclosure,
+  type DisclosureTriggerProps,
+  type UseDisclosureProps,
+} from './lib/disclosure';
+export {
+  AgentHidden,
+  useAgentControl,
+  type AgentControlOptions,
+  type AgentHiddenProps,
+} from './lib/agent-control';
 export { tv, type VariantProps } from './lib/tv';
 export {
   FontProvider,
@@ -17,17 +105,14 @@ export {
   syncThemeMode,
   useThemeBridge,
   type ThemeMode,
+  type NamedThemes,
   type ThemeBridgeAdapter,
   type ThemeBridgeProps,
   type UseThemeBridgeOptions,
   type UseThemeBridgeResult,
 } from './lib/theme-bridge';
-export {
-  useThemeColors,
-  useThemeTokens,
-  useIconColors,
-  type ThemeColors,
-} from './lib/theme-colors';
+export { useThemeColors, useIconColors, type ThemeColors } from './lib/theme-colors';
+export { colorSchemeOf, type ColorScheme } from './core/color-scheme';
 export {
   THEME_TOKEN_SPECS,
   THEME_TOKEN_GROUPS,
@@ -36,7 +121,7 @@ export {
   type ThemeTokenGroup,
   type ThemeTokenKey,
   type ThemeTokenSpec,
-} from './lib/theme-contract';
+} from './core/theme-contract';
 export {
   INTERACTION_TOKENS,
   useInteractionTokens,
@@ -62,13 +147,14 @@ export {
   type VisualTokenKey,
   type VisualTokenKind,
   type VisualTokenSpec,
-} from './lib/visual-token-contract';
+} from './core/visual-token-contract';
 export {
   registerFrostedBlurView,
   type FrostedSurfaceProps,
   type FrostedTintToken,
 } from './lib/frosted-surface';
 export {
+  colorWithOpacity,
   controlRecipe,
   fieldRecipe,
   surfaceRecipe,
@@ -94,14 +180,18 @@ export {
   themePresetToCssVariables,
   themePresetToCss,
   type ThemePreset,
-} from './lib/theme-presets';
-export { deriveThemeColors, THEME_BASE_TOKEN_KEYS, type ThemeBaseColors } from './lib/theme-derive';
+} from './core/theme-presets';
+export {
+  deriveThemeColors,
+  THEME_BASE_TOKEN_KEYS,
+  type ThemeBaseColors,
+} from './core/theme-derive';
 export {
   checkThemeContrast,
   themeFromSeeds,
   type ContrastCheck,
   type ThemeSeeds,
-} from './lib/theme-seeds';
+} from './core/theme-seeds';
 
 export { Text, textVariants, type TextProps } from './components/text';
 export { Surface, type SurfaceLevel, type SurfaceProps } from './components/surface';
@@ -141,6 +231,15 @@ export { Input, inputVariants, type InputProps } from './components/input';
 export { SearchField, type SearchFieldProps } from './components/search-field';
 export { Pagination, type PaginationProps } from './components/pagination';
 export { useDebouncedSearch, type DebouncedSearchOptions } from './lib/use-debounced-search';
+export {
+  useFocusChain,
+  type FocusChain,
+  type FocusChainFieldOptions,
+  type FocusChainFieldProps,
+  type FocusChainSubmitKey,
+  type FocusChainTarget,
+  type UseFocusChainProps,
+} from './lib/focus-chain';
 export {
   NumericInput,
   numericInputVariants,
@@ -200,11 +299,24 @@ export {
 } from './components/alert';
 
 export { Switch, type SwitchProps } from './components/switch';
+export { RangeSlider, Slider, type RangeSliderProps, type SliderProps } from './components/slider';
+export { Autocomplete, type AutocompleteProps } from './components/autocomplete';
+export { TokenInput, type TokenInputProps } from './components/token-input';
+export { AmountInput, type AmountInputProps } from './components/amount-input';
+export { Fact, type FactProps } from './components/fact';
+export { IconTile, type IconTileProps } from './components/icon-tile';
+export { FieldTrigger, type FieldTriggerProps } from './components/field-trigger';
+export { SwipeRow, type SwipeRowProps } from './components/swipe-row';
+export { ReorderableList, type ReorderableListProps } from './components/reorderable-list';
+export { Carousel, type CarouselProps } from './components/carousel';
+export { ScrollFade, type ScrollFadeProps } from './components/scroll-fade';
+export { registerEdgeFadeMask } from './lib/edge-fade-mask';
+export { Rating, type RatingProps } from './components/rating';
 export { Checkbox, type CheckboxProps } from './components/checkbox';
 export { Label, type LabelProps } from './components/label';
 export { Separator, type SeparatorProps } from './components/separator';
 export { Progress, progressVariants, type ProgressProps } from './components/progress';
-export { Spinner, spinnerVariants, type SpinnerProps } from './components/spinner';
+export { Spinner, type SpinnerProps } from './components/spinner';
 export { Textarea, textareaVariants, type TextareaProps } from './components/textarea';
 export { Skeleton, skeletonVariants, type SkeletonProps } from './components/skeleton';
 export { AspectRatio, type AspectRatioProps } from './components/aspect-ratio';
@@ -279,6 +391,7 @@ export {
   type AlertDialogActionProps,
   type AlertDialogCancelProps,
   type AlertDialogPresentation,
+  type AlertDialogActionVariant,
 } from './components/alert-dialog';
 
 export {
@@ -334,6 +447,8 @@ export {
   ToggleText,
   toggleVariants,
   toggleTextVariants,
+  type ToggleContent,
+  type ToggleContentState,
   type ToggleProps,
   type ToggleTextProps,
 } from './components/toggle';
@@ -467,9 +582,19 @@ export {
 
 export * from './blocks/chat';
 export * from './blocks/navigation';
+export { useNavLayout, type NavLayout } from './lib/nav-layout';
 export * from './blocks/layout';
 export * from './blocks/lists';
 export * from './blocks/commerce';
 export * from './blocks/splash';
 export * from './blocks/media';
-export * from './blocks/datepicker';
+// The date pickers are on `@thewhileloop/whileui/datepicker`: they need react-native-calendars,
+// which an app without a calendar should not bundle.
+export {
+  TimePickerModal,
+  TimePickerTrigger,
+  formatDisplayTime,
+  parseTime,
+  type TimePickerModalProps,
+  type HourCycle,
+} from './blocks/datepicker/time-picker-modal';

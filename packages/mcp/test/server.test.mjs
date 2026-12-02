@@ -41,16 +41,16 @@ test('exposes the four tools', async () => {
 test('list_components lists every component, and filters by category', async () => {
   const all = await call('list_components', {});
   assert.equal(all.split('\n').length, catalog.components.length);
-  const overlays = await call('list_components', { category: 'overlays & menus' });
+  const overlays = await call('list_components', { category: 'overlays and menus' });
   assert.match(overlays, /^Dialog \(/m);
   assert.doesNotMatch(overlays, /^Button \(/m);
 });
 
 test('get_component_docs returns API sections and names what does not exist', async () => {
-  const docs = await call('get_component_docs', { names: ['button', 'Sheet', 'Carousel'] });
+  const docs = await call('get_component_docs', { names: ['button', 'Sheet', 'Marquee'] });
   assert.match(docs, /^## Button$/m);
   assert.match(docs, /^## Sheet$/m);
-  assert.match(docs, /## Carousel\n\nNot a WhileUI component/);
+  assert.match(docs, /## Marquee\n\nNot a WhileUI component/);
   assert.doesNotMatch(docs, /<!--/, 'generator markers must not reach agents');
 });
 

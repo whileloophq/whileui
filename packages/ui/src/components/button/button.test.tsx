@@ -1,5 +1,5 @@
 import React, { createRef } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { render, screen, userEvent } from '../../test/render';
 import { Text } from '../text';
 import { Button, ButtonIcon, ButtonText } from './button';
@@ -85,6 +85,33 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  // Named by its text alone, as most buttons are. The label is hidden under the spinner, and
+  // a screen reader skips hidden views, so the name has to be the button's own.
+  it('keeps the name its text gives it while loading, and hides every child', async () => {
+    await render(
+      <Button loading>
+        <View testID="icon" />
+        <ButtonText>Void payment</ButtonText>
+      </Button>
+    );
+    const button = screen.getByRole('button');
+    expect(button).toBeBusy();
+    expect(button.props.accessibilityLabel ?? button.props['aria-label']).toBe('Void payment');
+    // Any child, not only ButtonText: an icon library's glyph would draw over the spinner.
+    expect(screen.getByTestId('icon')).not.toBeVisible();
+    expect(screen.getByText('Void payment', { includeHiddenElements: true })).not.toBeVisible();
+  });
+
+  it('keeps the caller’s name while loading', async () => {
+    await render(
+      <Button loading aria-label="Void the payment">
+        <ButtonText>Void</ButtonText>
+      </Button>
+    );
+    const button = screen.getByRole('button');
+    expect(button.props.accessibilityLabel ?? button.props['aria-label']).toBe('Void the payment');
+  });
+
   it('reports its disabled state to assistive technology', async () => {
     await render(
       <Button disabled accessibilityLabel="Save">
@@ -139,5 +166,59 @@ describe('small button text', () => {
     );
     const size = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontSize;
     expect(size('Small')).toBe(size('Default'));
+  });
+});
+
+describe('Button style', () => {
+  // Uniwind applies `style` after `className`, so `style` is the only per-instance way to
+  // change geometry a component sets inline. It goes after the token style, or a design's
+  // square or taller button silently keeps the theme's radius and height.
+  it('lets a caller style override its token geometry', async () => {
+    await render(
+      <Button style={{ borderRadius: 0, minHeight: 72, paddingHorizontal: 40 }}>
+        <ButtonText>Book now</ButtonText>
+      </Button>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Book now' }).props.style);
+    expect(style).toMatchObject({ borderRadius: 0, minHeight: 72, paddingHorizontal: 40 });
+  });
+
+  it('applies a caller style function over its token geometry', async () => {
+    await render(
+      <Button style={() => ({ borderRadius: 0 })}>
+        <ButtonText>Book now</ButtonText>
+      </Button>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Book now' }).props.style);
+    expect(style.borderRadius).toBe(0);
+  });
+
+  it('keeps its token geometry when the caller sets none', async () => {
+    await render(
+      <Button>
+        <ButtonText>Book now</ButtonText>
+      </Button>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Book now' }).props.style);
+    expect(style.minHeight).toBeGreaterThan(0);
+    expect(style.borderRadius).toBeGreaterThan(0);
+  });
+});
+
+// A caller's class beats the value the component sets inline from its tokens. Uniwind
+// applies inline style after className, so the inline value is left out where a class sets
+// the same property; kept, it would beat `rounded-full` with no error.
+describe('Button classes', () => {
+  it('lets classes replace the token radius, height and type size', async () => {
+    await render(
+      <Button className="h-20 rounded-none">
+        <ButtonText className="text-[16px]">Book now</ButtonText>
+      </Button>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Book now' }).props.style);
+    expect(style.borderRadius).toBeUndefined();
+    expect(style.minHeight).toBeUndefined();
+    expect(style.paddingHorizontal).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(screen.getByText('Book now').props.style).fontSize).toBeUndefined();
   });
 });

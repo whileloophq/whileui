@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { Text, type TextProps } from 'react-native';
+import { type TextProps } from 'react-native';
+import { Text } from '../text';
+import { agentNameOf } from '../../lib/agent-control';
+import { useToggle } from '../../lib/toggle';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { controlRecipe, typographyStyle, type TypographyRole } from '../../lib/recipes';
+import {
+  controlHitSlop,
+  controlRecipe,
+  typographyStyle,
+  type TypographyRole,
+} from '../../lib/recipes';
 import { Pressable, type PressableProps } from '../pressable';
+import { useThemeColors } from '../../lib/theme-colors';
 
 interface ToggleContextValue {
   pressed: boolean;
@@ -22,13 +32,15 @@ const toggleVariants = tv({
   base: 'inline-flex items-center justify-center active:bg-state-pressed',
   variants: {
     variant: {
-      default: 'bg-transparent',
+      // A resting fill, as ToggleGroup items have: bare text did not read as a control.
+      default: 'bg-muted',
       outline: 'border border-input bg-transparent',
     },
     size: {
       default: '',
       sm: '',
       lg: '',
+      icon: '',
     },
     pressed: {
       true: 'bg-accent',
@@ -48,6 +60,7 @@ const TOGGLE_TEXT_ROLE: Record<string, TypographyRole> = {
   // most presets) made the action look like a footnote.
   sm: 'label',
   lg: 'body',
+  icon: 'label',
 };
 
 const toggleTextVariants = tv({
@@ -55,12 +68,13 @@ const toggleTextVariants = tv({
   variants: {
     pressed: {
       true: 'text-accent-foreground',
-      false: 'text-muted-foreground',
+      false: 'text-foreground',
     },
     size: {
       default: '',
       sm: '',
       lg: '',
+      icon: '',
     },
   },
   defaultVariants: {
@@ -69,14 +83,43 @@ const toggleTextVariants = tv({
   },
 });
 
+/** What a toggle tells its content about itself. */
+export interface ToggleContentState {
+  /** Whether it is on. */
+  pressed: boolean;
+  /** The colour its text uses in that state, as a value an icon component accepts. */
+  color: string;
+}
+
+/**
+ * A toggle's content. Pass a function to colour an icon with the toggle: an icon font takes
+ * a colour value, not a class, so an icon with a fixed colour stayed dark on the accent
+ * fill while `ToggleText` beside it turned light. A plain element is drawn as given.
+ *
+ * @example {({ color }) => <Feather name="bold" size={16} color={color} />}
+ */
+export type ToggleContent = React.ReactNode | ((state: ToggleContentState) => React.ReactNode);
+
+/** The colour `ToggleText` and `ToggleGroupItemText` take for this state. */
+export function useToggleContentColor(pressed: boolean) {
+  const colors = useThemeColors();
+  return pressed ? colors.accentForeground : colors.foreground;
+}
+
+export function renderToggleContent(content: ToggleContent, state: ToggleContentState) {
+  return typeof content === 'function' ? content(state) : content;
+}
+
 export interface ToggleProps extends Omit<PressableProps, 'children'> {
   pressed?: boolean;
   defaultPressed?: boolean;
   onPressedChange?: (pressed: boolean) => void;
   variant?: VariantProps<typeof toggleVariants>['variant'];
+  /** `icon` is square with no padding, for a toggle that is only an icon. @default 'default' */
   size?: VariantProps<typeof toggleVariants>['size'];
   className?: string;
-  children?: React.ReactNode;
+  /** Content, or a function of `{ pressed, color }` to colour an icon with the toggle. */
+  children?: ToggleContent;
 }
 
 export interface ToggleTextProps extends TextProps {
@@ -94,20 +137,25 @@ function Toggle({
   style: styleProp,
   ...props
 }: ToggleProps) {
-  const [internalPressed, setInternalPressed] = React.useState(defaultPressed);
-  const pressed = controlledPressed ?? internalPressed;
+  const control = useToggle({
+    role: 'button',
+    checked: controlledPressed,
+    defaultChecked: defaultPressed,
+    onCheckedChange: onPressedChange,
+    disabled: Boolean(props.disabled),
+    label: agentNameOf({ ...props, children }),
+  });
+  const pressed = control.checked;
+  const color = useToggleContentColor(pressed);
   const visual = useVisualTokens();
 
-  const handlePress = () => {
-    const next = !pressed;
-    setInternalPressed(next);
-    onPressedChange?.(next);
-  };
-
-  const tokenStyle = {
-    ...controlRecipe(visual, size ?? 'default'),
-    ...(variant === 'outline' ? { borderWidth: visual.borderWidthControl } : null),
-  };
+  const tokenStyle = withoutClassOverrides(
+    {
+      ...controlRecipe(visual, size ?? 'default'),
+      ...(variant === 'outline' ? { borderWidth: visual.borderWidthControl } : null),
+    },
+    className
+  );
   const contextValue = useMemo(() => ({ pressed, variant, size }), [pressed, size, variant]);
 
   return (
@@ -118,16 +166,12 @@ function Toggle({
           tokenStyle,
           typeof styleProp === 'function' ? styleProp(state) : styleProp,
         ]}
-        onPress={handlePress}
-        // A toggle button is pressed on web and selected on native. React Native has no
-        // `aria-pressed`, and `aria-selected` is invalid on a button in a browser, so the
-        // native state can only go through `accessibilityState`, which web ignores.
-        // eslint-disable-next-line no-restricted-syntax -- the native half of aria-pressed; see above
-        accessibilityState={{ selected: pressed }}
-        aria-pressed={pressed}
+        hitSlop={controlHitSlop(visual, size ?? 'default')}
+        // Pressed on web and selected on native; `useToggle` explains why.
+        {...control.getToggleProps()}
         {...props}
       >
-        {children}
+        {renderToggleContent(children, { pressed, color })}
       </Pressable>
     </ToggleContext.Provider>
   );
@@ -136,7 +180,10 @@ function Toggle({
 function ToggleText({ className, style, ...props }: ToggleTextProps) {
   const { pressed, size } = useContext(ToggleContext);
   const visual = useVisualTokens();
-  const typography = typographyStyle(visual, TOGGLE_TEXT_ROLE[size ?? 'default'] ?? 'label');
+  const typography = withoutClassOverrides(
+    typographyStyle(visual, TOGGLE_TEXT_ROLE[size ?? 'default'] ?? 'label'),
+    className
+  );
   return (
     <Text
       className={cn(toggleTextVariants({ pressed, size }), className)}

@@ -1,9 +1,12 @@
 import React from 'react';
-import { ScrollView, View, type ViewProps } from 'react-native';
+import { View, type ViewProps } from 'react-native';
+import { ScrollFade } from '../scroll-fade';
 import { Surface } from '../surface';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
+
+// class-overrides: none -- the caller's class goes to Surface, which yields its own token values to it; the token padding sits on the internal scroll content
 
 export interface CodeBlockProps extends Omit<ViewProps, 'children'> {
   code: string;
@@ -30,11 +33,7 @@ function CodeBlock({ code, language, actions, className, ...props }: CodeBlockPr
           {actions}
         </View>
       ) : null}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ padding: visual.surfacePaddingSm }}
-      >
+      <ScrollFade contentContainerStyle={{ padding: visual.surfacePaddingSm }}>
         <Text
           variant="code"
           className="bg-transparent px-0 py-0 text-foreground"
@@ -43,7 +42,7 @@ function CodeBlock({ code, language, actions, className, ...props }: CodeBlockPr
         >
           {code}
         </Text>
-      </ScrollView>
+      </ScrollFade>
     </Surface>
   );
 }

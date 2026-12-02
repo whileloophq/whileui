@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, render, screen, userEvent } from '../../test/render';
 import { Text } from '../../components/text';
 import { DatePickerModal } from './datepicker-modal';
@@ -84,5 +85,21 @@ describe('DatePickerModal', () => {
     expect(screen.getByText('February 2026')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByText('January 2026')).toBeOnTheScreen();
+  });
+
+  it("lets a class set the trigger's radius over the theme's", async () => {
+    await render(
+      <DatePickerModal
+        open={false}
+        onOpenChange={jest.fn()}
+        trigger={<Text>Open picker</Text>}
+        className="rounded-full"
+      />
+    );
+    const style = StyleSheet.flatten(
+      screen.getByRole('button', { name: 'Open picker' }).props.style
+    );
+    expect(style.borderRadius).toBeUndefined();
+    expect(style.borderWidth).toBeDefined();
   });
 });

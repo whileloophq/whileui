@@ -41,6 +41,11 @@ TODO.md
 CONSUMERS.md
 .delta/
 
+# Local working material: experiments, their write-ups, and the task ledger.
+.experiments/
+docs/experiments/
+docs/ledger.md
+
 # Editor
 .vscode/
 .idea/
@@ -59,6 +64,8 @@ uniwind-types.d.ts
 
 # Copied in by prepack, removed by postpack — never tracked
 packages/ui/README.md
+# Copied from the root by the build; the root LICENSE is the one tracked copy
+packages/ui/LICENSE
 
 # `npm pack` writes the tarball where you run it, and docs/stability.md tells you
 # to run it in packages/ui to reproduce the baseline. verify:package packs to a

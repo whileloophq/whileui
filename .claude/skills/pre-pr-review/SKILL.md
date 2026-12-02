@@ -1,22 +1,21 @@
 ---
 name: pre-pr-review
 description: >-
-  Perspective-based self-review of the current branch using the repo's review cards in
-  docs/pre-pr-review/. Reviews the branch diff against main from every applicable
-  perspective in parallel and reports only improvements (CR/QUESTION), never what is
+  Perspective-based self-review of the current branch using the review cards beside this
+  skill. Reviews the branch diff against main from every applicable perspective in parallel and reports only improvements (CR/QUESTION), never what is
   satisfied. Optionally takes a GitHub issue number or URL for intent context. Use before
   opening or updating a PR.
 ---
 
-# Perspective-Based Branch Review
+# Perspective-based branch review
 
-Review the current branch from the perspectives in `docs/pre-pr-review/`,
-reporting only what could be improved. This is the author's self-review; it does not
+Review the current branch from the perspectives in `cards/` beside this file, reporting
+only what could be improved. This is the author's self-review; it does not
 replace a human one.
 
 ## 1. Guard
 
-If `docs/pre-pr-review/` does not exist, say so and stop.
+If `.claude/skills/pre-pr-review/cards/` does not exist, say so and stop.
 
 ## 2. Diff scope
 
@@ -48,7 +47,7 @@ Add these two when the diff qualifies:
 7. Verification — `07-verification.md`, when the diff changes behaviour, fixes a
    defect, or touches tests.
 8. Distribution — `08-distribution.md`, when the diff touches `package.json`, the
-   export map, dependencies, `src/index.ts`, `src/tokens.ts`, `src/vite.ts`,
+   export map, `tsconfig`, dependencies, `src/index.ts`, `src/core/index.ts`, `src/vite.ts`,
    `fixtures/`, `global.css` or `metro.config.js`.
 
 Add these focused cards when the diff qualifies:
@@ -62,11 +61,12 @@ Add these focused cards when the diff qualifies:
     layout, focus, overlays, platform files, responsive styles, browser packaging or
     browser tests.
 
-Each prompt includes: branch name, merge-base SHA, changed-file list (the agent reads
+Each prompt includes: the card's path (`.claude/skills/pre-pr-review/cards/<file>`), branch
+name, merge-base SHA, changed-file list (the agent reads
 the diff itself — do not paste it), the issue if found, and these instructions:
 
-- Read exactly **one** card; use its Review Process, Key Questions, Red Flags and
-  Codebase-Specific Patterns as the checklist.
+- Read exactly **one** card; use its Review process, Key questions, Red flags and
+  Codebase-specific patterns as the checklist.
 - Read changed files with surrounding context where a finding needs it.
 - Report only what is visible from this perspective.
 - Findings only — no praise, no "satisfied" items. Each: `file:line`, severity `CR`

@@ -10,8 +10,8 @@ name: AlertDialog reaches its own buttons
 #
 #   with `accessible={false}`     without it
 #   ---------------------------   ------------------
-#   "Delete workspace?"           "Delete workspace?"
-#   "This will permanently..."     —
+#   "Delete Spring launch?"       "Delete Spring launch?"
+#   "Its boards and files..."     —
 #   "Cancel"                       —
 #   "Delete"                       —
 #
@@ -22,7 +22,7 @@ name: AlertDialog reaches its own buttons
 #
 # Selectors end-anchor rather than full-anchor: iOS composes an accessibility label from
 # a Pressable's children, so an icon + text chip reads as ", Overlays" and the confirm
-# button as "Delete" while a different demo on the same screen has "Delete item".
+# button as "Delete" while the trigger on the same screen reads "Delete project".
 
 - launchApp:
     clearState: true
@@ -30,12 +30,17 @@ name: AlertDialog reaches its own buttons
 - tapOn:
     text: '.*Overlays.*'
 
+- scrollUntilVisible:
+    element:
+      text: '.*Delete project$'
+    direction: DOWN
+    centerElement: true
 - tapOn:
-    text: '.*Delete$'
+    text: '.*Delete project$'
 
 # The dialog is open.
-- assertVisible: 'Delete workspace?'
-- assertVisible: 'This will permanently remove all data. This action cannot be undone.'
+- assertVisible: 'Delete Spring launch\?'
+- assertVisible: 'Its boards and files go too. This cannot be undone.'
 
 # The part that matters: the controls inside the panel are their own elements, not
 # swallowed by the container that holds them.
@@ -47,4 +52,4 @@ name: AlertDialog reaches its own buttons
 # And they work.
 - tapOn:
     text: '.*Cancel$'
-- assertNotVisible: 'Delete workspace?'
+- assertNotVisible: 'Delete Spring launch\?'

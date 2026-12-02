@@ -1,0 +1,62 @@
+appId: dev.whileloop.showcase
+name: A sheet's field and footer stay above the keyboard
+---
+# A sheet's panel rises with the keyboard, footer included. Before the fix the panel stayed
+# at the bottom of the screen and only its content scrolled, so a half-height sheet with a
+# field ended up wholly behind the keyboard. Each footer button below is tapped with the
+# keyboard up: a button under the keyboard takes no tap (the key above it does), so the
+# toast that the press raises is the proof, not `assertVisible`, which passes for a covered
+# element. Run with the simulator's software keyboard on.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Overlays.*'
+- scrollUntilVisible:
+    element:
+      id: 'open-invite'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd
+
+# Half height. The email field opens focused, so the keyboard rises with the sheet; a tap
+# while the panel is still rising lands on the field below. Next moves to the name.
+- tapOn:
+    id: 'open-invite'
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- inputText: 'sam@example.com'
+- pressKey: Enter
+- inputText: 'Sam'
+- assertVisible: 'sam@example.com'
+- takeScreenshot: sheet-keyboard-half
+- tapOn:
+    id: 'invite-send'
+- extendedWaitUntil:
+    visible: 'Invite sent.*'
+    timeout: 5000
+- assertNotVisible: 'Invite to the studio'
+
+# Full height: the header stays at the top, the footer rises, the content between scrolls.
+- tapOn:
+    id: 'open-firing-log'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'log-kiln'
+- inputText: 'Kiln 2'
+- pressKey: Enter
+- inputText: 'Cone 6'
+- pressKey: Enter
+- inputText: 'Crawling on the tenmoku'
+- assertVisible: 'Log a firing'
+- takeScreenshot: sheet-keyboard-full
+- tapOn:
+    id: 'log-save'
+- extendedWaitUntil:
+    visible: 'Firing logged.*'
+    timeout: 5000

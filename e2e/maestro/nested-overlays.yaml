@@ -16,12 +16,13 @@ name: Nested overlays render above their host and dismiss one layer at a time
 # `tapOn` does not scroll on iOS, and the trigger sits below the first screen.
 - scrollUntilVisible:
     element:
-      text: '.*Nested overlays.*'
+      text: '.*Manage regions.*'
     direction: DOWN
-    centerElement: true
+    # Not centred: centring scrolls with momentum and overshoots on this page.
+- waitForAnimationToEnd
 - tapOn:
-    text: '.*Nested overlays.*'
-- assertVisible: 'A Select and a confirmation inside one sheet.'
+    text: '.*Manage regions.*'
+- assertVisible: 'Choose where to deploy, or remove one.'
 
 # The listbox renders above the sheet.
 - tapOn:
@@ -36,7 +37,7 @@ name: Nested overlays render above their host and dismiss one layer at a time
       - extendedWaitUntil:
           notVisible: 'Asia Pacific'
           timeout: 5000
-      - assertVisible: 'A Select and a confirmation inside one sheet.'
+      - assertVisible: 'Choose where to deploy, or remove one.'
       - tapOn:
           text: '.*Choose a region.*'
 
@@ -63,14 +64,14 @@ name: Nested overlays render above their host and dismiss one layer at a time
 - extendedWaitUntil:
     notVisible: 'Remove region\?'
     timeout: 5000
-- assertVisible: 'A Select and a confirmation inside one sheet.'
+- assertVisible: 'Choose where to deploy, or remove one.'
 
 # Close and reopen at once: the host must come back taking input.
 - tapOn:
     text: 'Close'
 - tapOn:
-    text: '.*Nested overlays.*'
-- assertVisible: 'A Select and a confirmation inside one sheet.'
+    text: '.*Manage regions.*'
+- assertVisible: 'Choose where to deploy, or remove one.'
 - tapOn: 'Europe'
 - assertVisible: 'Asia Pacific'
 - tapOn: 'Asia Pacific'
@@ -80,5 +81,5 @@ name: Nested overlays render above their host and dismiss one layer at a time
 - tapOn:
     text: 'Close'
 - extendedWaitUntil:
-    notVisible: 'A Select and a confirmation inside one sheet.'
+    notVisible: 'Choose where to deploy, or remove one.'
     timeout: 5000

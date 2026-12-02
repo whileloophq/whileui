@@ -3,10 +3,11 @@ import { View, type ViewStyle } from 'react-native';
 import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/avatar';
-import { Skeleton } from '../../components/skeleton';
+import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 
 export interface NotificationItemProps extends Omit<PressableProps, 'children'> {
   icon?: React.ReactNode;
@@ -33,7 +34,10 @@ function NotificationItemSkeleton({ className }: { className?: string }) {
   const rowStyle = useNotificationRowStyle();
 
   return (
-    <View className={cn('flex-row items-start', className)} style={rowStyle}>
+    <SkeletonGroup
+      className={cn('flex-row items-start', className)}
+      style={withoutClassOverrides(rowStyle, className)}
+    >
       <Skeleton className="h-10 w-10 rounded-full" />
       <View className="ml-3 flex-1 gap-2">
         <View className="flex-row items-center justify-between">
@@ -42,7 +46,7 @@ function NotificationItemSkeleton({ className }: { className?: string }) {
         </View>
         <Skeleton className="h-3 w-4/5" />
       </View>
-    </View>
+    </SkeletonGroup>
   );
 }
 
@@ -79,7 +83,7 @@ export function NotificationItem({
       )}
       style={(state) => {
         const callerStyle = typeof styleProp === 'function' ? styleProp(state) : styleProp;
-        return [rowStyle, callerStyle];
+        return [withoutClassOverrides(rowStyle, className), callerStyle];
       }}
       {...props}
     >

@@ -17,4 +17,13 @@ describe('CodeBlock', () => {
 
     expect(screen.getByText('Copy')).toBeOnTheScreen();
   });
+
+  it('scrolls a long line sideways instead of cutting it at the edge', async () => {
+    await render(
+      <CodeBlock code={'{ "have": ["leeks", "eggs", "feta"], "maxMinutes": 30 }'} language="JSON" />
+    );
+    let node = screen.getByLabelText('JSON code').parent;
+    while (node && node.type !== 'RCTScrollView') node = node.parent;
+    expect(node?.props.horizontal).toBe(true);
+  });
 });

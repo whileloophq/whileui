@@ -1,4 +1,4 @@
-# Type Smoke Fixture
+# Type smoke fixture
 
 Compiles against the built WhileUI package output (`packages/ui/dist`) to validate
 consumer typings for `children` and `className`.

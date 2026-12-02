@@ -33,6 +33,17 @@ describe('Text', () => {
     expect(heading).toHaveStyle({ fontSize: 24 });
   });
 
+  it('steps up the scale with each size, so 3xl is larger than 2xl', async () => {
+    await render(
+      <>
+        <Text size="2xl">Headline</Text>
+        <Text size="3xl">Display</Text>
+      </>
+    );
+    const size = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontSize;
+    expect(size('Display')).toBeGreaterThan(size('Headline') as number);
+  });
+
   it('lets a caller override the semantic body style', async () => {
     await render(
       <Text variant="body" style={{ fontSize: 18 }}>
@@ -47,5 +58,27 @@ describe('Text', () => {
     await render(<Text className="text-3xl">Custom display</Text>);
 
     expect(screen.getByText('Custom display')).not.toHaveStyle({ fontSize: 15 });
+  });
+});
+
+// A caller's class beats the value the component sets inline from its tokens. Uniwind
+// applies inline style after className, so the inline value is left out where a class sets
+// the same property; kept, it would beat `rounded-full` with no error.
+describe('Text classes', () => {
+  it("lets a size class replace a variant's token size", async () => {
+    await render(
+      <>
+        <Text variant="heading" className="text-6xl">
+          Nature Power
+        </Text>
+        <Text variant="heading">Tyrolean Alps</Text>
+      </>
+    );
+    expect(
+      StyleSheet.flatten(screen.getByText('Nature Power').props.style).fontSize
+    ).toBeUndefined();
+    expect(
+      StyleSheet.flatten(screen.getByText('Tyrolean Alps').props.style).fontSize
+    ).toBeGreaterThan(0);
   });
 });

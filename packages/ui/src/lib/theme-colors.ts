@@ -1,15 +1,20 @@
 import { useCSSVariable } from 'uniwind';
 import { useUniwind } from 'uniwind';
-import { formatHex, formatRgb, parse } from 'culori';
+import { formatHex, formatRgb, parseColor } from '../core/color';
 import {
   WHILEUI_DARK_THEME_COLORS,
   WHILEUI_LIGHT_THEME_COLORS,
   THEME_TOKEN_SPECS,
   THEME_TOKEN_VARIABLES,
   type ThemeColors,
-} from './theme-contract';
-import { deriveThemeColors, THEME_BASE_TOKEN_KEYS, type ThemeBaseColors } from './theme-derive';
-export type { ThemeColors } from './theme-contract';
+} from '../core/theme-contract';
+import {
+  deriveThemeColors,
+  THEME_BASE_TOKEN_KEYS,
+  type ThemeBaseColors,
+} from '../core/theme-derive';
+import { colorSchemeOf } from '../core/color-scheme';
+export type { ThemeColors } from '../core/theme-contract';
 
 import { Platform } from 'react-native';
 
@@ -23,24 +28,9 @@ function parseThemeColor(value: string | number | undefined): string | undefined
     return s;
   }
 
-  try {
-    const parsed = parse(s);
-    if (parsed) {
-      const alpha = typeof parsed.alpha === 'number' ? parsed.alpha : 1;
-      if (alpha < 1) {
-        const rgba = formatRgb(parsed);
-        if (rgba) return rgba;
-      }
-      const hex = formatHex(parsed);
-      if (hex) return hex;
-      const rgb = formatRgb(parsed);
-      if (rgb) return rgb;
-    }
-  } catch {
-    return undefined;
-  }
-
-  return undefined;
+  const parsed = parseColor(s);
+  if (!parsed) return undefined;
+  return (parsed.alpha ?? 1) < 1 ? formatRgb(parsed) : formatHex(parsed);
 }
 
 function resolveThemeToken(
@@ -64,7 +54,7 @@ const RESOLVED_THEME_LIMIT = 8;
 export function useThemeColors(): ThemeColors {
   const { theme } = useUniwind();
   const values = useCSSVariable(THEME_TOKEN_VARIABLES);
-  const scheme = theme === 'dark' ? 'dark' : 'light';
+  const scheme = colorSchemeOf(theme);
   const key = `${scheme}\u0001${values.join('\u0001')}`;
   const cached = resolvedThemeColors.get(key);
   if (cached) return cached;
@@ -133,6 +123,3 @@ export function useIconColors(): IconColors {
   iconColorsByTheme.set(c, icons);
   return icons;
 }
-
-/** Alias for useThemeColors. Returns RN-safe color strings (hex/rgb/rgba) for RefreshControl, LinearGradient, charts. */
-export const useThemeTokens = useThemeColors;

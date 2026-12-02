@@ -1,5 +1,6 @@
-import { Text } from 'react-native';
-import { render, screen } from '../../test/render';
+import { createRef } from 'react';
+import { Platform, Text, type TextInputInstance } from 'react-native';
+import { fireEvent, render, screen } from '../../test/render';
 import { INTERACTION_TOKENS } from '../../lib/interaction-tokens';
 import { FormControl, FormField, FormHint, FormLabel, FormMessage } from './form-field';
 import { Input } from '../input';
@@ -152,7 +153,11 @@ describe('FormField', () => {
       .find((node) => node.props['aria-required']);
     expect(field).toBeDefined();
     // iOS reads the label's whole string, nested asterisk included, unless it is named.
-    expect(screen.getByText('Email', { exact: false }).props.accessibilityLabel).toBe('Email');
+    // The label is hidden on iOS, where the field carries its name, so query it as hidden.
+    expect(
+      screen.getByText('Email', { exact: false, includeHiddenElements: true }).props
+        .accessibilityLabel
+    ).toBe('Email');
   });
 
   it("keeps a caller's own label link, in React Native's older form too", async () => {
@@ -177,5 +182,123 @@ describe('FormField', () => {
     );
 
     expect(screen.getByLabelText('Amount in dollars')).toBeOnTheScreen();
+  });
+  it('focuses its text field when the label is pressed, as a label does on the web', async () => {
+    // A tap on plain text closes the keyboard, and a sheet drops back down with it; the
+    // label hands the tap to its field instead.
+    const email = createRef<TextInputInstance>();
+    const bio = createRef<TextInputInstance>();
+    const weight = createRef<TextInputInstance>();
+    await render(
+      <>
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <Input ref={email} />
+        </FormField>
+        <FormField>
+          <FormLabel>Bio</FormLabel>
+          <Textarea ref={bio} />
+        </FormField>
+        <FormField>
+          <FormLabel>Weight</FormLabel>
+          <NumericInput ref={weight} value={72} />
+        </FormField>
+      </>
+    );
+
+    // Every TextInput shares one mocked `focus` here, so the call's `this` says which
+    // field it reached.
+    const focus = jest.spyOn(email.current!, 'focus');
+    for (const [label, ref] of [
+      ['Email', email],
+      ['Bio', bio],
+      ['Weight', weight],
+    ] as const) {
+      focus.mockClear();
+      await fireEvent.press(screen.getByText(label, { includeHiddenElements: true }));
+      expect(focus.mock.contexts.map((field) => field === ref.current)).toEqual([true]);
+    }
+  });
+
+  it('leaves the label plain text where it has no text field to focus', async () => {
+    // A pressable Text is announced as actionable on Android, so a label that would do
+    // nothing must not be one.
+    await render(
+      <>
+        <FormField>
+          <FormLabel>Plan</FormLabel>
+          <Select>
+            <SelectTrigger accessibilityLabel="Plan">
+              <SelectValue />
+            </SelectTrigger>
+          </Select>
+        </FormField>
+        <FormField disabled>
+          <FormLabel>Locked</FormLabel>
+          <Input />
+        </FormField>
+      </>
+    );
+
+    expect(screen.getByText('Plan').props.onPress).toBeUndefined();
+    expect(
+      screen.getByText('Locked', { includeHiddenElements: true }).props.onPress
+    ).toBeUndefined();
+  });
+  describe('the name a text field announces', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('on iOS, is its label, and VoiceOver does not read the label a second time', async () => {
+      // iOS has no labelled-by: without this the field rotor, a tap into the field and
+      // Voice Control ("tap Email") got the placeholder or nothing.
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await render(
+        <>
+          <FormField>
+            <FormLabel>Email</FormLabel>
+            <Input placeholder="you@company.com" />
+          </FormField>
+          <FormField disabled>
+            <FormLabel>Weight</FormLabel>
+            <NumericInput value={72} />
+          </FormField>
+        </>
+      );
+
+      expect(screen.getByLabelText('Email').props.accessibilityLabel).toBe('Email');
+      expect(screen.getByText('Email', { includeHiddenElements: true }).props['aria-hidden']).toBe(
+        true
+      );
+      // A disabled field is still named; it is only its label that cannot focus it.
+      expect(screen.getByLabelText('Weight').props.accessibilityLabel).toBe('Weight');
+    });
+
+    it("on iOS, leaves the label readable where the field has the caller's own name", async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await render(
+        <FormField>
+          <FormLabel>Amount</FormLabel>
+          <NumericInput value={5} accessibilityLabel="Amount in dollars" />
+        </FormField>
+      );
+
+      expect(screen.getByLabelText('Amount in dollars')).toBeOnTheScreen();
+      expect(screen.getByText('Amount').props['aria-hidden']).toBeUndefined();
+    });
+
+    it('on Android, stays a link to the label, which TalkBack follows', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await render(
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <Input />
+        </FormField>
+      );
+
+      const field = screen.getByLabelText('Email');
+      expect(field.props.accessibilityLabel).toBeUndefined();
+      expect(field.props['aria-labelledby']).toBeDefined();
+      expect(screen.getByText('Email').props['aria-hidden']).toBeUndefined();
+    });
   });
 });

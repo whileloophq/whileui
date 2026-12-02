@@ -1,0 +1,35 @@
+appId: dev.whileloop.showcase
+name: A growing textarea keeps its new line above the keyboard
+---
+# iOS reveals the caret once, when the keyboard opens; a line added after that went under
+# the keyboard. The textarea now asks its scroll view to keep its bottom in sight as it
+# grows. The tap on the field after the last line is the proof: with the field under the
+# keyboard, the tap lands on a key and changes the text, and the exact text no longer
+# matches.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Forms.*'
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: 'What was it for\?'
+    direction: DOWN
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Dinner at Kikunoi, split four ways'
+- inputText: 'Line one'
+- pressKey: Enter
+- inputText: 'Line two'
+- pressKey: Enter
+- inputText: 'Line three'
+- pressKey: Enter
+- inputText: 'Line four'
+- waitForAnimationToEnd
+- takeScreenshot: textarea-growth
+- tapOn: 'Line one\nLine two\nLine three\nLine four'
+- assertVisible: 'Line one\nLine two\nLine three\nLine four'

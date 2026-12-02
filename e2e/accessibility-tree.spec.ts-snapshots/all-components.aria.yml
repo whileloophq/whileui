@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components" [pressed]
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,46 +15,56 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: /Typography Semantic type roles driven by visual tokens Semantic roles \$\d+,\d+/
-- heading "Build faster, ship beautiful." [level=1]
-- text: WhileUI gives you production-ready components that look stunning out of the box. Every component uses design tokens for effortless theming. React Native Expo Uniwind Buttons 6 variants × 4 sizes
-- button "Primary"
-- button "Secondary"
-- button "Destructive"
-- button "Outline"
-- button "Ghost"
-- link "Link"
+- text: Components
+- heading "All Components" [level=1]
+- text: "Type, buttons, surfaces and badges: the primitives every block is built from."
+- heading "Typography" [level=2]
+- text: /Text roles from the theme, so a heading is a heading in every look Available balance \$\d+,\d+/
+- heading "Saving for the studio kiln" [level=1]
+- text: /You are \$\d+,\d+ short of the new kiln\. At this month's pace you get there in early March\. \+4\.2% this month Updated 2 min ago/
+- heading "Buttons" [level=2]
+- text: Six variants, four sizes, icons, and busy or disabled states
+- heading "Spring collection" [level=1]
+- text: /Draft · last edited by Maya at 9:\d+/
+- button "Publish"
+- button "Save draft"
+- button "Preview"
+- button "Delete"
+- button "Cancel"
+- link "Version history"
 - button "Small"
 - button "Default"
 - button "Large"
-- button "+"
-- text: With Icons
+- button "Add to favourites": 
 - button "Download"
-- button "Settings"
-- button "Next"
-- button "Favourite": 
-- button "Disabled" [disabled]
-- button "Saving changes" [disabled]:
-  - text: ""
-  - progressbar "Loading":
-    - img
+- button "Continue"
+- button "Sold out" [disabled]
+- button "Saving changes" [disabled]
 - 'button "Press test: 0"'
-- text: "Pressable The base every control renders through: a handler makes it a control"
-- button "With onPress A button, a Tab stop and a focus ring on web"
-- text: "Without a handler Plain content: no role and skipped by Tab Theme Bridge Official light/dark/system sync helper Active mode: system"
-- radiogroup:
+- heading "Pressable" [level=2]
+- text: "What every control renders through: a handler is what makes it one"
+- button / Order \d+ · arriving Thursday Two items from Print works · tap to track /
+- text: / Receipt · \$\d+\.\d+ Paid \d+ November with the card ending \d+/
+- heading "Appearance" [level=2]
+- text: The look's light or dark scheme; system follows the device
+- radiogroup "Appearance":
   - radio "Light"
   - radio "Dark"
   - radio "System" [checked]
-- text: Motion Policy System, reduced, full, and deterministic disabled modes
-- radiogroup:
+- heading "Motion" [level=2]
+- text: Follows the device's reduce-motion setting, or a mode you choose
+- radiogroup "Motion":
   - radio "System" [checked]
   - radio "Reduced"
   - radio "Full"
   - radio "Disabled"
-- text: "/Resolved mode: system Reduced: no · animations: enabled Durations: \\d+\\/\\d+\\/\\d+ ms Surfaces, Cards & Badges Three elevation levels, compound cards, and badges Base Raised Overlay/"
-- heading "Team Activity" [level=1]
-- text: /Live Your team completed \d+ tasks this week\./
-- progressbar "Progress"
-- button "View Dashboard"
-- text: "`padding=\\\"sm\\\"` Dense cards for compact settings. `padding=\\\"lg\\\"` Roomy layouts for onboarding and forms. Unstyled card shell Use your own spacing/layout for advanced compositions. Default Secondary Destructive Outline Success Warning Info"
+- text: /Full motion Transitions take \d+, \d+ or \d+ ms/
+- heading "Surfaces and cards" [level=2]
+- text: /Three elevations, and cards from dense to roomy Clay \d+ kg in stock Glaze 6 colours low Kiln Firing at 4 pm/
+- heading "Team activity" [level=1]
+- text: /Live \d+ of \d+ tasks done this week/
+- progressbar "Tasks done this week"
+- button "Open the board"
+- text: /Storage \d+ GB of \d+ GB Welcome back Your first workshop is on Saturday/
+- heading "Badges" [level=2]
+- text: A word of status, in seven tones New Draft Paid Pending Overdue Beta Archived

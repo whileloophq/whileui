@@ -13,8 +13,8 @@ import { FIRING_LOG, type FiringKind } from '../data';
 import { FiringCurve } from '../firing-curve';
 import { FiringSchedule } from '../firing-schedule';
 import { mono } from '../fonts';
-import { Eyebrow, GUTTER, Reveal, ScreenHeader, SectionHeader } from '../ui';
-import type { LiveFiring } from '../use-live-firing';
+import { useFiring } from '../studio-state';
+import { GUTTER, Reveal, ScreenHeader, SectionHeader, TabScreen } from '../ui';
 
 type Filter = 'all' | FiringKind;
 
@@ -25,17 +25,20 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'raku', label: 'Raku' },
 ];
 
-export function FiringsScreen({ firing }: { firing: LiveFiring }) {
+export function FiringsScreen() {
+  const firing = useFiring();
   const [filter, setFilter] = useState<Filter>('all');
   const entries = FIRING_LOG.filter((entry) => filter === 'all' || entry.kind === filter);
 
   return (
-    <View>
+    <TabScreen>
       <ScreenHeader title="Firings" subtitle="Every load through the studio kilns." />
 
       <Reveal order={0}>
         <View className="mt-6" style={{ paddingHorizontal: GUTTER }}>
-          <Eyebrow>Tonight · Kiln 2</Eyebrow>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+            Tonight · Kiln 2
+          </Text>
           <View className="mt-3">
             <FiringCurve temp={firing.temp} />
           </View>
@@ -62,12 +65,16 @@ export function FiringsScreen({ firing }: { firing: LiveFiring }) {
               <View key={entry.id}>
                 {i > 0 ? <Separator /> : null}
                 <View className="flex-row gap-4 py-4">
-                  <Text className="w-20 pt-1 text-xs text-muted-foreground" style={mono}>
+                  <Text size="xs" className="w-20 pt-1 text-muted-foreground" style={mono}>
                     {entry.when.toUpperCase()}
                   </Text>
                   <View className="flex-1">
-                    <Text className="text-xl font-bold text-foreground">{entry.title}</Text>
-                    <Text className="mt-0.5 text-sm text-muted-foreground">{entry.detail}</Text>
+                    <Text size="lg" className="font-bold text-foreground">
+                      {entry.title}
+                    </Text>
+                    <Text size="sm" className="mt-0.5 text-muted-foreground">
+                      {entry.detail}
+                    </Text>
                   </View>
                   {entry.id === 'tonight' ? (
                     <Badge className="self-start">
@@ -78,7 +85,7 @@ export function FiringsScreen({ firing }: { firing: LiveFiring }) {
               </View>
             ))}
             {entries.length === 0 ? (
-              <Text className="py-6 text-sm text-muted-foreground">
+              <Text size="sm" className="py-6 text-muted-foreground">
                 No firings of this kind yet.
               </Text>
             ) : null}
@@ -92,6 +99,6 @@ export function FiringsScreen({ firing }: { firing: LiveFiring }) {
           <FiringSchedule stageIndex={firing.stageIndex} />
         </View>
       </Reveal>
-    </View>
+    </TabScreen>
   );
 }

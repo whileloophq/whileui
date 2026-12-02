@@ -28,6 +28,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKG = join(ROOT, 'packages/ui');
 const NPM_CACHE = join(tmpdir(), 'whileui-npm-cache');
+// publint and attw are pinned root devDependencies. Run their installed binaries rather
+// than `bunx <name>`, which would fetch whatever is latest if the install were missing.
+const BIN = join(ROOT, 'node_modules/.bin');
 mkdirSync(NPM_CACHE, { recursive: true });
 
 // `maxBuffer` is explicit because the default truncates stdout at 64 kB, and attw's
@@ -84,13 +87,56 @@ try {
   for (const [subpath, entry] of Object.entries(manifest.exports)) {
     const targets = typeof entry === 'string' ? [entry] : Object.values(entry);
     for (const target of targets) {
-      // Wildcards need a concrete example; take the first real directory.
-      const resolved = target.includes('*')
-        ? target.replace('*', subpath.includes('components') ? 'button' : 'layout')
-        : target;
-      if (existsSync(join(installed, resolved))) pass(`${subpath} → ${resolved}`);
-      else fail(`${subpath} → ${resolved} is missing from the package`);
+      if (!target.includes('*')) {
+        if (existsSync(join(installed, target))) pass(`${subpath} → ${target}`);
+        else fail(`${subpath} → ${target} is missing from the package`);
+        continue;
+      }
+      // A wildcard promises every directory under it, so check each one: a single
+      // example passed while another directory shipped without its types.
+      const [prefix, suffix] = target.split('*');
+      const parent = join(installed, prefix);
+      const dirs = existsSync(parent)
+        ? (await readdir(parent, { withFileTypes: true }))
+            .filter((dirent) => dirent.isDirectory())
+            .map((dirent) => dirent.name)
+        : [];
+      if (dirs.length === 0) {
+        fail(`${subpath} → ${target} matches no directory in the package`);
+        continue;
+      }
+      const missing = dirs.filter((dir) => !existsSync(join(installed, prefix + dir + suffix)));
+      if (missing.length === 0) pass(`${subpath} → ${target} for all ${dirs.length} directories`);
+      else fail(`${subpath} → ${target} is missing for: ${missing.join(', ')}`);
     }
+  }
+
+  // `lib` is private (`docs/architecture.md` > The core entry): what needs no renderer is in `./core`,
+  // and the rest is reached through the components. An entry into it would make every
+  // internal module a public API.
+  const libEntries = Object.entries(manifest.exports).filter(
+    ([subpath, entry]) =>
+      subpath === './lib' ||
+      subpath.startsWith('./lib/') ||
+      JSON.stringify(entry).includes('/dist/lib/')
+  );
+  if (libEntries.length === 0) pass('lib stays private: no entry reaches dist/lib');
+  else fail(`the export map opens lib: ${libEntries.map(([subpath]) => subpath).join(', ')}`);
+
+  // -------------------------------------------------------------------------
+  step('Every platform pair ships both halves');
+
+  // tsc emits a `.web.tsx` beside its base as two plain files, and Metro picks the web one
+  // in `node_modules` by extension. A pair with a half missing from the tarball would fall
+  // back to the other platform's implementation without an error.
+  const distFiles = await walk(join(installed, 'dist'));
+  const webHalves = distFiles.filter((file) => /\.web\.(js|d\.ts)$/.test(file));
+  if (webHalves.length === 0) fail('no .web files in dist; the Select pair should be there');
+  for (const web of webHalves) {
+    const base = web.replace(/\.web\.(js|d\.ts)$/, '.$1');
+    const shown = relative(installed, web);
+    if (existsSync(base)) pass(`${shown} beside its base`);
+    else fail(`${shown} has no base file in the package`);
   }
 
   // -------------------------------------------------------------------------
@@ -111,6 +157,14 @@ try {
   } else {
     fail(`catalog.json describes ${catalog.version}, the package is ${manifest.version}`);
   }
+
+  // -------------------------------------------------------------------------
+  step('The licence ships');
+
+  // MIT requires the notice to travel with the code; npm does not add it from the repo root.
+  const licence = join(installed, 'LICENSE');
+  if (existsSync(licence) && /MIT License/.test(readFileSync(licence, 'utf8'))) pass('LICENSE');
+  else fail('LICENSE is missing from the package', 'the build copies it from the repo root');
 
   // -------------------------------------------------------------------------
   step('Every bare import is a declared dependency or peer');
@@ -137,7 +191,8 @@ try {
 
     for (const match of specifiers) {
       const spec = match[1];
-      if (spec.startsWith('.') || spec.startsWith('node:')) continue;
+      // `${…}` is a template literal the CLI prints as example code, not an import.
+      if (spec.startsWith('.') || spec.startsWith('node:') || spec.includes('${')) continue;
       // `pkg/sub/path` is still the `pkg` dependency; `@scope/pkg/sub` keeps two segments.
       const parts = spec.split('/');
       const name = spec.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
@@ -153,7 +208,7 @@ try {
       fail(`"${name}" is imported but not declared`, `first seen in ${where}`);
 
   // -------------------------------------------------------------------------
-  step('Tailwind finds our class names with no src/ to scan');
+  step('Tailwind finds our class names through whileui.css, with no src/ to scan');
 
   // The monorepo points `@source` at `packages/ui/src`. A consumer has only `dist`, so
   // this is the first time that path is exercised. If it fails, every consumer gets
@@ -175,7 +230,9 @@ try {
       // CSS file and scans this repo, so the check passes even when the tarball is empty —
       // which is exactly what happened the first time.
       '@import "tailwindcss" source(none);',
-      `@source "${installed}/dist";`,
+      // What the README tells an app to write. Its `@source` is relative to the shipped
+      // stylesheet, so this proves the file lands next to the code it points at.
+      `@import "${installed}/dist/whileui.css";`,
       '@theme {',
       '  --color-primary: oklch(0.5 0 0);',
       '  --color-muted-foreground: oklch(0.6 0 0);',
@@ -196,9 +253,57 @@ try {
   }
 
   // -------------------------------------------------------------------------
+  step('The CLI runs from the tarball in plain Node');
+
+  // `npx @thewhileloop/whileui init` runs this before anything else is installed, so it
+  // must need nothing beside itself: no extensionless imports, no dependencies.
+  const cli = join(installed, manifest.bin.whileui);
+  if (readFileSync(cli, 'utf8').startsWith('#!/usr/bin/env node\n'))
+    pass(`${manifest.bin.whileui} has a node shebang`);
+  else fail(`${manifest.bin.whileui} has no shebang, so npx cannot run it`);
+  try {
+    const theme = run('node', [cli, 'theme', '--brand', '#0f766e'], { cwd: work });
+    if (theme.includes('--color-primary:')) pass('`whileui theme` prints a theme');
+    else fail('`whileui theme` printed no theme', theme.slice(0, 400));
+  } catch (error) {
+    fail('`whileui theme` failed', error.stderr || error.message);
+  }
+
+  // -------------------------------------------------------------------------
+  step('The core runs from the tarball under Bun, with no renderer');
+
+  // `docs/architecture.md` > The core entry: `./core` needs no React Native, no renderer and no frame
+  // clock. Bun has none of them, and this copy has no `node_modules` to lean on, so a
+  // host global or a dependency the lint rules missed fails here.
+  const coreProbe = join(work, 'core-probe.mjs');
+  writeFileSync(
+    coreProbe,
+    `const core = await import(${JSON.stringify(join(installed, manifest.exports['./core'].import))});
+const preset = core.themeFromSeeds({
+  name: 'probe',
+  description: 'probe',
+  light: { background: '#ffffff', foreground: '#111111', primary: '#0f766e' },
+});
+if (!core.themePresetToCss(preset).includes('--color-primary:')) throw new Error('no theme CSS');
+let presses = 0;
+core.enableAgentControls();
+core.registerAgentControl({ kind: 'button', label: 'Save', read: () => ({}), actions: { press: () => presses++ } });
+const result = await core.agentAct([{ label: 'Save', action: 'press' }]);
+if (!result.ok || presses !== 1) throw new Error('the agent could not press: ' + JSON.stringify(result));
+console.log(typeof requestAnimationFrame === 'undefined' ? 'no frame clock' : 'frame clock');
+`
+  );
+  try {
+    const out = run('bun', [coreProbe], { cwd: work }).trim();
+    pass(`builds a theme and runs an agent action (${out})`);
+  } catch (error) {
+    fail('the core does not run under Bun', error.stderr || error.message);
+  }
+
+  // -------------------------------------------------------------------------
   step('publint');
   try {
-    const out = run('bunx', ['publint', '--strict'], { cwd: PKG });
+    const out = run(join(BIN, 'publint'), ['--strict'], { cwd: PKG });
     if (/Suggestions|Warnings|Errors/.test(out)) fail('publint had something to say', out);
     else pass('clean');
   } catch (error) {
@@ -215,10 +320,15 @@ try {
     const reportPath = join(work, 'attw.json');
     const reportFd = openSync(reportPath, 'w');
     try {
-      run('bunx', ['@arethetypeswrong/cli', '--pack', '.', '-f', 'json'], {
-        cwd: PKG,
-        stdio: ['ignore', reportFd, 'pipe'],
-      });
+      // A stylesheet has no types to resolve; attw would report every mode as missing.
+      run(
+        join(BIN, 'attw'),
+        ['--pack', '.', '-f', 'json', '--exclude-entrypoints', './whileui.css'],
+        {
+          cwd: PKG,
+          stdio: ['ignore', reportFd, 'pipe'],
+        }
+      );
     } catch {
       // A non-zero exit is expected when the report contains accepted non-bundler
       // findings. The JSON on disk decides whether the package passes.
@@ -226,8 +336,7 @@ try {
       closeSync(reportFd);
     }
     const raw = readFileSync(reportPath, 'utf8');
-    // `bunx` prints its own install chatter before the tool's output the first time it
-    // resolves a package, so the stream is not pure JSON.
+    // Skip anything printed before the report, so a stray log line is not a parse error.
     const start = raw?.indexOf('{') ?? -1;
     let problems = null;
     if (start >= 0) {
@@ -287,7 +396,8 @@ for (const file of [bin, 'dist/server.js', 'dist/catalog.js', 'README.md']) {
   if (mcpFiles.has(file)) pass(file);
   else fail(`${file} is missing from the MCP package`);
 }
-if (readFileSync(join(MCP, bin), 'utf8').startsWith('#!/usr/bin/env node\n')) pass(`${bin} has a node shebang`);
+if (readFileSync(join(MCP, bin), 'utf8').startsWith('#!/usr/bin/env node\n'))
+  pass(`${bin} has a node shebang`);
 else fail(`${bin} has no shebang, so npx cannot run it`);
 const stray = [...mcpFiles].filter((file) => /\.test\.|^src\/|^test\//.test(file));
 if (stray.length === 0) pass('no sources or tests in the package');

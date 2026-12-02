@@ -1,0 +1,12 @@
+{
+  "name": "whileui",
+  "description": "WhileUI, accessible and themeable React Native components",
+  "owner": { "name": "WhileLoop", "url": "https://github.com/whileloophq" },
+  "plugins": [
+    {
+      "name": "whileui",
+      "source": "./",
+      "description": "The WhileUI skill and the MCP server that serves its component docs"
+    }
+  ]
+}

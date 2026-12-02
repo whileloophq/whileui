@@ -1,7 +1,7 @@
 {
   "name": "@thewhileloop/whileui",
   "version": "5.0.0",
-  "description": "WhileUI Native — Copy-paste components for React Native. You own the code.",
+  "description": "Accessible, themeable React Native components for iOS, Android and the web.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -40,9 +40,9 @@
       "types": "./dist/metro.d.cts",
       "default": "./dist/metro.cjs"
     },
-    "./tokens": {
-      "types": "./dist/tokens.d.ts",
-      "import": "./dist/tokens.js"
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
     },
     "./code": {
       "types": "./dist/code.d.ts",
@@ -52,11 +52,32 @@
       "types": "./dist/markdown.d.ts",
       "import": "./dist/markdown.js"
     },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.js"
+    },
+    "./datepicker": {
+      "types": "./dist/datepicker.d.ts",
+      "import": "./dist/datepicker.js"
+    },
+    "./expo-router": {
+      "types": "./dist/expo-router.d.ts",
+      "import": "./dist/expo-router.js"
+    },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "import": "./dist/agent.js"
+    },
+    "./whileui.css": "./dist/whileui.css",
     "./agent/catalog.json": "./dist/agent/catalog.json",
     "./package.json": "./package.json"
   },
+  "bin": {
+    "whileui": "./dist/cli.js"
+  },
   "files": [
     "dist",
+    "LICENSE",
     "README.md"
   ],
   "sideEffects": false,
@@ -64,7 +85,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && cp src/metro.cjs src/metro.d.cts dist/ && bun scripts/build-agent-docs.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/metro.cjs src/metro.d.cts src/whileui.css dist/ && cp ../../LICENSE LICENSE && bun scripts/build-cli.mjs && bun scripts/build-agent-docs.mjs",
     "prepack": "cp ../../README.md README.md",
     "postpack": "rm -f README.md",
     "prepare": "bun run build",
@@ -73,15 +94,7 @@
     "test:watch": "jest --watch"
   },
   "peerDependencies": {
-    "@rn-primitives/hooks": ">=1.5.2",
-    "@rn-primitives/hover-card": ">=1.5.2",
-    "@rn-primitives/popover": ">=1.5.2",
-    "@rn-primitives/portal": ">=1.5.3",
-    "@rn-primitives/select": ">=1.5.2",
-    "@rn-primitives/slot": ">=1.5.2",
-    "@rn-primitives/tooltip": ">=1.5.2",
     "expo": ">=58.0.0",
-    "expo-blur": ">=58.0.0",
     "expo-image": ">=58.0.0",
     "react": ">=19.3.0",
     "react-native": ">=0.88.0",
@@ -92,23 +105,37 @@
     "tailwindcss": ">=4.0.0",
     "uniwind": ">=1.12.0",
     "react-native-worklets": ">=0.13.0",
-    "markdown-it": ">=14.1.0"
+    "markdown-it": ">=14.1.0",
+    "react-native-svg": ">=15.0.0",
+    "react-native-calendars": ">=1.1314.0",
+    "expo-router": ">=58.0.0"
   },
   "peerDependenciesMeta": {
-    "expo-blur": {
+    "markdown-it": {
       "optional": true
     },
-    "markdown-it": {
+    "react-native-svg": {
+      "optional": true
+    },
+    "react-native-calendars": {
+      "optional": true
+    },
+    "expo-router": {
       "optional": true
     }
   },
   "dependencies": {
+    "@rn-primitives/hooks": "1.5.2",
+    "@rn-primitives/hover-card": "1.5.2",
+    "@rn-primitives/popover": "1.5.2",
+    "@rn-primitives/portal": "1.5.3",
     "@rn-primitives/radio-group": "1.5.2",
+    "@rn-primitives/select": "1.5.2",
+    "@rn-primitives/slot": "1.5.2",
     "@rn-primitives/tabs": "1.5.2",
     "@rn-primitives/toggle-group": "1.5.2",
+    "@rn-primitives/tooltip": "1.5.2",
     "clsx": "^2.1.0",
-    "culori": "^4.0.2",
-    "react-native-calendars": "^1.1314.0",
     "tailwind-merge": "^3.7.0",
     "tailwind-variants": "^3.3.1"
   },
@@ -119,11 +146,16 @@
     "@types/jest": "^30.0.0",
     "@types/markdown-it": "^14.1.2",
     "@types/react": "~19.3.0",
-    "expo-image": "~58.0.15",
+    "culori": "^4.0.2",
+    "expo-image": "~58.0.18",
+    "expo-router": "~58.0.32",
     "jest": "^30.5.2",
-    "jest-expo": "~58.0.11",
+    "jest-expo": "~58.0.15",
     "markdown-it": "^14.1.0",
-    "react-native-screens": "~4.30.0",
+    "react-native-calendars": "^1.1314.0",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
     "test-renderer": "^1.3.1",
     "typescript": "~6.0.3"
   }

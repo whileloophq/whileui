@@ -5,6 +5,7 @@ import { Button, ButtonText } from '../../components/button';
 import { cn } from '../../lib/cn';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 
 export interface EmptyStateProps extends ViewProps {
   icon?: React.ReactNode;
@@ -54,7 +55,7 @@ export function EmptyState({
   return (
     <View
       className={cn('flex-1 items-center justify-center', className)}
-      style={[{ padding: surfacePadding(visual, 'lg') }, style]}
+      style={[withoutClassOverrides({ padding: surfacePadding(visual, 'lg') }, className), style]}
       {...props}
     >
       <View className="mb-6">

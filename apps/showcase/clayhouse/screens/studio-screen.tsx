@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -10,15 +10,25 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import {
-  Separator,
-  Switch,
-  Text,
+  Button,
+  ButtonText,
   cn,
   focusRing,
+  Pressable,
+  Separator,
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SmartImage,
+  Switch,
+  Text,
   useIconColors,
   useMotionPolicy,
   useThemeColors,
+  useToast,
 } from '@thewhileloop/whileui';
+import { DatePickerInline, formatDisplayDate } from '@thewhileloop/whileui/datepicker';
 import {
   FIRING_PEAK,
   FIRING_STAGES,
@@ -31,8 +41,10 @@ import {
   type Tone,
 } from '../data';
 import { FiringCurve } from '../firing-curve';
-import { mono, serifItalic } from '../fonts';
-import { Eyebrow, GUTTER, Reveal, Scrim, SectionHeader } from '../ui';
+import { FiringSchedule } from '../firing-schedule';
+import { mono, serifItalic, poster } from '../fonts';
+import { useFiring, useFiringAlerts } from '../studio-state';
+import { GUTTER, Reveal, Scrim, SectionHeader, TabScreen } from '../ui';
 import { formatTemp, type LiveFiring } from '../use-live-firing';
 import { WitnessCones } from '../witness-cones';
 
@@ -74,10 +86,10 @@ function Hero({ firing }: { firing: LiveFiring }) {
 
   return (
     <View style={{ height: HERO_HEIGHT + insets.top }}>
-      <Image
+      <SmartImage
         source={images.kiln}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+        alt=""
+        radius="none"
         className="absolute inset-0 h-full w-full"
       />
       <Scrim edge="top" height={insets.top + 120} tone="shade" />
@@ -88,10 +100,10 @@ function Hero({ firing }: { firing: LiveFiring }) {
         style={{ paddingTop: insets.top + 14, paddingHorizontal: GUTTER }}
       >
         <View>
-          <Text className="text-3xl text-white" style={serifItalic}>
+          <Text size="2xl" className="text-white" style={serifItalic}>
             Clayhouse
           </Text>
-          <Text className="mt-1 text-sm text-white/80">
+          <Text size="sm" className="mt-1 text-white/80">
             {greetingFor(hour)}, {firstName}. Your pieces are in.
           </Text>
         </View>
@@ -99,19 +111,28 @@ function Hero({ firing }: { firing: LiveFiring }) {
         <View className="pb-2">
           <View className="flex-row items-center gap-2">
             <LiveDot />
-            <Eyebrow className="text-foreground">Kiln 2 · glaze firing</Eyebrow>
+            <Text
+              variant="eyebrow"
+              size="xs"
+              className="uppercase tracking-widest text-foreground"
+              style={mono}
+            >
+              Kiln 2 · glaze firing
+            </Text>
           </View>
           <View
             accessible
             accessibilityLabel={`Kiln 2 is at ${formatTemp(firing.temp)}, ${stage.label}`}
             className="mt-1 flex-row items-start"
           >
-            <Text className="text-8xl font-bold leading-none text-foreground">
+            <Text className="font-bold text-foreground" style={poster.reading}>
               {firing.temp.toLocaleString('en-US')}
             </Text>
-            <Text className="mt-3 text-3xl font-bold text-muted-foreground">°C</Text>
+            <Text size="2xl" className="mt-3 font-bold text-muted-foreground">
+              °C
+            </Text>
           </View>
-          <Text className="mt-1 text-base text-foreground">
+          <Text size="base" className="mt-1 text-foreground">
             {stage.label}
             <Text className="text-muted-foreground">
               {firing.atPeak ? ' · cone 10 is down' : ` · ${firing.minutesToPeak} min to cone 10`}
@@ -148,11 +169,15 @@ function FiringPanel({
       <Separator className="mt-6" />
       <View className="flex-row items-center justify-between py-4">
         <View className="gap-2">
-          <Eyebrow>Witness cones</Eyebrow>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+            Witness cones
+          </Text>
           <WitnessCones temp={firing.temp} />
         </View>
         <View className="items-end gap-2">
-          <Eyebrow>Alert at {formatTemp(FIRING_PEAK)}</Eyebrow>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+            Alert at {formatTemp(FIRING_PEAK)}
+          </Text>
           <Switch
             checked={alertAtPeak}
             onCheckedChange={onAlertAtPeakChange}
@@ -167,22 +192,27 @@ function FiringPanel({
 
 function PiecesInKiln() {
   return (
+    // The strip holds no controls, so it is the Tab stop itself: a keyboard can reach it
+    // and scroll it with the arrow keys.
     <ScrollView
       horizontal
+      tabIndex={0}
+      role="region"
+      aria-label="Your pieces in this firing"
       showsHorizontalScrollIndicator={false}
+      className={cn('rounded-sm', focusRing)}
       contentContainerStyle={{ paddingHorizontal: GUTTER, gap: 12 }}
     >
       {PIECES.map((piece) => (
         <View key={piece.id} className="w-40">
-          <Image
-            source={images[piece.image]}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-            className="h-48 w-40 rounded-xl"
-          />
-          <Text className="mt-3 text-base font-semibold text-foreground">{piece.name}</Text>
-          <Text className="text-sm text-muted-foreground">{piece.glaze}</Text>
-          <Text className="mt-1 text-xs text-muted-foreground" style={mono}>
+          <SmartImage source={images[piece.image]} alt="" radius="xl" className="h-48 w-40" />
+          <Text size="base" className="mt-3 font-semibold text-foreground">
+            {piece.name}
+          </Text>
+          <Text size="sm" className="text-muted-foreground">
+            {piece.glaze}
+          </Text>
+          <Text size="xs" className="mt-1 text-muted-foreground" style={mono}>
             {piece.spot.toUpperCase()}
           </Text>
         </View>
@@ -204,26 +234,28 @@ function StudioBoard() {
                 AVATAR_TONE[post.tone].bg
               )}
             >
-              <Text className={cn('text-sm font-semibold', AVATAR_TONE[post.tone].text)}>
+              <Text size="sm" className={cn('font-semibold', AVATAR_TONE[post.tone].text)}>
                 {post.initials}
               </Text>
             </View>
             <View className="flex-1">
               <View className="flex-row items-baseline justify-between">
-                <Text className="text-base font-semibold text-foreground">{post.author}</Text>
-                <Text className="text-xs text-muted-foreground" style={mono}>
+                <Text size="base" className="font-semibold text-foreground">
+                  {post.author}
+                </Text>
+                <Text size="xs" className="text-muted-foreground" style={mono}>
                   {post.time}
                 </Text>
               </View>
-              <Text className="mt-0.5 text-base leading-snug text-foreground/85">
+              <Text size="base" className="mt-0.5 leading-snug text-foreground/85">
                 {post.message}
               </Text>
               {post.image ? (
-                <Image
+                <SmartImage
                   source={images[post.image]}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                  className="mt-3 h-44 w-full rounded-xl"
+                  alt={post.imageAlt ?? ''}
+                  radius="xl"
+                  className="mt-3 h-44 w-full"
                 />
               ) : null}
             </View>
@@ -251,10 +283,10 @@ function Sessions({ onBook }: { onBook: () => void }) {
         onPress={onBook}
         className={cn('flex-[1.15] overflow-hidden rounded-xl active:opacity-90', focusRing)}
       >
-        <Image
+        <SmartImage
           source={images[FEATURED_SESSION.image]}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
+          alt=""
+          radius="none"
           className="absolute inset-0 h-full w-full"
         />
         <Scrim edge="bottom" height={160} tone="shade" />
@@ -263,8 +295,12 @@ function Sessions({ onBook }: { onBook: () => void }) {
             <Feather name="arrow-up-right" size={18} color={colors.foreground} />
           </View>
           <View>
-            <Text className="text-2xl font-bold text-white">{FEATURED_SESSION.title}</Text>
-            <Text className="text-sm text-white/80">{FEATURED_SESSION.when}</Text>
+            <Text size="xl" className="font-bold text-white">
+              {FEATURED_SESSION.title}
+            </Text>
+            <Text size="sm" className="text-white/80">
+              {FEATURED_SESSION.when}
+            </Text>
           </View>
         </View>
       </Pressable>
@@ -289,8 +325,12 @@ function Sessions({ onBook }: { onBook: () => void }) {
               />
             </View>
             <View>
-              <Text className="text-2xl font-bold text-foreground">{session.title}</Text>
-              <Text className="text-sm text-muted-foreground">{session.when}</Text>
+              <Text size="xl" className="font-bold text-foreground">
+                {session.title}
+              </Text>
+              <Text size="sm" className="text-muted-foreground">
+                {session.when}
+              </Text>
             </View>
           </Pressable>
         ))}
@@ -299,45 +339,105 @@ function Sessions({ onBook }: { onBook: () => void }) {
   );
 }
 
-export function StudioScreen({
-  firing,
-  alertAtPeak,
-  onAlertAtPeakChange,
-  onOpenSchedule,
-  onBook,
+/** Tonight's schedule, stage by stage, with the live reading in its description. */
+function ScheduleSheet({
+  open,
+  onOpenChange,
 }: {
-  firing: LiveFiring;
-  alertAtPeak: boolean;
-  onAlertAtPeakChange: (next: boolean) => void;
-  onOpenSchedule: () => void;
-  onBook: () => void;
+  open: boolean;
+  onOpenChange: (next: boolean) => void;
 }) {
+  const firing = useFiring();
   return (
-    <View>
+    <Sheet open={open} onOpenChange={onOpenChange} maxHeight="half">
+      <SheetHeader
+        title="Cone 10 reduction"
+        description={`Kiln 2 is at ${formatTemp(firing.temp)}`}
+      />
+      <SheetContent>
+        <FiringSchedule stageIndex={firing.stageIndex} />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function BookingSheet({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (next: boolean) => void;
+}) {
+  const { toast } = useToast();
+  const [date, setDate] = useState<string | null>(null);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetHeader
+        title="Book studio time"
+        description="Three-hour slots. Cancel up to a day ahead."
+      />
+      <SheetContent>
+        <DatePickerInline value={date} onValueChange={setDate} />
+      </SheetContent>
+      <SheetFooter>
+        <Button variant="outline" onPress={() => onOpenChange(false)}>
+          <ButtonText>Not now</ButtonText>
+        </Button>
+        <Button
+          disabled={!date}
+          onPress={() => {
+            onOpenChange(false);
+            toast({
+              title: 'Booked',
+              description: `${formatDisplayDate(date)}, 9:00 – 12:00 on wheel 3`,
+              variant: 'success',
+            });
+          }}
+        >
+          <ButtonText>Book</ButtonText>
+        </Button>
+      </SheetFooter>
+    </Sheet>
+  );
+}
+
+export function StudioScreen() {
+  const firing = useFiring();
+  const alerts = useFiringAlerts();
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const openSchedule = () => setScheduleOpen(true);
+  const book = () => setBookingOpen(true);
+
+  return (
+    <TabScreen>
       <Hero firing={firing} />
       <Reveal order={0}>
         <FiringPanel
           firing={firing}
-          alertAtPeak={alertAtPeak}
-          onAlertAtPeakChange={onAlertAtPeakChange}
-          onOpenSchedule={onOpenSchedule}
+          alertAtPeak={alerts.enabled}
+          onAlertAtPeakChange={alerts.setEnabled}
+          onOpenSchedule={openSchedule}
         />
       </Reveal>
 
       <Reveal order={1}>
-        <SectionHeader title="In this firing" action="Schedule" onAction={onOpenSchedule} />
+        <SectionHeader title="In this firing" action="Schedule" onAction={openSchedule} />
         <PiecesInKiln />
       </Reveal>
 
       <Reveal order={2}>
-        <SectionHeader title="This week" action="Book" onAction={onBook} />
-        <Sessions onBook={onBook} />
+        <SectionHeader title="This week" action="Book" onAction={book} />
+        <Sessions onBook={book} />
       </Reveal>
 
       <Reveal order={3}>
         <SectionHeader title="Studio board" />
         <StudioBoard />
       </Reveal>
-    </View>
+
+      <ScheduleSheet open={scheduleOpen} onOpenChange={setScheduleOpen} />
+      <BookingSheet open={bookingOpen} onOpenChange={setBookingOpen} />
+    </TabScreen>
   );
 }

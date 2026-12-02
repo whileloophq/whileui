@@ -3,10 +3,12 @@ import { View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { Calendar, type DateData } from 'react-native-calendars';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfaceRadius } from '../../lib/recipes';
 import { CalendarHeader } from './calendar-header';
 import { useCalendarTheme, type CalendarTheme } from './use-calendar-theme';
+import { agentDate, useAgentPicker } from './agent-picker';
 
 export interface DatePickerInlineProps {
   /** Controlled: selected date in YYYY-MM-DD */
@@ -17,7 +19,7 @@ export interface DatePickerInlineProps {
   minDate?: string;
   /** Maximum selectable date YYYY-MM-DD */
   maxDate?: string;
-  /** Override calendar theme (RN color strings) */
+  /** Calendar colours to use in place of the theme's, as React Native colour strings. */
   theme?: CalendarTheme;
   className?: string;
 }
@@ -33,6 +35,13 @@ export function DatePickerInline({
   const { theme } = useUniwind();
   const visual = useVisualTokens();
   const calendarTheme = useCalendarTheme(customTheme);
+  useAgentPicker({
+    kind: 'date-field',
+    label: 'Date',
+    value,
+    onValueChange,
+    parse: ([date]) => agentDate(date, 'Date', minDate, maxDate),
+  });
 
   const markedDates = useMemo(() => {
     if (!value) return undefined;
@@ -52,10 +61,13 @@ export function DatePickerInline({
   return (
     <View
       className={cn('overflow-hidden border-border', className)}
-      style={{
-        borderRadius: surfaceRadius(visual, 'lg'),
-        borderWidth: visual.borderWidthHairline,
-      }}
+      style={withoutClassOverrides(
+        {
+          borderRadius: surfaceRadius(visual, 'lg'),
+          borderWidth: visual.borderWidthHairline,
+        },
+        className
+      )}
     >
       <Calendar
         key={theme}

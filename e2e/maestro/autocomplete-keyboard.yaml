@@ -1,0 +1,28 @@
+appId: dev.whileloop.showcase
+name: Autocomplete suggestions open above the keyboard
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Forms.*'
+- scrollUntilVisible:
+    element: 'Suggestions that narrow as you type'
+    direction: DOWN
+    waitToSettleTimeoutMs: 1000
+
+# Typed straight after focus, before the keyboard has finished showing: the list fills
+# first, and has to move again once the keyboard reports its height.
+- tapOn: 'Start typing a city'
+- inputText: 'a'
+- waitForAnimationToEnd
+
+# `assertVisible` passes under the keyboard, so the proof is a tap on the lowest
+# suggestion with the keyboard still up. Covered, the tap lands on a key instead.
+- tapOn: 'Lucca, 2 studios · Italy'
+- assertVisible: 'Showing classes near Lucca.'

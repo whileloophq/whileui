@@ -1,17 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Image,
-  Text,
-  type ViewInstance,
-  type ViewProps,
-  type ImageProps,
-} from 'react-native';
+import { View, Image, type ViewInstance, type ViewProps, type ImageProps } from 'react-native';
+import { Text } from '../text';
 import { cn } from '../../lib/cn';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
+
+// class-overrides: none -- the token type sits only on the fallback's internal initials text; its caller class lands on the wrapping view
 
 const avatarVariants = tv({
   base: 'relative flex shrink-0 overflow-hidden rounded-full',

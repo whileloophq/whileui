@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,39 +15,105 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce" [pressed]
-- text: /Product Cards Vertical and horizontal layouts 📦 –\d+% Wireless Earbuds ★ 4\.7 \(\d+\) \$\d+ \$\d+ 📦 Smart Watch ★ 4\.9 \(\d+\) \$\d+ 📦 Noise-Cancelling Headphones ★ 4\.8 \(\d+\) \$\d+ Loading States Component-level skeleton placeholders Pricing Subscription plans/
-- button "Monthly" [pressed]
-- button /Annual Save \d+%/
-- text: /Pro Most Popular For teams and growing products \$\d+ \/month/
+- text: Blocks
+- heading "Commerce" [level=1]
+- text: Product cards and the loading states they ship with.
+- heading "Featured classes" [level=2]
+- text: Swipe between them, or use the dots
+- region "Featured classes":
+  - 'group "1 of 3: Saturday wheel workshop"':
+    - text: /Saturday wheel workshop Sat · \d+:\d+ – \d+:\d+ Centre, open and pull your first cylinder\. \$\d+/
+    - button "Book Saturday wheel workshop"
+  - 'group "2 of 3: Glaze chemistry evening"':
+    - text: /Glaze chemistry evening Wed · \d+:\d+ – \d+:\d+ Mix three celadons and fire test tiles\. \$\d+/
+    - button "Book Glaze chemistry evening"
+  - 'group "3 of 3: Raku firing day"':
+    - text: /Raku firing day Sun · \d+:\d+ – \d+:\d+ Outdoor kiln, reduction cans, lunch on us\. \$\d+/
+    - button "Book Raku firing day"
+  - tablist "Featured classes, choose a slide":
+    - tab "Slide 1, Saturday wheel workshop" [selected]
+    - tab "Slide 2, Glaze chemistry evening"
+    - tab "Slide 3, Raku firing day"
+- heading "Reviews" [level=2]
+- text: An average to read, and stars to give
+- 'img "Average rating: 4.5 of 5 stars"'
+- text: /4\.5 · \d+ reviews How was Saturday’s wheel workshop\?/
+- slider "Rate Saturday’s wheel workshop"
+- text: Tap a star to rate it.
+- heading "Products" [level=2]
+- text: A card standing up, and one lying down in a list
+- radiogroup "Shelf":
+  - radio "All" [checked]
+  - radio "Cups"
+  - radio "Bowls"
+  - radio "Plates"
+  - radio "Vases"
+  - radio "Planters"
+  - radio "Seconds"
+- text: /–\d+% Tenmoku tall cup ★ 4\.7 \(\d+\) \$\d+ \$\d+ Celadon rice bowl ★ 4\.9 \(\d+\) \$\d+ Shino side plate ★ 4\.8 \(\d+\) \$\d+/
+- heading "Loading" [level=2]
+- text: Cards that hold their shape while they load
+- heading "Pricing" [level=2]
+- text: A plan with what it includes, monthly or yearly
+- radiogroup "Billing period":
+  - radio "Monthly" [checked]
+  - radio /Annual Save \d+%/
+- text: /Pro Most Popular For studios with a full timetable \$\d+ \/month/
 - img "Included": ✓
-- text: Unlimited components
+- text: Unlimited bookings
 - img "Included": ✓
 - text: Priority support
 - img "Included": ✓
-- text: Figma source files
+- text: Card and wallet payments
 - img "Included": ✓
-- text: Custom themes
+- text: Your own colours and logo
 - img "Not included": ✕
-- text: White-label license
+- text: Several studios on one account
 - button "Get Started"
-- text: Subscription Card Current plan summary for settings screens
+- heading "Your plan" [level=2]
+- text: The current plan, as a settings screen shows it
 - heading "Pro" [level=1]
 - text: /Active \$\d+ \/month Renews on April \d+, \d+/
 - button "Manage plan"
 - button "Upgrade"
-- text: Upgrade Banner Inline upsell with dismiss action Unlock unlimited exports and advanced templates with Pro.
+- heading "Upgrade" [level=2]
+- text: An offer in the flow of a screen, that can be dismissed Take deposits at booking and cut no-shows with Pro.
 - button "See plans"
 - button "Dismiss"
-- text: /Usage Bar Usage meter with warning\/exceeded states AI generations today 8\/\d+ Background removals \d+\/\d+ Video exports \d+\/\d+ Checkout Order summary Order Summary Wireless Earbuds × 1 \$\d+\.\d+ Smart Watch × 1 \$\d+\.\d+ Subtotal \$\d+\.\d+ Shipping Free Tax \$\d+\.\d+ Discount -\$\d+\.\d+ Total \$\d+\.\d+/
+- heading "Usage" [level=2]
+- text: Meters that warn near the limit and say when it is passed
+- progressbar "AI generations today"
+- progressbar "Background removals"
+- progressbar "Video exports"
+- heading "Checkout" [level=2]
+- text: /What you are paying for, and the total Order Summary Tenmoku tall cup × 2 \$\d+\.\d+ Celadon rice bowl × 1 \$\d+\.\d+ Subtotal \$\d+\.\d+ Shipping \$\d+\.\d+ Tax \$\d+\.\d+ Discount -\$\d+\.\d+ Total \$\d+\.\d+/
 - button "Checkout"
-- text: Metric Card Progress bars and segmented stats Total Revenue
-- heading /\$\d+,\d+/ [level=1]
-- text: /\d+% of Q1 target Progress/
-- heading /\d+%/ [level=1]
-- text: Distribution
-- heading /\d+%/ [level=1]
-- text: Feature Gate Locked feature overlay with upgrade CTA Previewed premium output Advanced style transfer is locked Upgrade to Pro to unlock high-resolution transfer presets.
+- heading "Metrics" [level=2]
+- text: /A figure with its trend, progress or split Revenue \$\d+,\d+ \d+% of Q1 target Progress \d+% Distribution \d+%/
+- heading "Sales" [level=2]
+- text: /A line over time, bars side by side, parts of a whole Takings, last ten weeks \$\d+,\d+/
+- img /Line chart, \d+ values, highest \$\d+,\d+ at Nov 3, lowest \$\d+,\d+ at Sep 1, from \$\d+,\d+ to \$\d+,\d+\./:
+  - img
+  - text: /Sep 1 Sep \d+ Sep \d+ Oct \d+ Nov 3/
+- text: Orders this week; Saturday is market day
+- img /Bar chart, 7 values, highest \d+ at Sat, lowest 9 at Mon, from 9 to \d+\./:
+  - img
+  - text: Mon Tue Wed Thu Fri Sat Sun
+- 'img /Donut chart, 4 parts totalling \$\d+,\d+: Tenmoku \$\d+,\d+, \d+%; Celadon \$\d+,\d+, \d+%; Shino \$\d+, \d+%; Ash \$\d+, \d+%\./':
+  - img
+  - text: /This week \$\d+,\d+/
+- text: /Tenmoku \$\d+,\d+ Celadon \$\d+,\d+ Shino \$\d+ Ash \$\d+/
+- progressbar "November sales goal":
+  - img
+  - text: /\d+%/
+- text: /November goal \$\d+,\d+ of \$\d+,\d+, with the holiday market still to come Average order \$\d+ Up in four of the last five weeks/
+- img /Average order over six weeks, from \$\d+ to \$\d+/:
+  - img
+- heading "Locked feature" [level=2]
+- text: What upgrading unlocks, over the feature itself Saturday wheel class · 4 waiting Waiting lists are on Pro When a class fills, the next person in line is offered the place automatically.
 - button "Upgrade to Pro"
-- text: Smart Image expo-image with skeleton loading and fallback Skeleton (pulsing) shows while loading. Images may load too fast to see it. SmartImage — same size boxes with skeleton while loading.
-- img "Sample image"
-- img "Fallback demo"
+- heading "Images" [level=2]
+- text: Held in shape while they load, with a fallback when one fails
+- img "A linen and terracotta still life"
+- img "A cut-paper garden"
+- text: The second image could not load, so its fallback shows.

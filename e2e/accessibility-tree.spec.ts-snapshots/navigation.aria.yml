@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls"
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation" [pressed]
 - button "Layout"
@@ -12,37 +15,54 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: Bottom Navigation iOS/Android style tab bar
+- text: Blocks
+- heading "Navigation" [level=1]
+- text: Tab bars, headers and the page header a screen leads with.
+- heading "Tab bar" [level=2]
+- text: An app's main places, and its one main action between them
 - tablist:
   - tab "Home, 3" [selected]
   - tab "Explore"
-  - tab "Create"
   - tab /Inbox, \d+/
   - tab "Profile"
-- text: Floating Bottom Nav Modern floating pill style
+- button "New post": 
+- heading "Side rail" [level=2]
+- text: The same places down the left edge, once the window is wide enough
+- button "New post"
+- tablist "Studio sections":
+  - tab "Home, 3" [selected]
+  - tab "Explore"
+  - tab /Inbox, \d+/
+  - tab "Profile"
+- heading "Floating tab bar" [level=2]
+- text: The same places on a pill that floats over content
 - tablist:
   - tab "Home" [selected]
   - tab "Explore"
-  - tab "Create"
   - tab "Inbox"
-- text: Header App header with actions
+  - tab "Profile"
+- heading "Header" [level=2]
+- text: A title bar with back and actions
 - button "Back"
 - text: Settings Manage your preferences
 - button "Search": 
 - button "More": 
-- text: "Page Header A screen's own heading: kicker, mark, actions, back"
+- heading "Page header" [level=2]
+- text: A screen's own heading, with a kicker, a mark and an action
 - button "Back"
 - text: KY Weekend in Kyoto
 - heading "Settle up" [level=1]
 - text: Three payments clear the group.
 - button "Share"
-- text: Tab Bar Content filtering tabs
+- heading "Filters" [level=2]
+- text: Tabs that narrow what a list shows
 - tablist:
   - tab "All" [selected]
   - tab "Following"
   - tab "Trending"
   - tab "New"
-- text: Tab Bar — Pills Pill-style variant
+- heading "Filters as pills" [level=2]
+- text: The same tabs, as pills
 - tablist:
   - tab "All" [selected]
   - tab "Following"

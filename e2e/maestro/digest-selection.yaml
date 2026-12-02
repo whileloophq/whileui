@@ -1,0 +1,19 @@
+appId: dev.whileloop.showcase
+name: Custom digest cards can be selected inside the native sheet
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Controls.*'
+- scrollUntilVisible:
+    element: '1 topic selected'
+    direction: DOWN
+    speed: 70
+    timeout: 60000
+- tapOn: 'Choose digest topics'
+- tapOn: 'Studio stories'
+- tapOn: 'Done'
+- assertVisible: '2 topics selected'

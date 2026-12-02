@@ -4,8 +4,8 @@ import {
   VISUAL_TOKEN_VARIABLES,
   type VisualTokenSpec,
   type VisualTokens,
-} from './visual-token-contract';
-export type { VisualTokens } from './visual-token-contract';
+} from '../core/visual-token-contract';
+export type { VisualTokens } from '../core/visual-token-contract';
 
 function parseNumber(value: string | number | undefined, fallback: number): number {
   if (value === undefined || value === null) return fallback;

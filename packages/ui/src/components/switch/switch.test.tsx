@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { createRef, useState } from 'react';
+import { StyleSheet, View, type PressableInstance } from 'react-native';
 import { render, screen, userEvent } from '../../test/render';
 import { Switch } from './switch';
 
@@ -72,5 +73,41 @@ describe('naming an unlabelled control', () => {
     const control = screen.getByRole('switch');
     expect(control.props.accessibilityLabel).toBe('Dark mode');
     expect(screen.getByTestId('dark')).toBe(control);
+  });
+});
+
+describe("a class on Switch's track", () => {
+  it("beats the theme's padding and leaves its border", async () => {
+    await render(<Switch className="p-[13px]" />);
+    const [track] = screen.getByRole('switch').children as { props: Record<string, unknown> }[];
+    const style = StyleSheet.flatten(track!.props.style as never) ?? {};
+    expect(style.padding).toBeUndefined();
+    expect(style.borderWidth).toBeGreaterThan(0);
+  });
+
+  it('hands its ref to the control, for focus and measuring', async () => {
+    const ref = createRef<PressableInstance>();
+    await render(<Switch ref={ref} accessibilityLabel="Notify me" />);
+    expect(ref.current).not.toBeNull();
+    expect(screen.getByRole('switch', { name: 'Notify me' })).toBeOnTheScreen();
+  });
+});
+
+describe('Switch with something before its label', () => {
+  it('takes the caller’s accessibilityLabel over the name it builds', async () => {
+    await render(
+      <Switch
+        label="Ash Khatri"
+        description="Owner"
+        leading={<View />}
+        accessibilityLabel="Ash Khatri, can edit"
+        onCheckedChange={() => {}}
+      />
+    );
+    const control = screen.getByRole('switch');
+    // React Native reads `aria-label` before `accessibilityLabel`.
+    expect(control.props['aria-label'] ?? control.props.accessibilityLabel).toBe(
+      'Ash Khatri, can edit'
+    );
   });
 });

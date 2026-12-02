@@ -11,25 +11,28 @@ name: OTP accepts, rejects, and pastes a code
 - tapOn:
     text: '.*Controls$'
 
+# Each swipe on this long tab takes about four seconds on an iOS simulator, so the
+# default 20 s ran out one swipe short of the section.
 - scrollUntilVisible:
     element:
       text: '.*try 123456.*'
     direction: DOWN
-    centerElement: true
     visibilityPercentage: 50
     waitToSettleTimeoutMs: 1000
+    timeout: 60000
+- waitForAnimationToEnd
 
 # The result text stays until the next edit, so the assertion is not racing a timeout.
 - tapOn: 'Enter 6-digit verification code'
 - inputText: '000000'
 # A number pad has no return key for Maestro's hideKeyboard; tap outside, as a person does.
-- tapOn: 'Verification code entry with auto-focus and paste'
+- tapOn: 'Auto-advance, paste, and a masked PIN'
 - assertVisible: 'Invalid code — try 123456'
 
 - tapOn: 'Enter 6-digit verification code'
 - eraseText
 - inputText: '123456'
-- tapOn: 'Verification code entry with auto-focus and paste'
+- tapOn: 'Auto-advance, paste, and a masked PIN'
 - assertVisible: 'Code verified!'
 
 # A longer paste is truncated to the field length. 1234567 becomes 123456.
@@ -37,17 +40,17 @@ name: OTP accepts, rejects, and pastes a code
 - eraseText
 - setClipboard: '1234567'
 - pasteText
-- tapOn: 'Verification code entry with auto-focus and paste'
+- tapOn: 'Auto-advance, paste, and a masked PIN'
 - assertVisible: 'Code verified!'
 
 - scrollUntilVisible:
     element:
       text: '.*4-digit PIN.*'
     direction: DOWN
-    centerElement: true
     visibilityPercentage: 50
     waitToSettleTimeoutMs: 1000
+- waitForAnimationToEnd
 - tapOn: 'Enter 4-digit verification code'
 - inputText: '0000'
-- tapOn: 'Verification code entry with auto-focus and paste'
+- tapOn: 'Auto-advance, paste, and a masked PIN'
 - assertVisible: 'PIN accepted'

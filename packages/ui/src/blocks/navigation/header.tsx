@@ -5,7 +5,8 @@ import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
 import { ChevronGlyph } from '../../lib/chevron-glyph';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { typographyStyle } from '../../lib/recipes';
+import { touchHitSlop, typographyStyle } from '../../lib/recipes';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 
 export interface HeaderAction {
   key: string;
@@ -48,10 +49,13 @@ export function Header({
         className
       )}
       style={[
-        {
-          paddingHorizontal: visual.controlPaddingXDefault,
-          paddingVertical: visual.controlPaddingYDefault,
-        },
+        withoutClassOverrides(
+          {
+            paddingHorizontal: visual.controlPaddingXDefault,
+            paddingVertical: visual.controlPaddingYDefault,
+          },
+          className
+        ),
         style,
       ]}
       {...props}
@@ -89,8 +93,12 @@ export function Header({
             key={action.key}
             accessibilityLabel={action.accessibilityLabel}
             onPress={action.onPress}
-            hitSlop={4}
-            className="rounded-full p-2 active:bg-state-pressed"
+            // At least as tall as a small control whatever the icon, so the slop that reaches
+            // the touch minimum is known. Sideways only half the `gap-2` between actions, so a
+            // touch between two never lands on both.
+            style={{ minHeight: visual.controlHeightSm, minWidth: visual.controlHeightSm }}
+            hitSlop={{ ...touchHitSlop(visual.controlHeightSm), left: 4, right: 4 }}
+            className="items-center justify-center rounded-full p-2 active:bg-state-pressed"
           >
             {action.icon}
           </Pressable>

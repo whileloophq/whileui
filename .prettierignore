@@ -3,5 +3,8 @@ dist
 build
 .expo
 .delta
+.experiments
 *.lock
 bun.lockb
+# Generated from each app's theme seeds; never hand-edited, so never reformatted.
+*.generated.css

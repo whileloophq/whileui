@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ViewProps } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, ButtonText } from '../../components/button';
@@ -7,6 +7,9 @@ import { Spinner } from '../../components/spinner';
 import { cn } from '../../lib/cn';
 import { KeyboardAwareScrollView } from './keyboard-aware-scroll-view';
 import { useVisualTokens } from '../../lib/visual-tokens';
+import { useOverlayTitleId } from '../../lib/overlay-host';
+import { ConfirmActionSheet } from './confirm-action-sheet';
+import { usePendingAction } from '../../lib/pending-action';
 
 export interface FormModalScreenProps extends Omit<ViewProps, 'className'> {
   className?: string;
@@ -20,19 +23,28 @@ export interface FormModalScreenProps extends Omit<ViewProps, 'className'> {
   onClose?: () => void;
   /** @default 'Cancel' */
   closeLabel?: string;
-  /** Draws a primary Save button that calls this. */
-  onSave?: () => void;
+  /**
+   * The form holds input that Cancel would throw away: Cancel asks first. Under
+   * expo-router, `FormModalRoute` also asks before a swipe down or Back leaves.
+   * @default false
+   */
+  dirty?: boolean;
+  /**
+   * Draws a primary Save button that calls this. A returned promise holds the form as
+   * `saving` does until it settles, so a second tap cannot save twice; a rejection leaves
+   * the form as it was, to save again. Show why it failed yourself.
+   */
+  onSave?: () => void | Promise<void>;
   /** @default 'Save' */
   saveLabel?: string;
   /** Disable Save, for a form that is not ready to submit. */
   saveDisabled?: boolean;
+  /** Draws a spinner in place of the form, while its data loads. */
   loading?: boolean;
+  /** Save shows its spinner and is busy; Cancel and scrolling wait. */
   saving?: boolean;
-  savingText?: string;
-  /** Hex color for spinner in loading state. ActivityIndicator requires hex. */
+  /** The loading spinner's colour, as hex: `ActivityIndicator` takes no OKLCH. */
   loadingSpinnerColor?: string;
-  /** Hex color for spinner in saving banner. Defaults to platform (Android blue) when not set. */
-  savingSpinnerColor?: string;
   scrollEnabled?: boolean;
   children: React.ReactNode;
 }
@@ -45,20 +57,26 @@ function FormModalScreen({
   rightSlot,
   onClose,
   closeLabel = 'Cancel',
+  dirty = false,
   onSave,
   saveLabel = 'Save',
   saveDisabled = false,
   loading = false,
   saving = false,
-  savingText = 'Saving...',
   loadingSpinnerColor,
-  savingSpinnerColor,
   scrollEnabled = true,
   children,
   ...props
 }: FormModalScreenProps) {
   const { height: screenHeight } = useWindowDimensions();
   const visual = useVisualTokens();
+  // Inside a WhileUI overlay the title names it; outside one this is undefined.
+  const titleId = useOverlayTitleId();
+  const [asking, setAsking] = useState(false);
+  const close = onClose ? () => (dirty ? setAsking(true) : onClose()) : undefined;
+  // A save the screen runs itself counts as the caller's `saving`.
+  const { pending, run } = usePendingAction();
+  const busy = saving || pending !== null;
 
   // `className` is silently dropped on react-native-safe-area-context's `SafeAreaView`:
   // it is a native view, and Uniwind only wraps React Native's own components. The
@@ -78,8 +96,8 @@ function FormModalScreen({
         <View className="flex-row items-center gap-2 px-4 py-3 border-b border-border">
           <View className="shrink-0 items-start">
             {leftSlot ??
-              (onClose ? (
-                <Button variant="ghost" size="sm" onPress={onClose} disabled={saving}>
+              (close ? (
+                <Button variant="ghost" size="sm" onPress={close} disabled={busy}>
                   <ButtonText>{closeLabel}</ButtonText>
                 </Button>
               ) : null)}
@@ -89,6 +107,7 @@ function FormModalScreen({
             <Text
               variant="title"
               accessibilityRole="header"
+              nativeID={titleId}
               className="text-center"
               numberOfLines={1}
             >
@@ -110,9 +129,9 @@ function FormModalScreen({
               (onSave ? (
                 <Button
                   size="sm"
-                  onPress={onSave}
-                  disabled={saveDisabled || saving}
-                  loading={saving}
+                  onPress={() => run('save', onSave)}
+                  disabled={saveDisabled || busy}
+                  loading={busy}
                 >
                   <ButtonText>{saveLabel}</ButtonText>
                 </Button>
@@ -120,29 +139,49 @@ function FormModalScreen({
           </View>
         </View>
 
-        {saving && (
-          <View className="bg-primary px-4 py-2 flex-row items-center justify-center gap-2">
-            <Spinner size="sm" color={savingSpinnerColor} />
-            <Text className="text-primary-foreground text-sm">{savingText}</Text>
-          </View>
-        )}
-
+        {/* Busy shows on Save alone: a strip under the header moved the form down. */}
         <KeyboardAwareScrollView
           className="bg-transparent"
           contentContainerStyle={{
             padding: 16,
             minHeight: screenHeight * visual.formModalContentMinHeightRatio,
           }}
-          scrollEnabled={!saving && scrollEnabled}
+          scrollEnabled={!busy && scrollEnabled}
         >
           {children}
         </KeyboardAwareScrollView>
+        {onClose ? (
+          <DiscardChangesSheet open={asking} onOpenChange={setAsking} onDiscard={onClose} />
+        ) : null}
       </View>
     </SafeAreaView>
   );
 
   return (
     <SafeAreaProvider style={{ flex: 1, minHeight: screenHeight }}>{content}</SafeAreaProvider>
+  );
+}
+
+/** "Discard changes?", for a form leaving with input it has not saved. */
+export function DiscardChangesSheet({
+  open,
+  onOpenChange,
+  onDiscard,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <ConfirmActionSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Discard changes?"
+      description="What you entered here has not been saved."
+      confirmLabel="Discard"
+      cancelLabel="Keep editing"
+      onConfirm={onDiscard}
+    />
   );
 }
 

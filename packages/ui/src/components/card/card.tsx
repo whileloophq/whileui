@@ -9,10 +9,11 @@ import {
 import { Text } from '../text';
 import { Surface } from '../surface';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
 import type { FrostedSurfaceProps } from '../../lib/frosted-surface';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { typographyStyle, type ShadowTier } from '../../lib/recipes';
+import { surfaceRadius, typographyStyle, type ShadowTier } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 const cardVariants = tv({
@@ -39,6 +40,14 @@ export interface CardProps
   extends ViewProps, VariantProps<typeof cardVariants>, FrostedSurfaceProps {
   /** Elevation tier; 'sm' by default, 'none' for flat cards. */
   shadow?: ShadowTier;
+  /**
+   * For rows that run to the card's edge, such as pressable `DataRow`s: no padding, and
+   * what it holds is clipped to its corners, so a pressed first or last row keeps them.
+   * The clip is a view inside the card, because clipping the card itself drops its
+   * shadow on iOS; lay the rows out as children, not with the card's class.
+   * @default false
+   */
+  flush?: boolean;
 }
 
 const Card: ForwardRefComponent<ViewInstance, CardProps> = React.forwardRef(
@@ -48,6 +57,7 @@ const Card: ForwardRefComponent<ViewInstance, CardProps> = React.forwardRef(
       padding,
       unstyled,
       shadow = 'sm',
+      flush = false,
       frosted = false,
       blurIntensity,
       blurTintToken,
@@ -57,11 +67,12 @@ const Card: ForwardRefComponent<ViewInstance, CardProps> = React.forwardRef(
     },
     ref
   ) => {
+    const visual = useVisualTokens();
     return (
       <Surface
         ref={ref}
         level="base"
-        padding={unstyled ? 'none' : (padding ?? 'default')}
+        padding={unstyled || flush ? 'none' : (padding ?? 'default')}
         bordered={!unstyled}
         shadow={unstyled ? 'none' : shadow}
         frosted={frosted}
@@ -71,7 +82,20 @@ const Card: ForwardRefComponent<ViewInstance, CardProps> = React.forwardRef(
         style={[unstyled ? { borderRadius: 0 } : null, style]}
         {...props}
       >
-        {children}
+        {flush ? (
+          // Inside the hairline border, so its corner meets the border's inner edge.
+          <View
+            style={{
+              flexGrow: 1,
+              overflow: 'hidden',
+              borderRadius: Math.max(surfaceRadius(visual, 'xl') - visual.borderWidthHairline, 0),
+            }}
+          >
+            {children}
+          </View>
+        ) : (
+          children
+        )}
       </Surface>
     );
   }
@@ -101,7 +125,7 @@ const CardTitle: ForwardRefComponent<TextInstance, CardTitleProps> = React.forwa
         // apps hand-wrote their own card titles to get the role.
         accessibilityRole="header"
         className={cn('font-semibold text-card-foreground tracking-tight', className)}
-        style={[typographyStyle(visual, 'title'), style]}
+        style={[withoutClassOverrides(typographyStyle(visual, 'title'), className), style]}
         {...props}
       />
     );
@@ -119,7 +143,7 @@ const CardDescription: ForwardRefComponent<TextInstance, CardDescriptionProps> =
       <Text
         ref={ref}
         className={cn('text-muted-foreground', className)}
-        style={[typographyStyle(visual, 'label'), style]}
+        style={[withoutClassOverrides(typographyStyle(visual, 'label'), className), style]}
         {...props}
       />
     );

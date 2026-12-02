@@ -34,9 +34,13 @@ export function Pagination({
 }: PaginationProps) {
   if (totalPages <= 1) return null;
   return (
-    <View className={cn('flex-row items-center justify-between gap-2', className)} {...props}>
+    <View
+      className={cn('flex-row flex-wrap items-center justify-between gap-2', className)}
+      {...props}
+    >
       {totalItems !== undefined ? <Text variant="caption">{totalItems} total</Text> : <View />}
-      <View className="flex-row items-center gap-1">
+      {/* Wraps under the count on a narrow screen, still at the end. */}
+      <View className="ml-auto flex-row items-center gap-1">
         <Button
           variant="ghost"
           size="sm"

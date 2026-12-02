@@ -4,33 +4,46 @@
  *
  *   dist/agent/llms.txt             index: rules, composition grammar, every component
  *   dist/agent/llms-components.txt  every component and block with its API section
- *   dist/agent/llms-full.txt        the whole README
+ *   dist/agent/llms-full.txt        the README, docs/components.md and docs/reference.md
  *   dist/agent/catalog.json         the same data, structured; read by @thewhileloop/whileui-mcp
  *
- * README.md is the only source. The build fails if the README lists a component the
- * package does not export, because that is exactly the mistake an agent would copy.
+ * README.md, docs/components.md and docs/reference.md are the only sources, read as one
+ * document: the README, the component index in docs/components.md, then the reference's
+ * API sections. The build fails if the index lists
+ * a component the package does not export, because that is exactly the mistake an agent
+ * would copy.
  *
  * Run with Bun (`bun scripts/build-agent-docs.mjs`): it imports the TypeScript token
  * contracts directly.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { THEME_TOKEN_SPECS, VISUAL_TOKEN_SPECS, WHILEUI_DARK_THEME_COLORS } from '../src/tokens.ts';
+import {
+  THEME_TOKEN_SPECS,
+  VISUAL_TOKEN_SPECS,
+  WHILEUI_DARK_THEME_COLORS,
+} from '../src/core/index.ts';
 import {
   findPhantomComponents,
   findStaleSkillNames,
   findUnnamedIconButtons,
   prepareForAgents,
+  rebaseLinks,
 } from './agent-docs-guards.mjs';
-import { syncApiTables } from './api-docs.mjs';
+import { DOC_FILES, syncApiTables } from './api-docs.mjs';
+import { createApiReader } from './api-tables.mjs';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(PKG, '../..');
 const OUT = join(PKG, 'dist/agent');
 const TEMPLATES = join(ROOT, 'apps/showcase/catalog/templates');
 
-const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const docFiles = DOC_FILES.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+// The reference lives in docs/, so its links are rebased to the root before joining.
+const readme = docFiles
+  .map(({ file, text }) => rebaseLinks(text, posix.relative(ROOT, dirname(file)) || '.'))
+  .join('\n');
 // Guards check the README as written; everything shipped to agents reads this version.
 const agentReadme = prepareForAgents(readme);
 const { version } = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8'));
@@ -68,7 +81,7 @@ const namesIn = (title) =>
 
 // Every `| **Name** | … |` row between "Components" and the end of the block tables.
 const first = headings.findIndex((h) => h.title === 'Components');
-const last = headings.findIndex((h) => h.title === 'Layout Primitives (Stack, Row)');
+const last = headings.findIndex((h) => h.title === 'Layout primitives (Stack, Row)');
 const components = [];
 for (let h = first; h < last; h++) {
   const category = headings[h];
@@ -103,7 +116,18 @@ function exportedSource(file) {
 }
 
 // An agent reproduces whatever the docs name, so a name the package cannot import is a bug.
-const packageExports = exportedSource(join(PKG, 'src/index.ts'));
+// The root entry and the optional subpaths the README lists components from.
+const packageExports = [
+  'src/index.ts',
+  'src/charts.ts',
+  'src/datepicker.ts',
+  'src/markdown.ts',
+  'src/code.ts',
+  'src/expo-router.tsx',
+  'src/agent.ts',
+]
+  .map((entry) => exportedSource(join(PKG, entry)))
+  .join('\n');
 const templateExports = ['auth', 'profile']
   .map((dir) => exportedSource(join(TEMPLATES, dir, 'index.ts')))
   .join('\n');
@@ -113,8 +137,11 @@ if (phantom.length > 0) {
 }
 
 // API tables are generated from the props types; a table that differs is stale.
-if ((await syncApiTables(readme)) !== readme) {
-  throw new Error('README API tables differ from the props types. Run: bun run docs:api');
+const reader = createApiReader();
+for (const { file, text } of docFiles) {
+  if ((await syncApiTables(text, reader, file)) !== text) {
+    throw new Error(`${file} API tables differ from the props types. Run: bun run docs:api`);
+  }
 }
 
 // Agents copy the examples exactly, so an example must not teach an unnamed control.
@@ -128,7 +155,7 @@ if (unnamed.length > 0) {
 const stale = findStaleSkillNames(readFileSync(join(ROOT, 'skills/whileui/SKILL.md'), 'utf8'), {
   publicApi: [
     packageExports,
-    exportedSource(join(PKG, 'src/tokens.ts')),
+    exportedSource(join(PKG, 'src/core/index.ts')),
     readFileSync(join(PKG, 'src/metro.cjs'), 'utf8'),
   ].join('\n'),
   propTables: readme,
@@ -144,7 +171,7 @@ const catalog = {
   package: '@thewhileloop/whileui',
   version,
   guides: {
-    quickReference: guide('Quick Reference (AI / Code Generation)'),
+    quickReference: guide('Quick reference'),
     compositionGrammar: guide('Composition grammar'),
     installation: guide('Installation'),
     theming: guide('Theming'),
@@ -179,7 +206,7 @@ const index = `${header}
 
 Files in this folder:
 - llms-components.txt — every component and block with its API section
-- llms-full.txt — the complete README, including setup and theming
+- llms-full.txt — the complete README and reference, including setup and theming
 - catalog.json — the same data, structured (served by \`@thewhileloop/whileui-mcp\`)
 
 Components import from \`@thewhileloop/whileui\`. Copy-paste templates are not in the

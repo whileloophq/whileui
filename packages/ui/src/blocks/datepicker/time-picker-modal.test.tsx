@@ -1,6 +1,20 @@
+import { StyleSheet } from 'react-native';
 import { act, render, screen, userEvent } from '../../test/render';
 import { Text } from '../../components/text';
 import { TimePickerModal, formatDisplayTime, parseTime } from './time-picker-modal';
+
+type Host = ReturnType<typeof screen.getByRole>;
+
+/** The first host element under `root` that matches, depth first. */
+function findHost(root: Host, match: (node: Host) => boolean): Host | undefined {
+  for (const child of root.children) {
+    if (typeof child === 'string') continue;
+    if (match(child as Host)) return child as Host;
+    const found = findHost(child as Host, match);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 describe('TimePickerModal', () => {
   it('shows its title, confirm action and both wheels while open', async () => {
@@ -25,6 +39,30 @@ describe('TimePickerModal', () => {
       text: '05',
     });
     expect(screen.queryByRole('adjustable', { name: 'AM or PM' })).toBeNull();
+  });
+
+  it('hides the wheel rows from assistive tech on every platform', async () => {
+    await render(
+      <TimePickerModal
+        open
+        value="09:05"
+        hourCycle="h23"
+        onOpenChange={jest.fn()}
+        onValueChange={jest.fn()}
+      />
+    );
+
+    // The column is the one adjustable element; its rows are for the finger. A ScrollView
+    // does not translate aria-hidden, so both native props must stay beside it.
+    for (const name of ['Hour', 'Minute']) {
+      const rows = findHost(
+        screen.getByRole('adjustable', { name }),
+        (node) => node.props.importantForAccessibility !== undefined
+      );
+      expect(rows).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+      expect(rows).toHaveProp('accessibilityElementsHidden', true);
+      expect(rows).toHaveProp('aria-hidden', true);
+    }
   });
 
   it('confirms the current value in 24-hour form and closes', async () => {
@@ -121,5 +159,21 @@ describe('TimePickerModal', () => {
     expect(formatDisplayTime('22:30', 'h23')).toBe('22:30');
     expect(formatDisplayTime('22:30', 'h12')).toMatch(/10:30\s?PM/);
     expect(formatDisplayTime(null)).toBe('Select time');
+  });
+
+  it("lets a class set the trigger's radius over the theme's", async () => {
+    await render(
+      <TimePickerModal
+        open={false}
+        onOpenChange={jest.fn()}
+        trigger={<Text>Open picker</Text>}
+        className="rounded-full"
+      />
+    );
+    const style = StyleSheet.flatten(
+      screen.getByRole('button', { name: 'Open picker' }).props.style
+    );
+    expect(style.borderRadius).toBeUndefined();
+    expect(style.borderWidth).toBeDefined();
   });
 });

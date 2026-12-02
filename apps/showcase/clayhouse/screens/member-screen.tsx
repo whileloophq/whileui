@@ -1,5 +1,5 @@
-import React, { memo, useState } from 'react';
-import { Image, View } from 'react-native';
+import React, { useState } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -7,6 +7,7 @@ import {
   ButtonText,
   ListItem,
   Separator,
+  SmartImage,
   Switch,
   Text,
   UsageBar,
@@ -14,8 +15,9 @@ import {
   useToast,
 } from '@thewhileloop/whileui';
 import { MEMBER, images } from '../data';
-import { mono, serifItalic } from '../fonts';
-import { GUTTER, Reveal, Scrim, SectionHeader, type IconName } from '../ui';
+import { mono, serifItalic, poster } from '../fonts';
+import { useFiringAlerts } from '../studio-state';
+import { GUTTER, Reveal, Scrim, SectionHeader, TabScreen, type IconName } from '../ui';
 
 const COVER_HEIGHT = 220;
 
@@ -48,60 +50,76 @@ function StudioPass() {
       accessibilityLabel={`Studio pass number ${MEMBER.number}, ${MEMBER.name}, open studio, $145 a month, renews 1 December`}
       className="overflow-hidden rounded-xl bg-primary p-5"
     >
-      <Text className="absolute -bottom-10 -right-2 text-[180px] font-bold leading-none text-primary-foreground/10">
+      <Text
+        aria-hidden
+        className="absolute -bottom-10 -right-2 font-bold text-primary-foreground/10"
+        style={poster.watermark}
+      >
         C
       </Text>
       <View className="flex-row items-center justify-between">
-        <Text className="text-xs tracking-widest text-primary-foreground/80" style={mono}>
+        <Text size="xs" className="tracking-widest text-primary-foreground" style={mono}>
           CLAYHOUSE · OPEN STUDIO
         </Text>
-        <Text className="text-xs text-primary-foreground/80" style={mono}>
+        <Text size="xs" className="text-primary-foreground" style={mono}>
           No. {MEMBER.number}
         </Text>
       </View>
-      <Text className="mt-10 text-4xl text-primary-foreground" style={serifItalic}>
+      <Text size="2xl" className="mt-10 text-primary-foreground" style={serifItalic}>
         {MEMBER.name}
       </Text>
       <View className="mt-4 flex-row gap-8">
         <View>
-          <Text className="text-xs text-primary-foreground/70" style={mono}>
+          <Text size="xs" className="text-primary-foreground" style={mono}>
             PLAN
           </Text>
-          <Text className="text-base font-semibold text-primary-foreground">$145 / month</Text>
+          <Text size="base" className="font-semibold text-primary-foreground">
+            $145 / month
+          </Text>
         </View>
         <View>
-          <Text className="text-xs text-primary-foreground/70" style={mono}>
+          <Text size="xs" className="text-primary-foreground" style={mono}>
             RENEWS
           </Text>
-          <Text className="text-base font-semibold text-primary-foreground">1 December</Text>
+          <Text size="base" className="font-semibold text-primary-foreground">
+            1 December
+          </Text>
         </View>
       </View>
     </View>
   );
 }
 
-// Memoised: it takes no props, so the kiln's once-a-second tick never re-renders it.
-export const MemberScreen = memo(function MemberScreen() {
+export function MemberScreen() {
   const insets = useSafeAreaInsets();
   const icons = useIconColors();
   const { toast } = useToast();
-  const [enabled, setEnabled] = useState(() => new Set(['firing', 'pickup']));
+  // Firing alerts are the studio's one setting, shared with the switch on Studio; the
+  // others belong to this screen.
+  const firingAlerts = useFiringAlerts();
+  const [enabled, setEnabled] = useState(() => new Set(['pickup']));
 
-  const toggle = (key: string, on: boolean) =>
+  const isOn = (key: string) => (key === 'firing' ? firingAlerts.enabled : enabled.has(key));
+  const toggle = (key: string, on: boolean) => {
+    if (key === 'firing') {
+      firingAlerts.setEnabled(on);
+      return;
+    }
     setEnabled((prev) => {
       const next = new Set(prev);
       if (on) next.add(key);
       else next.delete(key);
       return next;
     });
+  };
 
   return (
-    <View>
+    <TabScreen>
       <View style={{ height: COVER_HEIGHT + insets.top }}>
-        <Image
+        <SmartImage
           source={images.hero}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
+          alt=""
+          radius="none"
           className="absolute inset-0 h-full w-full"
         />
         <Scrim edge="bottom" height={140} tone="page" />
@@ -110,12 +128,18 @@ export const MemberScreen = memo(function MemberScreen() {
       <Reveal order={0}>
         <View className="-mt-12" style={{ paddingHorizontal: GUTTER }}>
           <View className="h-20 w-20 items-center justify-center rounded-full border-4 border-background bg-accent">
-            <Text className="text-2xl font-bold text-accent-foreground">{MEMBER.initials}</Text>
+            <Text size="xl" className="font-bold text-accent-foreground">
+              {MEMBER.initials}
+            </Text>
           </View>
-          <Text accessibilityRole="header" className="mt-3 text-5xl font-bold text-foreground">
+          <Text
+            variant="display"
+            accessibilityRole="header"
+            className="mt-3 font-bold text-foreground"
+          >
             {MEMBER.name}
           </Text>
-          <Text className="mt-1 text-base text-muted-foreground">
+          <Text size="base" className="mt-1 text-muted-foreground">
             {MEMBER.bio} Member since {MEMBER.since}.
           </Text>
         </View>
@@ -172,7 +196,7 @@ export const MemberScreen = memo(function MemberScreen() {
                 className="bg-transparent px-0"
                 action={
                   <Switch
-                    checked={enabled.has(alert.key)}
+                    checked={isOn(alert.key)}
                     onCheckedChange={(on) => toggle(alert.key, on)}
                     accessibilityLabel={alert.title}
                   />
@@ -182,6 +206,6 @@ export const MemberScreen = memo(function MemberScreen() {
           ))}
         </View>
       </Reveal>
-    </View>
+    </TabScreen>
   );
-});
+}

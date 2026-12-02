@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -7,6 +7,8 @@ import {
   AvatarFallback,
   Button,
   ButtonText,
+  Card,
+  CardContent,
   cn,
   DataRow,
   DataRowCenter,
@@ -23,32 +25,105 @@ import {
   SegmentedControlItemText,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
-  SelectItemIcon,
+  SelectLabel,
   type SelectOption,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
   Text,
   Toggle,
+  ToggleText,
+  Spinner,
   ToggleGroup,
   ToggleGroupItem,
   ToggleGroupItemText,
-  ToggleText,
   useIconColors,
 } from '@thewhileloop/whileui';
-import { Section, triggerHaptic } from '../ui';
+import { Section, Sections, triggerHaptic } from '../ui';
+import { DigestPreferences } from './digest-preferences';
+import { StudioMembership } from './studio-membership';
+import { ClassFilters } from './class-filters';
 
-const LONG_REGIONS = Array.from({ length: 40 }, (_, index) => `Region ${index + 1}`);
+const COUNTRIES = [
+  'Argentina',
+  'Australia',
+  'Austria',
+  'Belgium',
+  'Brazil',
+  'Canada',
+  'Chile',
+  'Democratic Republic of the Congo',
+  'Denmark',
+  'Egypt',
+  'Finland',
+  'France',
+  'Germany',
+  'Ghana',
+  'Greece',
+  'India',
+  'Indonesia',
+  'Ireland',
+  'Italy',
+  'Japan',
+  'Kenya',
+  'Mexico',
+  'Morocco',
+  'Netherlands',
+  'New Zealand',
+  'Nigeria',
+  'Norway',
+  'Portugal',
+  'Saint Vincent and the Grenadines',
+  'Singapore',
+  'South Africa',
+  'Spain',
+  'Sweden',
+  'Switzerland',
+  'Thailand',
+  'United Kingdom',
+  'United States',
+  'Vietnam',
+];
+const LANGUAGES: { value: string; label: string }[] = [
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'pt', label: 'Português' },
+  { value: 'ja', label: '日本語' },
+];
+/** Time zones by region: a long list reads faster in groups with their own headings. */
+const TIME_ZONES = [
+  { region: 'Europe', zones: ['Lisbon', 'London', 'Berlin', 'Athens'] },
+  { region: 'Americas', zones: ['New York', 'Mexico City', 'São Paulo'] },
+  { region: 'Asia and Pacific', zones: ['Singapore', 'Tokyo', 'Auckland'] },
+];
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'INR', 'AUD', 'CAD', 'CHF', 'SGD'];
-const LEDGER_TABS = ['Overview', 'Transactions', 'Recurring', 'Statements', 'Settings'];
+const ACCOUNT_TABS = ['Overview', 'Transactions', 'Recurring', 'Statements', 'Settings'];
+
+/** A label above a control, as a settings form sets it. */
+function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View className="gap-2">
+      <Text variant="label" className="text-muted-foreground">
+        {label}
+      </Text>
+      {children}
+    </View>
+  );
+}
 
 export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }) {
-  const [radioVal, setRadioVal] = useState('option-1');
-  const [massUnit, setMassUnit] = useState('kg');
-  const [heightUnit, setHeightUnit] = useState('cm');
-  const [ledgerTab, setLedgerTab] = useState(LEDGER_TABS[0]);
-  const [selectVal, setSelectVal] = useState<SelectOption | undefined>(undefined);
-  const [regionVal, setRegionVal] = useState<SelectOption | undefined>(undefined);
+  const [plan, setPlan] = useState('pro');
+  const [weight, setWeight] = useState('kg');
+  const [height, setHeight] = useState('cm');
+  const [distance, setDistance] = useState('km');
+  const [accountTab, setAccountTab] = useState(ACCOUNT_TABS[0]);
+  const [language, setLanguage] = useState<SelectOption | undefined>(undefined);
+  const [country, setCountry] = useState<SelectOption | undefined>(undefined);
+  const [zone, setZone] = useState<SelectOption | undefined>({ value: 'Lisbon', label: 'Lisbon' });
   const colors = useIconColors();
   const insets = useSafeAreaInsets();
   const contentInsets = {
@@ -59,121 +134,186 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
   };
 
   return (
-    <View>
-      <Section
-        title="FAB"
-        subtitle="A floating action button only behaves like itself over a full screen"
-      >
-        <Button onPress={onOpenFabScreen}>
-          <ButtonText>Open the FAB screen</ButtonText>
-        </Button>
+    <Sections>
+      <Section title="Units" subtitle="A short, exclusive choice: segmented controls">
+        <Card>
+          <CardContent className="gap-5">
+            <Labelled label="Weight">
+              <SegmentedControl
+                value={weight}
+                onValueChange={setWeight}
+                wrap={false}
+                accessibilityLabel="Weight"
+              >
+                <SegmentedControlItem value="kg">
+                  <SegmentedControlItemText>kg</SegmentedControlItemText>
+                </SegmentedControlItem>
+                <SegmentedControlItem value="lbs">
+                  <SegmentedControlItemText>lbs</SegmentedControlItemText>
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </Labelled>
+            <Labelled label="Height">
+              <SegmentedControl
+                value={height}
+                onValueChange={setHeight}
+                wrap={false}
+                accessibilityLabel="Height"
+              >
+                <SegmentedControlItem value="cm">
+                  <SegmentedControlItemText>cm</SegmentedControlItemText>
+                </SegmentedControlItem>
+                <SegmentedControlItem value="in">
+                  <SegmentedControlItemText>in</SegmentedControlItemText>
+                </SegmentedControlItem>
+                <SegmentedControlItem value="ft">
+                  <SegmentedControlItemText>ft</SegmentedControlItemText>
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </Labelled>
+            <Labelled label="Distance">
+              <SegmentedControl
+                variant="pill"
+                accessibilityLabel="Distance"
+                value={distance}
+                onValueChange={setDistance}
+                wrap={false}
+              >
+                <SegmentedControlItem value="km">
+                  <SegmentedControlItemText>Kilometres</SegmentedControlItemText>
+                </SegmentedControlItem>
+                <SegmentedControlItem value="mi">
+                  <SegmentedControlItemText>Miles</SegmentedControlItemText>
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </Labelled>
+          </CardContent>
+        </Card>
       </Section>
-      <Section title="Selection" subtitle="SegmentedControl, radios, selects, and toggles">
-        <SegmentedControl value={massUnit} onValueChange={setMassUnit} wrap={false}>
-          <SegmentedControlItem value="kg">
-            <SegmentedControlItemText>kg</SegmentedControlItemText>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="lbs">
-            <SegmentedControlItemText>lbs</SegmentedControlItemText>
-          </SegmentedControlItem>
-        </SegmentedControl>
-        <SegmentedControl value={heightUnit} onValueChange={setHeightUnit} wrap={false}>
-          <SegmentedControlItem value="cm">
-            <SegmentedControlItemText>Centimeters</SegmentedControlItemText>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="in">
-            <SegmentedControlItemText>Inches</SegmentedControlItemText>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="ft">
-            <SegmentedControlItemText>Feet</SegmentedControlItemText>
-          </SegmentedControlItem>
-        </SegmentedControl>
-        <View>
-          <Text className="mb-2 text-sm text-muted-foreground">Pill variant</Text>
-          <SegmentedControl
-            variant="pill"
-            value={massUnit}
-            onValueChange={setMassUnit}
-            wrap={false}
-          >
-            <SegmentedControlItem value="kg">
-              <SegmentedControlItemText>kg</SegmentedControlItemText>
+
+      <Section
+        title="Language and country"
+        subtitle="A long list opens as a sheet on a phone, with search past twelve options"
+      >
+        <Card>
+          <CardContent className="gap-5">
+            <Labelled label="Language">
+              <Select
+                value={language}
+                onValueChange={(option) => {
+                  triggerHaptic('selection');
+                  setLanguage(option);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose a language" />
+                </SelectTrigger>
+                <SelectContent insets={contentInsets} className="w-full">
+                  {LANGUAGES.map((item) => (
+                    <SelectItem key={item.value} label={item.label} value={item.value} />
+                  ))}
+                </SelectContent>
+              </Select>
+            </Labelled>
+            <Labelled label="Country">
+              <Select
+                value={country}
+                onValueChange={(option) => {
+                  triggerHaptic('selection');
+                  setCountry(option);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose a country" />
+                </SelectTrigger>
+                <SelectContent className="w-full" label="Country">
+                  {COUNTRIES.map((name) => (
+                    <SelectItem key={name} label={name} value={name} />
+                  ))}
+                </SelectContent>
+              </Select>
+            </Labelled>
+            <Labelled label="Time zone">
+              <Select value={zone} onValueChange={setZone}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose a time zone" />
+                </SelectTrigger>
+                <SelectContent className="w-full" label="Time zone">
+                  {TIME_ZONES.map(({ region, zones }, index) => (
+                    <React.Fragment key={region}>
+                      {index > 0 ? <SelectSeparator /> : null}
+                      <SelectGroup>
+                        <SelectLabel>{region}</SelectLabel>
+                        {zones.map((name) => (
+                          <SelectItem key={name} label={name} value={name} />
+                        ))}
+                      </SelectGroup>
+                    </React.Fragment>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Labelled>
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section title="Plan" subtitle="One of several, each with a line of detail: a radio group">
+        <Card>
+          <CardContent>
+            <RadioGroup value={plan} onValueChange={setPlan} accessibilityLabel="Plan">
+              <RadioGroupItem value="free" label="Free" description="Up to three projects" />
+              <RadioGroupItem
+                value="pro"
+                label="Pro"
+                description="$8 a month, unlimited projects"
+              />
+              <RadioGroupItem value="team" label="Team" description="$24 a month for five seats" />
+            </RadioGroup>
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section title="Account" subtitle="Tabs that scroll sideways when their labels do not fit">
+        <SegmentedControl
+          value={accountTab}
+          onValueChange={setAccountTab}
+          wrap="scroll"
+          accessibilityLabel="Account sections"
+        >
+          {ACCOUNT_TABS.map((tab) => (
+            <SegmentedControlItem key={tab} value={tab}>
+              <SegmentedControlItemText>{tab}</SegmentedControlItemText>
             </SegmentedControlItem>
-            <SegmentedControlItem value="lbs">
-              <SegmentedControlItemText>lbs</SegmentedControlItemText>
-            </SegmentedControlItem>
-          </SegmentedControl>
-        </View>
-        <View>
-          <Text className="mb-2 text-sm text-muted-foreground">
-            Scrolls sideways when the labels do not fit
-          </Text>
-          <SegmentedControl value={ledgerTab} onValueChange={setLedgerTab} wrap="scroll">
-            {LEDGER_TABS.map((tab) => (
-              <SegmentedControlItem key={tab} value={tab}>
-                <SegmentedControlItemText>{tab}</SegmentedControlItemText>
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-        </View>
-        <RadioGroup value={radioVal} onValueChange={setRadioVal}>
-          <RadioGroupItem value="option-1" label="Free plan" />
-          <RadioGroupItem value="option-2" label="Pro plan" description="Billed monthly" />
-        </RadioGroup>
-        <Select value={selectVal} onValueChange={(opt) => setSelectVal(opt)}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a framework" />
-          </SelectTrigger>
-          <SelectContent insets={contentInsets} className="w-full">
-            <SelectItem label="React Native" value="rn">
-              <SelectItemIcon>
-                <Feather name="smartphone" size={16} color={colors.foreground} />
-              </SelectItemIcon>
-            </SelectItem>
-            <SelectItem label="Flutter" value="flutter">
-              <SelectItemIcon>
-                <Feather name="zap" size={16} color={colors.foreground} />
-              </SelectItemIcon>
-            </SelectItem>
-            <SelectItem label="SwiftUI" value="swift">
-              <SelectItemIcon>
-                <Feather name="box" size={16} color={colors.foreground} />
-              </SelectItemIcon>
-            </SelectItem>
-            <SelectItem label="React Native for desktop and embedded devices" value="rn-extended">
-              <SelectItemIcon>
-                <Feather name="monitor" size={16} color={colors.foreground} />
-              </SelectItemIcon>
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={regionVal} onValueChange={(opt) => setRegionVal(opt)}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a region (long list)" />
-          </SelectTrigger>
-          <SelectContent className="w-full">
-            {LONG_REGIONS.map((region) => (
-              <SelectItem key={region} label={region} value={region} />
-            ))}
-          </SelectContent>
-        </Select>
-        <View className="flex-row flex-wrap gap-4">
-          <Toggle>
-            <ToggleText>Bold</ToggleText>
+          ))}
+        </SegmentedControl>
+      </Section>
+
+      <Section title="Formatting" subtitle="A toggle, and a group where one choice is on">
+        <View className="flex-row flex-wrap items-center gap-3">
+          <Toggle accessibilityLabel="Bold">
+            {({ color }) => <Feather name="bold" size={16} color={color} />}
           </Toggle>
-          <ToggleGroup type="single">
-            <ToggleGroupItem value="left">
-              <ToggleGroupItemText>L</ToggleGroupItemText>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="center">
-              <ToggleGroupItemText>C</ToggleGroupItemText>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="right">
-              <ToggleGroupItemText>R</ToggleGroupItemText>
-            </ToggleGroupItem>
+          <Toggle variant="outline" defaultPressed>
+            <ToggleText>Spell check</ToggleText>
+          </Toggle>
+          <ToggleGroup type="single" defaultValue="left" accessibilityLabel="Text alignment">
+            {(
+              [
+                ['left', 'align-left', 'Align left'],
+                ['center', 'align-center', 'Align centre'],
+                ['right', 'align-right', 'Align right'],
+              ] as const
+            ).map(([value, icon, label]) => (
+              <ToggleGroupItem key={value} value={value} accessibilityLabel={label}>
+                {/* A function, so the icon turns light with the item's text on the accent. */}
+                {({ color }) => <Feather name={icon} size={16} color={color} />}
+              </ToggleGroupItem>
+            ))}
           </ToggleGroup>
         </View>
-        {/* Chips that wrap: a single-choice group with `flex-wrap`. */}
+      </Section>
+
+      <Section title="Currency" subtitle="Chips that wrap: a single-choice group">
         <ToggleGroup
           type="single"
           variant="outline"
@@ -190,56 +330,83 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
         </ToggleGroup>
       </Section>
 
-      <Section title="Data Row" subtitle="Reusable left/center/right rows with narrow-width safety">
-        <View className="rounded-xl border border-border p-3 gap-2">
-          {/* With `onPress` the row is one button: role, pressed state and focus ring. */}
-          <DataRow
-            className="border-b border-border px-1 pb-3"
-            onPress={() => triggerHaptic('light')}
-          >
-            <DataRowLeft>
-              <Avatar size="sm">
-                <AvatarFallback>AL</AvatarFallback>
-              </Avatar>
-            </DataRowLeft>
-            <DataRowCenter>
-              <DataRowLabel>Alex Lee</DataRowLabel>
-              <DataRowDescription>Lead Product Designer</DataRowDescription>
-            </DataRowCenter>
-            <DataRowRight>
-              <DataRowValue>Owner</DataRowValue>
-            </DataRowRight>
-          </DataRow>
-          {/* `disabled` keeps it a button but stops it firing — for a row whose action is busy. */}
-          <DataRow className="border-b border-border px-1 pb-3" onPress={() => {}} disabled>
-            <DataRowCenter>
-              <DataRowLabel>Export history</DataRowLabel>
-              <DataRowDescription>Preparing the file…</DataRowDescription>
-            </DataRowCenter>
-          </DataRow>
-          <View className="w-64">
-            <DataRow size="compact" className="px-1">
+      <Section title="Team" subtitle="Rows with a leading mark, a label and a value">
+        <Card>
+          <CardContent className="gap-1">
+            {/* With `onPress` the row is one button: role, pressed state and focus ring. */}
+            <DataRow className="border-b border-border py-3" onPress={() => triggerHaptic('light')}>
+              <DataRowLeft>
+                <Avatar size="sm">
+                  <AvatarFallback>AL</AvatarFallback>
+                </Avatar>
+              </DataRowLeft>
+              <DataRowCenter>
+                <DataRowLabel>Alex Lee</DataRowLabel>
+                <DataRowDescription>Lead product designer</DataRowDescription>
+              </DataRowCenter>
+              <DataRowRight>
+                <DataRowValue>Owner</DataRowValue>
+              </DataRowRight>
+            </DataRow>
+            {/* `disabled` keeps it a button but stops it firing: a row whose action is busy. */}
+            <DataRow className="border-b border-border py-3" onPress={() => {}} disabled>
+              <DataRowLeft>
+                <Feather name="download" size={16} color={colors.muted} />
+              </DataRowLeft>
+              <DataRowCenter>
+                <DataRowLabel>Export history</DataRowLabel>
+                <DataRowDescription>Preparing the file…</DataRowDescription>
+              </DataRowCenter>
+              <DataRowRight>
+                <Spinner size="sm" accessibilityLabel="Preparing the export" />
+              </DataRowRight>
+            </DataRow>
+            <DataRow size="compact" className="py-3">
               <DataRowLeft>
                 <Feather name="activity" size={16} color={colors.muted} />
               </DataRowLeft>
               <DataRowCenter>
-                <DataRowLabel>Average Session Duration</DataRowLabel>
+                <DataRowLabel>Average session</DataRowLabel>
                 <DataRowDescription>
-                  This label truncates safely on narrow screens.
+                  Across web, phone and tablet sessions in the last thirty days
                 </DataRowDescription>
               </DataRowCenter>
               <DataRowRight>
                 <DataRowValue>12m 48s</DataRowValue>
               </DataRowRight>
             </DataRow>
-          </View>
-        </View>
+          </CardContent>
+        </Card>
       </Section>
 
-      <Section title="OTP Input" subtitle="Verification code entry with auto-focus and paste">
+      <Section title="Verification code" subtitle="Auto-advance, paste, and a masked PIN">
         <OTPInputDemo />
       </Section>
-    </View>
+
+      <Section
+        title="Floating action button"
+        subtitle="It floats over a full screen, so it opens in one"
+      >
+        <Button onPress={onOpenFabScreen} className="self-start">
+          <ButtonText>Open the full screen</ButtonText>
+        </Button>
+      </Section>
+
+      <Section title="Studio digest" subtitle="Customize when it arrives and what you read.">
+        <DigestPreferences />
+      </Section>
+
+      <Section
+        title="Studio membership"
+        subtitle="Choose a plan, how it renews, and what it covers."
+      >
+        <StudioMembership />
+      </Section>
+
+      <Section title="Class finder" subtitle="How far to travel, and what a class may cost.">
+        <ClassFilters />
+      </Section>
+    </Sections>
   );
 }
 

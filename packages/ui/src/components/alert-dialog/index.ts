@@ -18,4 +18,5 @@ export {
   type AlertDialogActionProps,
   type AlertDialogCancelProps,
   type AlertDialogPresentation,
+  type AlertDialogActionVariant,
 } from './alert-dialog';

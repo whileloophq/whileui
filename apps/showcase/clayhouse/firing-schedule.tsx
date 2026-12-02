@@ -28,17 +28,21 @@ export function FiringSchedule({ stageIndex }: { stageIndex: number }) {
               />
               <View className="flex-1">
                 <Text
+                  size="base"
                   className={cn(
-                    'text-base font-semibold',
+                    'font-semibold',
                     done ? 'text-muted-foreground' : 'text-foreground'
                   )}
                 >
                   {stage.label}
                 </Text>
-                <Text className="text-sm text-muted-foreground">{stage.detail}</Text>
+                <Text size="sm" className="text-muted-foreground">
+                  {stage.detail}
+                </Text>
               </View>
               <Text
-                className={cn('text-xs', current ? 'text-primary' : 'text-muted-foreground')}
+                size="xs"
+                className={cn('', current ? 'text-primary' : 'text-muted-foreground')}
                 style={mono}
               >
                 {stage.from === 0 ? 'START' : formatTemp(stage.from)}

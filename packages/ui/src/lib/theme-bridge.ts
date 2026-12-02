@@ -1,5 +1,8 @@
 import { createElement, useCallback, useEffect, useMemo, useReducer } from 'react';
+import { useColorScheme } from 'react-native';
 import { Uniwind, useUniwind } from 'uniwind';
+import { colorSchemeOf, type ColorScheme } from '../core/color-scheme';
+import { settle } from './pending-action';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -10,15 +13,28 @@ export interface ThemeBridgeAdapter {
   saveThemeMode: (mode: ThemeMode) => MaybePromise<void>;
 }
 
+/**
+ * The Uniwind theme to show for each scheme, for an app whose themes are named
+ * (`paper-light`, `paper-dark`) rather than the built-in `light` and `dark`.
+ */
+export type NamedThemes = Record<ColorScheme, string>;
+
 export interface ThemeBridgeProps {
   mode?: ThemeMode;
   initialMode?: ThemeMode;
   adapter?: ThemeBridgeAdapter;
+  /**
+   * Named themes to show instead of the built-in `light` and `dark`. In `system` mode the
+   * bridge follows the device's scheme. Change it to switch looks.
+   */
+  themes?: NamedThemes;
 }
 
 export interface UseThemeBridgeOptions {
   initialMode?: ThemeMode;
   adapter?: ThemeBridgeAdapter;
+  /** Named themes to show instead of the built-in `light` and `dark`; see `ThemeBridgeProps`. */
+  themes?: NamedThemes;
 }
 
 export interface UseThemeBridgeResult {
@@ -96,8 +112,23 @@ function themeBridgeReducer(state: ThemeBridgeState, action: ThemeBridgeAction):
   return { ...state, status: 'ready', mode: action.mode };
 }
 
-export function applyThemeMode(mode: ThemeMode) {
-  (Uniwind.setTheme as (theme: ThemeMode) => void)(mode);
+/**
+ * Shows the theme for a mode. With named themes, `system` resolves against `deviceScheme`
+ * here, because Uniwind's own `system` only knows the built-in `light` and `dark`.
+ */
+export function applyThemeMode(
+  mode: ThemeMode,
+  themes?: NamedThemes,
+  deviceScheme: ColorScheme = 'light'
+) {
+  const target = themes ? themes[mode === 'system' ? deviceScheme : mode] : mode;
+  // The generated type lists only the built-in themes until Metro has seen the app's CSS.
+  (Uniwind.setTheme as (theme: string) => void)(target);
+}
+
+/** The device's scheme, for resolving `system` against named themes. */
+function useDeviceScheme(): ColorScheme {
+  return useColorScheme() === 'dark' ? 'dark' : 'light';
 }
 
 export async function resolveThemeMode(
@@ -124,11 +155,21 @@ export async function syncThemeMode(mode: ThemeMode, adapter?: ThemeBridgeAdapte
   return mode;
 }
 
+// Storage that cannot save, a full disk or a locked keychain, costs the choice next launch,
+// not this one: the mode on screen stands, and the failure is not thrown at the app.
+function saveQuietly(adapter: ThemeBridgeAdapter, mode: ThemeMode) {
+  settle(() => adapter.saveThemeMode(mode));
+}
+
 export function useThemeBridge({
   initialMode = 'system',
   adapter,
+  themes,
 }: UseThemeBridgeOptions = {}): UseThemeBridgeResult {
   const { theme } = useUniwind();
+  const device = useDeviceScheme();
+  const light = themes?.light;
+  const dark = themes?.dark;
   const [state, dispatch] = useReducer(themeBridgeReducer, {
     status: adapter ? 'hydrating' : 'ready',
     mode: initialMode,
@@ -174,11 +215,15 @@ export function useThemeBridge({
       return;
     }
 
-    applyThemeMode(state.mode);
-    if (adapter) {
-      void adapter.saveThemeMode(state.mode);
+    applyThemeMode(state.mode, light && dark ? { light, dark } : undefined, device);
+  }, [adapter, initialMode, state, light, dark, device]);
+
+  // Saved apart from showing it: a new look or a device switch is not a new choice.
+  useEffect(() => {
+    if (state.status === 'ready' && state.adapter === adapter && adapter) {
+      saveQuietly(adapter, state.mode);
     }
-  }, [adapter, initialMode, state]);
+  }, [adapter, state]);
 
   const setMode = useCallback((mode: ThemeMode) => {
     dispatch({ type: 'select', mode });
@@ -187,7 +232,7 @@ export function useThemeBridge({
   const cycleMode = useCallback(() => dispatch({ type: 'cycle' }), []);
 
   const toggleTheme = useCallback(
-    () => dispatch({ type: 'select', mode: theme === 'light' ? 'dark' : 'light' }),
+    () => dispatch({ type: 'select', mode: colorSchemeOf(theme) === 'light' ? 'dark' : 'light' }),
     [theme]
   );
 
@@ -206,12 +251,22 @@ export function useThemeBridge({
 function ControlledThemeBridge({
   mode,
   adapter,
+  themes,
 }: {
   mode: ThemeMode;
   adapter?: ThemeBridgeAdapter;
+  themes?: NamedThemes;
 }) {
+  const device = useDeviceScheme();
+  const light = themes?.light;
+  const dark = themes?.dark;
+
   useEffect(() => {
-    void syncThemeMode(mode, adapter);
+    applyThemeMode(mode, light && dark ? { light, dark } : undefined, device);
+  }, [mode, light, dark, device]);
+
+  useEffect(() => {
+    if (adapter) saveQuietly(adapter, mode);
   }, [adapter, mode]);
 
   return null;
@@ -220,13 +275,14 @@ function ControlledThemeBridge({
 function UncontrolledThemeBridge({
   initialMode,
   adapter,
-}: Pick<ThemeBridgeProps, 'initialMode' | 'adapter'>) {
-  useThemeBridge({ initialMode, adapter });
+  themes,
+}: Pick<ThemeBridgeProps, 'initialMode' | 'adapter' | 'themes'>) {
+  useThemeBridge({ initialMode, adapter, themes });
   return null;
 }
 
-export function ThemeBridge({ mode, initialMode = 'system', adapter }: ThemeBridgeProps) {
+export function ThemeBridge({ mode, initialMode = 'system', adapter, themes }: ThemeBridgeProps) {
   return mode === undefined
-    ? createElement(UncontrolledThemeBridge, { initialMode, adapter })
-    : createElement(ControlledThemeBridge, { mode, adapter });
+    ? createElement(UncontrolledThemeBridge, { initialMode, adapter, themes })
+    : createElement(ControlledThemeBridge, { mode, adapter, themes });
 }

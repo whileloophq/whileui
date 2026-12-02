@@ -6,6 +6,12 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import {
+  AgentChoicesProvider,
+  agentNameOf,
+  useAgentChoice,
+  useAgentChoiceGroup,
+} from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { Pressable, type PressableProps } from '../pressable';
@@ -88,11 +94,19 @@ function Accordion({
     () => ({ type, value, onValueChange, collapsible }),
     [collapsible, onValueChange, type, value]
   );
+  // `toggle`, as a press on a header does: opens it, or closes it when it may close.
+  const choices = useAgentChoiceGroup({
+    kind: 'accordion',
+    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    value,
+    multiple: true,
+    choose: onValueChange,
+  });
 
   return (
     <AccordionContext.Provider value={contextValue}>
       <View className={cn('w-full', className)} {...props}>
-        {children}
+        <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
       </View>
     </AccordionContext.Provider>
   );
@@ -120,6 +134,11 @@ function AccordionTrigger({
 }: AccordionTriggerProps) {
   const { onValueChange } = useContext(AccordionContext);
   const { value, isOpen } = useContext(AccordionItemContext);
+  useAgentChoice({
+    id: value,
+    label: agentNameOf({ ...props, children }),
+    disabled: Boolean(props.disabled),
+  });
 
   // Says whether its panel is open; without `aria-expanded` nothing told a screen reader.
   // The pattern also wraps each header in a heading, but its level belongs to the page,

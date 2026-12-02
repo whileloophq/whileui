@@ -1,6 +1,11 @@
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen, userEvent } from '../../test/render';
-import { SegmentedControl, SegmentedControlItem } from './segmented-control';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlItemText,
+} from './segmented-control';
 
 function Segments({
   value,
@@ -105,5 +110,51 @@ describe('SegmentedControl', () => {
 
     await result.rerender(tabs(false));
     expect(scrollViewAround('Payments')).toBeUndefined();
+  });
+
+  it("lets a caller style override a segment's token geometry and fill", async () => {
+    await render(
+      <SegmentedControl defaultValue="day" variant="pill">
+        <SegmentedControlItem value="day" style={{ borderRadius: 8, minHeight: 60 }}>
+          Day
+        </SegmentedControlItem>
+        <SegmentedControlItem value="week">Week</SegmentedControlItem>
+      </SegmentedControl>
+    );
+    const style = StyleSheet.flatten(screen.getByRole('radio', { name: 'Day' }).props.style);
+    expect(style).toMatchObject({ borderRadius: 8, minHeight: 60 });
+    const untouched = StyleSheet.flatten(screen.getByRole('radio', { name: 'Week' }).props.style);
+    expect(untouched.borderRadius).toBe(999);
+  });
+});
+
+/** An unnamed group is not an accessibility element, so walk up to it from a member. */
+function groupAround(member: ReturnType<typeof screen.getByRole>, role: string) {
+  let node = member.parent;
+  while (node && node.props.role !== role) node = node.parent;
+  return node!;
+}
+
+// A caller's class beats the value the component sets inline from its tokens. Uniwind
+// applies inline style after className, so the inline value is left out where a class sets
+// the same property; kept, it would beat `rounded-full` with no error.
+describe('SegmentedControl classes', () => {
+  it("lets classes replace the track fill, a segment's fill and radius, and its type size", async () => {
+    await render(
+      <SegmentedControl defaultValue="one" className="bg-cream">
+        <SegmentedControlItem value="one" className="rounded-full bg-forest">
+          <SegmentedControlItemText className="text-[17px]">One way</SegmentedControlItemText>
+        </SegmentedControlItem>
+        <SegmentedControlItem value="round">Round trip</SegmentedControlItem>
+      </SegmentedControl>
+    );
+    const segment = StyleSheet.flatten(screen.getByRole('radio', { name: 'One way' }).props.style);
+    expect(segment.backgroundColor).toBeUndefined();
+    expect(segment.borderRadius).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByText('One way').props.style).fontSize).toBeUndefined();
+    const track = StyleSheet.flatten(
+      groupAround(screen.getByRole('radio', { name: 'One way' }), 'radiogroup').props.style
+    );
+    expect(track.backgroundColor).toBeUndefined();
   });
 });

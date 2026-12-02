@@ -3,7 +3,7 @@
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
 import { View, type ViewProps } from 'react-native';
-import { Text, cn } from '@thewhileloop/whileui';
+import { Card, Text, cn } from '@thewhileloop/whileui';
 
 export interface SettingsSectionProps extends ViewProps {
   title?: string;
@@ -27,7 +27,9 @@ export function SettingsSection({
       {description && (
         <Text className="mb-2 px-4 text-sm text-muted-foreground">{description}</Text>
       )}
-      <View className="overflow-hidden rounded-xl bg-card">{children}</View>
+      <Card flush shadow="none">
+        {children}
+      </Card>
     </View>
   );
 }

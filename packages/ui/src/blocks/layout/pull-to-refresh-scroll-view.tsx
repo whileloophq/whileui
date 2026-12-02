@@ -2,6 +2,7 @@ import { RefreshControl, type ScrollViewProps } from 'react-native';
 import { useThemeColors } from '../../lib/theme-colors';
 import { cn } from '../../lib/cn';
 import { KeyboardAwareScrollView } from './keyboard-aware-scroll-view';
+import { settle } from '../../lib/pending-action';
 
 const REFRESH_ACTION = 'refresh';
 
@@ -9,9 +10,8 @@ export interface PullToRefreshScrollViewProps extends Omit<ScrollViewProps, 'ref
   /** Whether refresh is in progress. */
   refreshing: boolean;
   /**
-   * Refreshing is almost always async, so the signature says so. Nothing here awaits it —
-   * the spinner is driven by `refreshing`, which the owner controls — so a handler that
-   * can reject must catch its own errors.
+   * Called on a pull, or the Refresh accessibility action. The spinner follows
+   * `refreshing`, which you control. A rejection is caught; show why it failed yourself.
    */
   onRefresh: () => void | Promise<void>;
   /** Override tint/colors. Defaults to theme primary. */
@@ -47,7 +47,7 @@ export function PullToRefreshScrollView({
   ];
   const handleAccessibilityAction: ScrollViewProps['onAccessibilityAction'] = (event) => {
     if (event.nativeEvent.actionName === REFRESH_ACTION) {
-      if (!refreshing) void onRefresh();
+      if (!refreshing) settle(onRefresh);
       return;
     }
     onAccessibilityAction?.(event);
@@ -63,7 +63,7 @@ export function PullToRefreshScrollView({
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={() => void onRefresh()}
+          onRefresh={() => settle(onRefresh)}
           tintColor={tintColor}
           colors={[tintColor]}
         />

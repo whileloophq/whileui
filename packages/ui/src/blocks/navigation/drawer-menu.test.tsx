@@ -64,13 +64,19 @@ describe('DrawerMenu', () => {
 
   it('exits towards the leading edge, which is the right in RTL', async () => {
     jest.useFakeTimers();
+    // The mocked style is read at render, and opening and closing set the progress in an
+    // effect after it, so one more render shows where each animation is heading.
     const ltr = await render(<DrawerMenu open onOpenChange={jest.fn()} sections={sections} />);
+    await ltr.rerender(<DrawerMenu open onOpenChange={jest.fn()} sections={sections} />);
+    expect(panelTranslateX(ltr)).toBe(0);
+    await ltr.rerender(<DrawerMenu open={false} onOpenChange={jest.fn()} sections={sections} />);
     await ltr.rerender(<DrawerMenu open={false} onOpenChange={jest.fn()} sections={sections} />);
     expect(panelTranslateX(ltr)).toBeLessThan(0);
     await ltr.unmount();
 
     jest.replaceProperty(I18nManager, 'isRTL', true);
     const rtl = await render(<DrawerMenu open onOpenChange={jest.fn()} sections={sections} />);
+    await rtl.rerender(<DrawerMenu open={false} onOpenChange={jest.fn()} sections={sections} />);
     await rtl.rerender(<DrawerMenu open={false} onOpenChange={jest.fn()} sections={sections} />);
     expect(panelTranslateX(rtl)).toBeGreaterThan(0);
   });

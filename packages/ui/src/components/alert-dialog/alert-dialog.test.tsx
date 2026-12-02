@@ -1,5 +1,7 @@
+import { Alert, Platform, StyleSheet } from 'react-native';
+import { FontProvider } from '../../lib/font-context';
 import React from 'react';
-import { render, screen, userEvent } from '../../test/render';
+import { render, screen, userEvent, waitFor } from '../../test/render';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -93,6 +95,48 @@ describe('AlertDialog', () => {
     expect(screen.queryByText('Delete this item?')).not.toBeOnTheScreen();
   });
 
+  it('styles a destructive confirming action with destructive theme tokens', async () => {
+    await render(
+      <AlertDialog defaultOpen>
+        <AlertDialogContent>
+          <AlertDialogTitle>Delete this item?</AlertDialogTitle>
+          <AlertDialogAction variant="destructive">Delete forever</AlertDialogAction>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+
+    const action = screen.getByRole('button', { name: 'Delete forever' });
+    expect(action.props.className).toContain('bg-destructive');
+    expect(screen.getByText('Delete forever').props.className).toContain(
+      'text-destructive-foreground'
+    );
+  });
+
+  it('keeps a default native confirmation non-destructive', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    const nativeAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    try {
+      await render(
+        <AlertDialog defaultOpen>
+          <AlertDialogContent presentation="native">
+            <AlertDialogTitle>Apply these changes?</AlertDialogTitle>
+            <AlertDialogDescription>The new settings take effect now.</AlertDialogDescription>
+            <AlertDialogCancel>Not now</AlertDialogCancel>
+            <AlertDialogAction>Apply</AlertDialogAction>
+          </AlertDialogContent>
+        </AlertDialog>
+      );
+
+      await waitFor(() => expect(nativeAlert).toHaveBeenCalledTimes(1));
+      expect(nativeAlert.mock.calls[0]?.[2]?.[1]?.style).toBe('default');
+    } finally {
+      Platform.OS = original;
+      nativeAlert.mockRestore();
+    }
+  });
+
   // Regression: neither control set an `accessibilityRole`, so both buttons in a
   // destructive confirmation announced as plain views.
   //
@@ -113,5 +157,28 @@ describe('AlertDialog', () => {
   it('marks its title as a header so assistive technology can land on it', async () => {
     await render(<Example open />);
     expect(screen.getByRole('header')).toHaveTextContent('Delete this item?');
+  });
+});
+
+describe('AlertDialog font', () => {
+  // These parts rendered React Native's own Text, which reads nothing from FontProvider, so
+  // under an app font the dialog's words fell back to the system face on every platform.
+  it('sets its title, description and text buttons in the app font', async () => {
+    await render(
+      <FontProvider
+        value={{
+          'font-normal': 'Brand_400Regular',
+          'font-medium': 'Brand_500Medium',
+          'font-semibold': 'Brand_600SemiBold',
+        }}
+      >
+        <Example open />
+      </FontProvider>
+    );
+    const family = (text: string) =>
+      StyleSheet.flatten(screen.getByText(text).props.style).fontFamily;
+    expect(family('Delete this item?')).toBe('Brand_600SemiBold');
+    expect(family('This cannot be undone.')).toBe('Brand_400Regular');
+    expect(family('Keep')).toBe('Brand_500Medium');
   });
 });

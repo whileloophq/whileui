@@ -1,4 +1,5 @@
 import { AccessibilityInfo, Text } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 import { ReduceMotion } from 'react-native-reanimated';
 import { render as rntlRender } from '@testing-library/react-native';
 import { act, render, screen } from '../test/render';
@@ -132,6 +133,19 @@ describe('MotionProvider', () => {
       animationsEnabled: true,
       durations: { fast: 140, normal: 200, slow: 280 },
       reanimatedReduceMotion: ReduceMotion.System,
+    });
+  });
+
+  it('follows the system setting at startup without a provider', async () => {
+    // Reanimated reads the setting once when the app starts; without a provider that is
+    // the policy, so a component's own animation stops for someone who asked for less.
+    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+    await rntlRender(<PolicyProbe />);
+
+    expect(JSON.parse(screen.getByTestId('policy').props.children as string)).toMatchObject({
+      mode: 'system',
+      reduceMotion: true,
+      animationsEnabled: true,
     });
   });
 

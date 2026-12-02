@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text as RNText, type TextInstance, type TextProps as RNTextProps } from 'react-native';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useResolveFontFamily } from '../../lib/font-context';
 import { useTypography, type TypographyRole } from '../../lib/recipes';
@@ -59,7 +60,9 @@ const SIZE_ROLES: Record<NonNullable<TextProps['size']>, TypographyRole> = {
   lg: 'emphasis',
   xl: 'title',
   '2xl': 'headline',
-  '3xl': 'headline',
+  // The scale has no step between headline and display, so 3xl is display rather than a
+  // second name for 2xl.
+  '3xl': 'display',
 };
 
 const Text: ForwardRefComponent<TextInstance, TextProps> = React.forwardRef(
@@ -76,7 +79,11 @@ const Text: ForwardRefComponent<TextInstance, TextProps> = React.forwardRef(
         accessibilityRole={
           accessibilityRole ?? (effectiveVariant === 'heading' ? 'header' : undefined)
         }
-        style={[variant || size ? semanticStyle : undefined, font?.style, style]}
+        style={[
+          variant || size ? withoutClassOverrides(semanticStyle, className) : undefined,
+          font?.style,
+          style,
+        ]}
         {...props}
       />
     );

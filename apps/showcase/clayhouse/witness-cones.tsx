@@ -54,7 +54,11 @@ function Cone({ label, bendsAt, temp }: { label: string; bendsAt: number; temp: 
         />
         <View className="h-1 w-9 rounded-sm bg-foreground/20" />
       </View>
-      <Text className={cn('text-xs', down ? 'text-primary' : 'text-muted-foreground')} style={mono}>
+      <Text
+        size="xs"
+        className={cn('', down ? 'text-primary' : 'text-muted-foreground')}
+        style={mono}
+      >
         {label}
       </Text>
     </View>

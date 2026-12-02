@@ -1,0 +1,111 @@
+appId: dev.whileloop.showcase
+name: A sheet follows a pull down, closes past a third, and lets its list scroll first
+---
+# Drag-to-dismiss is a feel no unit test proves: the pan runs on the UI thread and hands
+# off with the native scroll view. Slow swipes, so a release is a drag and not a flick.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+
+- tapOn:
+    text: '.*Open menu.*'
+- scrollUntilVisible:
+    element:
+      text: '.*Layout.*'
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: '.*Layout.*'
+# Scroll by the button's text: searching by its id stopped short of it in about half
+# the runs, with the button already at the bottom edge.
+- scrollUntilVisible:
+    element:
+      text: 'Open Sheet'
+    direction: DOWN
+# Not centred: centring scrolls with momentum and left the button under the header.
+- waitForAnimationToEnd
+
+# A short pull on the header springs back. The half-height sheet's top edge sits at
+# about 61% of the screen; the header row is just below it.
+- tapOn:
+    id: 'open-sheet-test'
+- assertVisible: 'Settings'
+- swipe:
+    start: '50%, 66%'
+    end: '50%, 72%'
+    duration: 800
+- assertVisible: 'Settings'
+- assertVisible: 'Cancel'
+
+# A long pull on the header closes it.
+# Pulls end above 93%: iOS's home-indicator zone at the bottom edge can take a touch.
+- swipe:
+    start: '50%, 66%'
+    end: '50%, 92%'
+    duration: 900
+- extendedWaitUntil:
+    notVisible: 'Settings'
+    timeout: 5000
+
+# With the list scrolled down, a pull in the list scrolls it back before the sheet moves.
+- tapOn:
+    id: 'open-sheet-test'
+- assertVisible: 'Settings'
+- swipe:
+    start: '50%, 85%'
+    end: '50%, 62%'
+    duration: 800
+- swipe:
+    start: '50%, 85%'
+    end: '50%, 62%'
+    duration: 800
+- assertVisible: 'End of sheet content'
+# Short pulls scroll the list back to its top. Each is shorter than the close distance,
+# so the sheet stays open whether a pull lands on the list or, at the top, on the sheet.
+- repeat:
+    times: 5
+    commands:
+      - swipe:
+          start: '50%, 74%'
+          end: '50%, 80%'
+          duration: 800
+      - assertVisible: 'Settings'
+
+# At the top of the list, a long pull from the list takes the sheet with it.
+- swipe:
+    start: '50%, 72%'
+    end: '50%, 92%'
+    duration: 1000
+- extendedWaitUntil:
+    notVisible: 'Settings'
+    timeout: 5000
+
+# The Select sheet is built the same way.
+- tapOn:
+    text: '.*Open menu.*'
+- scrollUntilVisible:
+    element:
+      text: '.*Controls.*'
+    direction: UP
+    centerElement: true
+- tapOn:
+    text: '.*Controls.*'
+- scrollUntilVisible:
+    element:
+      text: 'Choose a language'
+    direction: DOWN
+    # Not centred: centring scrolls with momentum and overshoots on this page.
+- waitForAnimationToEnd
+- tapOn: 'Choose a language'
+- assertVisible: 'Español'
+# From the grabber, at about 62% with six languages: a pull that starts on a row would
+# also be a press.
+- swipe:
+    start: '50%, 62%'
+    end: '50%, 92%'
+    duration: 900
+- extendedWaitUntil:
+    notVisible: 'Español'
+    timeout: 5000

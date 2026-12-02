@@ -1,9 +1,10 @@
 // What the agent-docs build refuses to ship. Pure functions over text, so each one is
 // tested directly (agent-docs-guards.test.mjs) instead of trusted.
+import { posix } from 'node:path';
 
 const word = (name) => new RegExp(`\\b${name}\\b`);
 
-/** README components the package (or the copy-paste templates) does not export. */
+/** Indexed components (docs/components.md) the package or the templates do not export. */
 export function findPhantomComponents(components, { packageExports, templateExports }) {
   return components
     .filter(
@@ -54,6 +55,17 @@ export function findUnnamedIconButtons(markdown) {
 }
 
 const REPO = 'https://github.com/whileloophq/whileui';
+/**
+ * A doc kept in a subfolder, with its relative links and image sources rewritten to be
+ * relative to the repo root, as the README's are. It can then be joined to the README and
+ * go through `prepareForAgents` like the rest.
+ */
+export function rebaseLinks(markdown, dir) {
+  const rebase = (href) => posix.normalize(posix.join(dir, href));
+  return markdown
+    .replace(/\]\((?!https?:|#|mailto:)([^)\s]+)\)/g, (_, href) => `](${rebase(href)})`)
+    .replace(/src="(?!https?:)([^"]+)"/g, (_, href) => `src="./${rebase(href)}"`);
+}
 
 /**
  * The README as an agent outside this repo should read it: the generator's table markers

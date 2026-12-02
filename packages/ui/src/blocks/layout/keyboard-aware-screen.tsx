@@ -1,5 +1,6 @@
 import { KeyboardAvoidingView, type KeyboardAvoidingViewProps } from 'react-native';
 import { cn } from '../../lib/cn';
+import { useKeyboardAvoider } from '../../lib/keyboard-lift';
 
 export interface KeyboardAwareScreenProps extends KeyboardAvoidingViewProps {
   /**
@@ -19,16 +20,22 @@ export interface KeyboardAwareScreenProps extends KeyboardAvoidingViewProps {
  * on iOS, but an absolutely positioned child ignores its parent's padding, and the dock
  * stayed under the keyboard. Android used to rely on the window shrinking for the
  * keyboard, which an edge-to-edge app no longer gets. Where the window does still
- * shrink, the measured overlap is zero, so the two never add up.
+ * shrink, the measured overlap is zero, so the two never add up. Inside a `Sheet` or
+ * `Dialog`, which lift themselves above the keyboard, it does nothing.
  */
 export function KeyboardAwareScreen({
   behavior = 'height',
   className,
+  enabled,
   ...props
 }: KeyboardAwareScreenProps) {
+  // Inside a Sheet or Dialog the surface already lifts itself; avoiding here too would
+  // count the keyboard twice.
+  const avoider = useKeyboardAvoider();
   return (
     <KeyboardAvoidingView
       behavior={behavior}
+      enabled={enabled ?? !avoider}
       className={cn('flex-1 bg-background', className)}
       {...props}
     />

@@ -15,7 +15,7 @@ test.describe('menus', () => {
   test('dropdown: keyboard opens it on the first item, arrows move, Enter chooses and closes', async ({
     page,
   }) => {
-    const trigger = page.getByRole('button', { name: 'Menu', exact: true });
+    const trigger = page.getByRole('button', { name: 'Workspace', exact: true });
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -38,7 +38,7 @@ test.describe('menus', () => {
   });
 
   test('dropdown: Escape closes it and returns focus to the trigger', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: 'Menu', exact: true });
+    const trigger = page.getByRole('button', { name: 'Workspace', exact: true });
     await trigger.click();
     await expect(page.getByRole('menu')).toBeVisible();
     await waitForAnimations(page);
@@ -49,7 +49,7 @@ test.describe('menus', () => {
   });
 
   test('context menu opens from the keyboard and from a right-click', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: 'Long press for context menu' });
+    const trigger = page.getByRole('button', { name: 'Are we still on for Friday?' });
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();

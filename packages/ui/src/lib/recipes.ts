@@ -1,5 +1,5 @@
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
-import { formatRgb, parse } from 'culori';
+import { Platform, type Insets, type TextStyle, type ViewStyle } from 'react-native';
+import { formatRgb, parseColor } from '../core/color';
 import { useThemeColors, type ThemeColors } from './theme-colors';
 import { useVisualTokens, type VisualTokens } from './visual-tokens';
 
@@ -10,7 +10,7 @@ import { useVisualTokens, type VisualTokens } from './visual-tokens';
  * restyle the package.
  */
 
-export type ControlSize = 'sm' | 'default' | 'lg' | 'icon';
+export type ControlSize = 'sm' | 'default' | 'lg' | 'icon' | 'icon-sm';
 export type SurfacePaddingSize = 'none' | 'sm' | 'default' | 'lg';
 export type ShadowTier = 'none' | 'sm' | 'md' | 'lg';
 export type TypographyRole =
@@ -35,6 +35,18 @@ export function controlRecipe(visual: VisualTokens, size: ControlSize = 'default
     };
   }
 
+  if (size === 'icon-sm') {
+    // An icon button inside a field or a dense row, such as a composer's send.
+    return {
+      minHeight: visual.controlHeightSm,
+      minWidth: visual.controlHeightSm,
+      width: visual.controlHeightSm,
+      borderRadius: visual.radiusMd,
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+    };
+  }
+
   if (size === 'icon') {
     return {
       minHeight: visual.controlHeightDefault,
@@ -52,6 +64,50 @@ export function controlRecipe(visual: VisualTokens, size: ControlSize = 'default
     paddingHorizontal: visual.controlPaddingXDefault,
     paddingVertical: visual.controlPaddingYDefault,
   };
+}
+
+/**
+ * The smallest touch target on a phone: Android's 48dp, which also clears iOS's 44pt
+ * (`docs/architecture.md` > Accessibility and input).
+ */
+export const TOUCH_MINIMUM = 48;
+
+function controlHeight(visual: VisualTokens, size: ControlSize): number {
+  if (size === 'sm' || size === 'icon-sm') return visual.controlHeightSm;
+  if (size === 'lg') return visual.controlHeightLg;
+  return visual.controlHeightDefault;
+}
+
+/**
+ * The `hitSlop` that brings a recipe-sized control to `TOUCH_MINIMUM` without changing
+ * how tall it looks. Every control under the minimum takes it from here, so no component
+ * has to remember the rule. An `icon` control is as wide as it is tall and gets slop on
+ * all four sides, as does `icon-sm`; the others are wider than the minimum and get it above and below.
+ * Undefined when the control is already tall enough. The web ignores `hitSlop`; there
+ * `Pressable` gives every control its 24px target.
+ */
+export function controlHitSlop(
+  visual: VisualTokens,
+  size: ControlSize = 'default'
+): Insets | undefined {
+  const height = controlHeight(visual, size);
+  const square = size === 'icon' || size === 'icon-sm';
+  return touchHitSlop(height, square ? height : undefined);
+}
+
+/**
+ * The `hitSlop` that brings a control `height` tall to `TOUCH_MINIMUM`, for one sized by
+ * a token other than the control recipe (a stepper, a checkbox, a 44pt row). Give `width`
+ * as well for a control that is also narrower than the minimum, and it gets slop on the
+ * sides too. Undefined when the control already reaches the minimum.
+ */
+export function touchHitSlop(height: number, width?: number): Insets | undefined {
+  const vertical = Math.max(0, Math.ceil((TOUCH_MINIMUM - height) / 2));
+  const horizontal = width === undefined ? 0 : Math.max(0, Math.ceil((TOUCH_MINIMUM - width) / 2));
+  if (vertical === 0 && horizontal === 0) return undefined;
+  return horizontal === 0
+    ? { top: vertical, bottom: vertical }
+    : { top: vertical, bottom: vertical, left: horizontal, right: horizontal };
 }
 
 export function fieldRecipe(visual: VisualTokens, size: ControlSize = 'default'): ViewStyle {
@@ -152,8 +208,13 @@ export function shadowStyle(
   };
 }
 
-function colorWithOpacity(color: string, opacity: number): string {
-  const parsed = parse(color);
+/**
+ * A theme colour at an opacity, as `rgba()`: for a gradient that fades into the page or a
+ * tint over a photo. Takes any colour the theme can hold (`oklch`, hex, `rgb`); a value it
+ * cannot parse comes back unchanged.
+ */
+export function colorWithOpacity(color: string, opacity: number): string {
+  const parsed = parseColor(color);
   if (!parsed) return color;
   return formatRgb({ ...parsed, alpha: opacity });
 }

@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useComposedRefs } from '@rn-primitives/hooks';
 import { View, TextInput, type TextInputInstance, type TextInputProps } from 'react-native';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
+import { SINGLE_LINE_FIELD } from '../../lib/single-line-field';
 import { focusFieldWrapper } from '../../lib/focus-ring';
 import { useFieldFont } from '../../lib/font-context';
 import { tv, type VariantProps } from '../../lib/tv';
@@ -10,7 +13,14 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { textCursorColors, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { webAutofillField } from '../../lib/web-autofill';
-import { fieldAccessibilityProps, useFormFieldState } from '../form-field/form-field';
+import { useAgentTextField } from '../../lib/agent-control';
+import { useRevealWhileGrowing } from '../../lib/keyboard-reveal';
+import {
+  fieldAccessibilityProps,
+  useFormFieldState,
+  isCallerNamed,
+  useLabelledField,
+} from '../form-field/form-field';
 
 const inputVariants = tv({
   base: 'w-full border-border bg-muted text-foreground',
@@ -50,19 +60,39 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
       variant,
       editable,
       'aria-invalid': ariaInvalid,
+      value,
+      defaultValue,
+      onChangeText,
       placeholderTextColor,
       onFocus,
       onBlur,
+      onContentSizeChange,
+      style,
       ...props
     },
     ref
   ) => {
+    const input = useRef<TextInputInstance>(null);
+    const composedRef = useComposedRefs(input, ref);
+    // A multiline Input grows as a Textarea does, and keeps its new line in sight the same way.
+    const revealGrowth = useRevealWhileGrowing(input, onContentSizeChange);
     const colors = useThemeColors();
     const interaction = useInteractionTokens();
     const visual = useVisualTokens();
     const field = useFormFieldState();
-    const font = useFieldFont();
+    const font = useFieldFont(inputClassName);
     const effectiveEditable = editable ?? !field.disabled;
+    useLabelledField(input, { editable: effectiveEditable, named: isCallerNamed(props) });
+    const text = useAgentTextField({
+      label: () =>
+        props['aria-label'] ?? props.accessibilityLabel ?? field.labelText ?? props.placeholder,
+      value,
+      defaultValue,
+      onChangeText,
+      editable: effectiveEditable,
+      secret: props.secureTextEntry,
+      maxLength: props.maxLength,
+    });
     const effectiveVariant = variant ?? (field.invalid ? 'error' : 'default');
     // The border is on this wrapper and the focus is on the TextInput inside it, so the
     // wrapper learns about focus from the events rather than a pseudo-class.
@@ -94,19 +124,32 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
           </View>
         )}
         <TextInput
-          ref={ref}
+          ref={composedRef}
           {...fieldAccessibilityProps(field, props)}
           className={cn(
-            'flex-1 text-foreground placeholder:text-muted-foreground web:outline-none',
+            // `min-w-0`: a browser's input keeps its intrinsic width, wide at a display size,
+            // and pushed the row past the screen. Native already shrinks it.
+            'min-w-0 flex-1 text-foreground placeholder:text-muted-foreground web:outline-none',
             !plain && webAutofillField,
-            inputClassName
+            font.className
           )}
-          style={{
-            ...typographyStyle(visual, 'label'),
-            ...font,
-            minHeight: visual.controlHeightDefault - 2,
-            paddingVertical: visual.controlPaddingYDefault,
-          }}
+          style={[
+            {
+              // `inputClassName` sets the field's own size, height and padding.
+              ...withoutClassOverrides(
+                {
+                  ...typographyStyle(visual, 'label'),
+                  minHeight: visual.controlHeightDefault - 2,
+                  paddingVertical: visual.controlPaddingYDefault,
+                },
+                inputClassName
+              ),
+              ...font.style,
+            },
+            // The caller's style is merged, not swapped in for the whole token style.
+            style,
+            props.multiline ? undefined : SINGLE_LINE_FIELD,
+          ]}
           editable={effectiveEditable}
           aria-invalid={ariaInvalid ?? field.invalid}
           placeholderTextColor={placeholderTextColor ?? colors.placeholder}
@@ -120,6 +163,12 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
             onBlur?.(event);
           }}
           {...props}
+          value={text.value}
+          // Once an agent has written the text, the field holds it; React DOM warns at a
+          // `value` and a `defaultValue` together.
+          defaultValue={text.value === undefined ? defaultValue : undefined}
+          onChangeText={text.onChangeText}
+          onContentSizeChange={props.multiline ? revealGrowth : onContentSizeChange}
         />
         {suffix && (
           <View

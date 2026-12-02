@@ -1,0 +1,36 @@
+appId: dev.whileloop.showcase
+name: A sheet that returns focus brings the keyboard back with it
+---
+# `returnFocus`: the invite sheet, opened while searching, focuses the search again once it
+# has closed. A real focus, so the keyboard comes back and typing reaches the search, not
+# the caret alone that iOS restores with no keyboard.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Typography'
+    timeout: 60000
+- tapOn:
+    text: '.*Open menu.*'
+- tapOn:
+    text: '.*Overlays.*'
+- scrollUntilVisible:
+    element:
+      id: 'open-invite'
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Search members'
+- inputText: 'ine'
+- assertVisible: 'Ines Duarte'
+- tapOn:
+    id: 'open-invite'
+- waitForAnimationToEnd
+- tapOn:
+    id: 'invite-cancel'
+- waitForAnimationToEnd
+- assertNotVisible: 'Invite to the studio'
+- takeScreenshot: return-focus
+# Back in the search with the keyboard up: "inezz" matches nobody.
+- inputText: 'zz'
+- assertVisible: 'Nobody by that name yet.'

@@ -2,16 +2,21 @@
  * ProfileHeader — Copy-paste template
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
-import { Image } from 'expo-image';
-import { View, Pressable, type ViewProps } from 'react-native';
+import type { ImageProps } from 'expo-image';
+import { View, type ViewProps } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
   Button,
   ButtonText,
-  Text,
   cn,
+  Pressable,
+  SmartImage,
+  Text,
+  useIconColors,
+  useShadowStyle,
 } from '@thewhileloop/whileui';
 
 export interface ProfileStat {
@@ -26,7 +31,8 @@ export interface ProfileHeaderProps extends ViewProps {
   bio?: string;
   avatarUrl?: string;
   avatarFallback?: string;
-  coverUrl?: string;
+  /** The banner: a URL (`{ uri }`) or a bundled image (`require(...)`). */
+  cover?: ImageProps['source'];
   stats?: ProfileStat[];
   action?: {
     label: string;
@@ -46,38 +52,37 @@ export function ProfileHeader({
   bio,
   avatarUrl,
   avatarFallback,
-  coverUrl,
+  cover,
   stats,
   action,
   secondaryAction,
   verified,
   className,
+  style,
   ...props
 }: ProfileHeaderProps) {
   const resolvedStats = stats?.slice(0, 3) ?? [];
+  const lift = useShadowStyle('md');
+  const icons = useIconColors();
 
   return (
     <View
       className={cn(
-        'overflow-hidden rounded-3xl border border-border/80 bg-card/70 shadow-lg backdrop-blur-md',
+        'overflow-hidden rounded-xl border border-border/80 bg-card/70 backdrop-blur-md',
         className
       )}
+      style={[lift, style]}
       {...props}
     >
-      <View className={cn('relative w-full bg-secondary/70', coverUrl ? 'h-36' : 'h-28')}>
-        {coverUrl ? (
-          <Image
-            source={{ uri: coverUrl }}
-            contentFit="cover"
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          />
+      <View className={cn('relative w-full bg-secondary/70', cover ? 'h-36' : 'h-28')}>
+        {cover ? (
+          <SmartImage source={cover} alt="" radius="none" className="absolute inset-0" />
         ) : null}
-        <View className="absolute inset-0 bg-background/35" />
       </View>
 
       <View className={cn('px-4 -mt-10')}>
         <View className="flex-row items-end justify-between">
-          <Avatar className="h-20 w-20 border-4 border-card shadow-sm">
+          <Avatar className="h-20 w-20 border-4 border-card">
             {avatarUrl && <AvatarImage src={avatarUrl} />}
             <AvatarFallback className="text-xl">
               {avatarFallback || name.charAt(0).toUpperCase()}
@@ -107,14 +112,12 @@ export function ProfileHeader({
           <Text className="text-xl font-bold text-foreground">{name}</Text>
           {verified && (
             // An image named "Verified": a screen reader read the bare mark as "check mark".
-            <View className="rounded-full bg-primary/15 px-1.5 py-0.5">
-              <Text
-                accessibilityRole="image"
-                accessibilityLabel="Verified"
-                className="text-xs text-primary font-semibold"
-              >
-                ✓
-              </Text>
+            <View
+              accessibilityRole="image"
+              accessibilityLabel="Verified"
+              className="rounded-full bg-primary/15 p-1"
+            >
+              <Feather aria-hidden name="check" size={12} color={icons.primary} />
             </View>
           )}
         </View>

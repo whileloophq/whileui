@@ -15,21 +15,23 @@ test.describe('AlertDialog', () => {
   test('opens from its trigger and exposes its contents to the accessibility tree', async ({
     page,
   }) => {
-    await page.getByRole('button', { name: 'Delete', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Delete project', exact: true }).first().click();
 
     // The title is a heading, and both controls are buttons. Neither was true before
     // 2026-09-12: the title was plain text and the controls carried no role at all.
     // Scoped to the dialog: card titles on the tab behind it are headings too.
-    const dialog = page.locator('[role="alert"]', { hasText: 'Delete workspace?' });
+    const dialog = page.locator('[role="alert"]', { hasText: 'Delete Spring launch?' });
     await expect(dialog.getByRole('heading')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
     // The panel itself is the alert region. `Alert` components elsewhere on the tab
     // carry the same role, so scope to the dialog's own text.
-    await expect(page.locator('[role="alert"]', { hasText: 'Delete workspace?' })).toHaveCount(1);
+    await expect(page.locator('[role="alert"]', { hasText: 'Delete Spring launch?' })).toHaveCount(
+      1
+    );
   });
 
   test('closes on Escape and returns focus to its trigger', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: 'Delete', exact: true }).first();
+    const trigger = page.getByRole('button', { name: 'Delete project', exact: true }).first();
     await trigger.click();
     await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
     // Not padding: React Native Web ignores Escape until the entry animation ends.
@@ -42,13 +44,13 @@ test.describe('AlertDialog', () => {
   });
 
   test('leaves nothing hidden from assistive technology behind it', async ({ page }) => {
-    await page.getByRole('button', { name: 'Delete', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Delete project', exact: true }).first().click();
 
     // The backdrop carries `importantForAccessibility="no"`, and in several overlays the
     // backdrop *wraps* the panel. If React Native Web ever maps that to `aria-hidden`,
     // the whole dialog disappears from the accessibility tree and this catches it.
     // Decorative icons are aria-hidden on purpose, so assert on the dialog's ancestry.
-    const panel = page.locator('[role="alert"]', { hasText: 'Delete workspace?' });
+    const panel = page.locator('[role="alert"]', { hasText: 'Delete Spring launch?' });
     await expect(panel).toHaveCount(1);
     await expect(page.locator('[aria-hidden="true"]', { has: panel })).toHaveCount(0);
     // Role queries skip hidden subtrees, so this also fails if the panel is hidden.
@@ -64,12 +66,12 @@ test.describe('AlertDialog', () => {
  * the topmost nested overlay first. Both tests fail with the host logic disabled.
  */
 test.describe('Nested overlays', () => {
-  const sheetDescription = 'A Select and a confirmation inside one sheet.';
+  const sheetDescription = 'Choose where to deploy, or remove one.';
 
   test.beforeEach(async ({ page }) => {
     await openShowcase(page);
     await openCategory(page, 'Overlays');
-    await page.getByRole('button', { name: 'Nested overlays', exact: true }).click();
+    await page.getByRole('button', { name: 'Manage regions', exact: true }).click();
     await expect(page.getByText(sheetDescription)).toBeVisible();
     await waitForAnimations(page);
   });
@@ -77,19 +79,19 @@ test.describe('Nested overlays', () => {
   test('a Select inside a Sheet renders inside the sheet dialog and takes the click', async ({
     page,
   }) => {
-    await page.getByRole('button', { name: 'Choose a region' }).click();
+    await page.getByRole('combobox', { name: 'Choose a region' }).click();
     // React Native Web marks the Modal `aria-modal`, which tells assistive technology to
     // ignore everything outside that dialog. A listbox portaled to the document root is
     // outside it, so the option must be a descendant of the sheet's own dialog.
     const sheet = page.getByRole('dialog').filter({ hasText: sheetDescription });
     await sheet.getByRole('option', { name: 'Europe' }).click();
-    await expect(page.getByRole('button', { name: 'Europe' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Europe' })).toBeVisible();
   });
 
   test('Escape closes one layer per press and leaves the page operable without the trigger', async ({
     page,
   }) => {
-    await page.getByRole('button', { name: 'Choose a region' }).click();
+    await page.getByRole('combobox', { name: 'Choose a region' }).click();
     await expect(page.getByRole('listbox')).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -127,7 +129,7 @@ test.describe('DrawerMenu', () => {
   test('closes on Escape', async ({ page }) => {
     await openShowcase(page);
     await page.getByRole('button', { name: /Open menu/ }).click();
-    const footer = page.getByText('Built with ❤️ for React Native');
+    const footer = page.getByText('Every screen here is built only from the library.');
     await expect(footer).toBeVisible();
     await waitForAnimations(page);
 

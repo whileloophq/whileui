@@ -3,8 +3,8 @@
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
 import React from 'react';
-import { View, Pressable, type PressableProps } from 'react-native';
-import { Text, Switch, cn, focusRing } from '@thewhileloop/whileui';
+import { View } from 'react-native';
+import { cn, focusRing, Pressable, type PressableProps, Switch, Text } from '@thewhileloop/whileui';
 
 export interface SettingsItemProps extends Omit<PressableProps, 'children'> {
   icon?: React.ReactNode;
@@ -53,8 +53,12 @@ export function SettingsItem({
       disabled={isToggle}
       {...props}
     >
+      {/* Hidden: an icon font draws a glyph, which would otherwise start the row's name. */}
       {icon && (
-        <View className={cn('mr-3', destructive ? 'text-destructive' : 'text-muted-foreground')}>
+        <View
+          aria-hidden
+          className={cn('mr-3', destructive ? 'text-destructive' : 'text-muted-foreground')}
+        >
           {icon}
         </View>
       )}

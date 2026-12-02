@@ -25,6 +25,17 @@ test('reads frosted defaults passed to useFrostedSurface', () => {
   });
 });
 
+test('keeps a default to the component whose props it destructures', () => {
+  // Chat and ChatSuggestions share a file; Chat's `suggestions = EMPTY_SUGGESTIONS` is not
+  // the default of ChatSuggestions' required `suggestions`.
+  const suggestions = reader
+    .propsOf('ChatSuggestions')
+    .rows.find((row) => row.name === 'suggestions');
+  assert.equal(suggestions.default, undefined);
+  const chat = reader.propsOf('Chat').rows.find((row) => row.name === 'suggestions');
+  assert.equal(chat.default, 'EMPTY_SUGGESTIONS');
+});
+
 test('renders required props and escapes pipes in types', () => {
   const table = renderTable({
     rows: [

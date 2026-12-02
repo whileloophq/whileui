@@ -1,14 +1,21 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { Text, View, type PressableInstance, type TextProps, type ViewProps } from 'react-native';
 import { Pressable, type PressableProps } from '../pressable';
+import { agentNameOf } from '../../lib/agent-control';
 import { Spinner } from '../spinner';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { focusRing } from '../../lib/focus-ring';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useResolveFontFamily } from '../../lib/font-context';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { controlRecipe, typographyStyle, type TypographyRole } from '../../lib/recipes';
+import {
+  controlHitSlop,
+  controlRecipe,
+  typographyStyle,
+  type TypographyRole,
+} from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 interface ButtonContextValue {
@@ -30,13 +37,15 @@ const buttonVariants = tv({
       outline: 'border border-input bg-background',
       secondary: 'bg-secondary',
       ghost: 'bg-transparent',
-      link: '',
+      // A short label alone is narrower than the 24px target WCAG 2.5.8 asks for.
+      link: 'min-w-6',
     },
     size: {
       default: '',
       sm: '',
       lg: '',
       icon: '',
+      'icon-sm': '',
     },
   },
   defaultVariants: {
@@ -70,6 +79,7 @@ const BUTTON_TEXT_ROLE: Record<string, TypographyRole> = {
   sm: 'label',
   lg: 'body',
   icon: 'label',
+  'icon-sm': 'label',
 };
 
 const buttonTextVariants = tv({
@@ -88,6 +98,7 @@ const buttonTextVariants = tv({
       sm: '',
       lg: '',
       icon: '',
+      'icon-sm': '',
     },
   },
   defaultVariants: {
@@ -101,11 +112,15 @@ export interface ButtonProps
     Omit<PressableProps, 'children' | 'feedback' | 'loading'>,
     VariantProps<typeof buttonVariants> {
   children?: React.ReactNode;
-  /** Additional Tailwind classes. */
+  /** Additional classes. */
   className?: string;
   /** Disable the button. */
   disabled?: boolean;
-  /** Shows a centered spinner, exposes busy state, and prevents interaction. */
+  /**
+   * Shows a centered spinner over the hidden children, exposes busy state, and prevents
+   * interaction. The button keeps the name its children gave it, unless `aria-label` or
+   * `accessibilityLabel` names it.
+   */
   loading?: boolean;
 }
 
@@ -137,8 +152,17 @@ const Button: ForwardRefComponent<PressableInstance, ButtonProps> = React.forwar
   ) => {
     const visual = useVisualTokens();
     const colors = useThemeColors();
-    const tokenStyle = getButtonStyleTokens(visual, size, variant);
+    const tokenStyle = withoutClassOverrides(
+      getButtonStyleTokens(visual, size, variant),
+      className
+    );
     const contextValue = useMemo(() => ({ variant, size }), [size, variant]);
+    // While loading, the children are hidden under the spinner, and a screen reader skips a
+    // hidden view; the button carries the name they gave it, unless the caller named it.
+    const loadingName =
+      loading && props['aria-label'] === undefined && props.accessibilityLabel === undefined
+        ? agentNameOf({ children })
+        : undefined;
     const spinnerColor =
       variant === 'default'
         ? colors.primaryForeground
@@ -156,27 +180,35 @@ const Button: ForwardRefComponent<PressableInstance, ButtonProps> = React.forwar
           ref={ref}
           accessibilityRole={variant === 'link' ? 'link' : 'button'}
           className={cn(buttonVariants({ variant, size }), focusRing, className)}
+          // The caller's style comes last: Uniwind applies `style` after `className`, so
+          // it is the only per-instance way to change the geometry set here.
           style={(state) => [
-            typeof styleProp === 'function' ? styleProp(state) : styleProp,
             tokenStyle ?? null,
+            typeof styleProp === 'function' ? styleProp(state) : styleProp,
           ]}
           disabled={disabled}
           loading={loading}
           feedback={variant === 'link' ? 'none' : 'strong'}
+          hitSlop={variant === 'link' ? undefined : controlHitSlop(visual, size)}
+          // A destructive press waits for a person's approval when an agent makes it.
+          agentConfirm={variant === 'destructive'}
+          aria-label={loadingName}
           {...props}
         >
           {loading ? (
             <>
-              <View className="flex-row items-center justify-center gap-2 opacity-0">
+              {/* Keeps the button's width; every child is hidden, whatever it draws. */}
+              <View className="flex-row items-center justify-center gap-2" style={HIDDEN}>
                 {children}
               </View>
+              {/* Out of the name on both platforms: `busy` already says it is loading. */}
               <View
                 pointerEvents="none"
-                accessible={false}
+                aria-hidden
                 importantForAccessibility="no-hide-descendants"
                 className="absolute inset-0 items-center justify-center"
               >
-                <Spinner color={spinnerColor} accessible={false} />
+                <Spinner color={spinnerColor} accessible={false} accessibilityLabel={undefined} />
               </View>
             </>
           ) : (
@@ -189,6 +221,8 @@ const Button: ForwardRefComponent<PressableInstance, ButtonProps> = React.forwar
 );
 
 Button.displayName = 'Button';
+
+const HIDDEN = { opacity: 0 } as const;
 
 function ButtonText({
   className,
@@ -203,7 +237,10 @@ function ButtonText({
   const size = sizeProp ?? context.size;
   const resolved = cn(buttonTextVariants({ variant, size }), className);
   const font = useResolveFontFamily(resolved);
-  const typography = typographyStyle(visual, BUTTON_TEXT_ROLE[size ?? 'default'] ?? 'label');
+  const typography = withoutClassOverrides(
+    typographyStyle(visual, BUTTON_TEXT_ROLE[size ?? 'default'] ?? 'label'),
+    className
+  );
 
   return (
     <Text

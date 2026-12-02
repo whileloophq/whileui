@@ -1,7 +1,8 @@
 import { createRef, useState } from 'react';
-import { type TextInputInstance } from 'react-native';
-import { render, screen, userEvent } from '../../test/render';
+import { StyleSheet, TextInput, type TextInputInstance } from 'react-native';
+import { fireEvent, render, screen, userEvent } from '../../test/render';
 import { INTERACTION_TOKENS } from '../../lib/interaction-tokens';
+import { KeyboardRevealContext } from '../../lib/keyboard-reveal';
 import { Textarea } from './textarea';
 
 describe('Textarea', () => {
@@ -52,5 +53,37 @@ describe('Textarea', () => {
     const ref = createRef<TextInputInstance>();
     await render(<Textarea ref={ref} placeholder="Notes" />);
     expect(ref.current).not.toBeNull();
+  });
+});
+
+describe('a class on Textarea', () => {
+  it("beats the theme's type size and leaves its radius", async () => {
+    await render(<Textarea placeholder="Notes" className="text-[31px]" />);
+    const style = StyleSheet.flatten(screen.getByPlaceholderText('Notes').props.style);
+    expect(style.fontSize).toBeUndefined();
+    expect(style.borderRadius).toBeGreaterThan(0);
+  });
+});
+
+describe('Textarea as it grows', () => {
+  it('asks its scroll view to keep its new line above the keyboard, while focused', async () => {
+    const reveal = jest.fn();
+    await render(
+      <KeyboardRevealContext.Provider value={reveal}>
+        <Textarea testID="notes" />
+      </KeyboardRevealContext.Provider>
+    );
+    const field = screen.getByTestId('notes');
+    const isFocused = jest.spyOn(TextInput.prototype, 'isFocused');
+    const grow = { nativeEvent: { contentSize: { width: 300, height: 120 } } };
+
+    isFocused.mockReturnValue(false);
+    await fireEvent(field, 'contentSizeChange', grow);
+    expect(reveal).not.toHaveBeenCalled();
+
+    isFocused.mockReturnValue(true);
+    await fireEvent(field, 'contentSizeChange', grow);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    isFocused.mockRestore();
   });
 });

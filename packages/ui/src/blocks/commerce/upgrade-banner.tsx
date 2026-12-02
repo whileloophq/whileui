@@ -2,6 +2,7 @@ import { View, type ViewProps } from 'react-native';
 import { Button, ButtonText } from '../../components/button';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 
@@ -37,11 +38,14 @@ export function UpgradeBanner({
         className
       )}
       style={[
-        {
-          borderRadius: surfaceRadius(visual, 'xl'),
-          padding: surfacePadding(visual, 'default'),
-          borderWidth: visual.borderWidthHairline,
-        },
+        withoutClassOverrides(
+          {
+            borderRadius: surfaceRadius(visual, 'xl'),
+            padding: surfacePadding(visual, 'default'),
+            borderWidth: visual.borderWidthHairline,
+          },
+          className
+        ),
         style,
       ]}
       {...props}

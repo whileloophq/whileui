@@ -1,21 +1,18 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  type StyleProp,
-  type ViewProps,
-  type ViewStyle,
-  type TextProps,
-} from 'react-native';
+import { View, type StyleProp, type ViewProps, type ViewStyle, type TextProps } from 'react-native';
+import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { Pressable, type PressableProps } from '../pressable';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
 import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../lib/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { shadowStyle, typographyStyle } from '../../lib/recipes';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { KeyboardAvoiderContext, useKeyboardAvoidingSurface } from '../../lib/keyboard-lift';
 
 interface DialogContextValue {
   open: boolean;
@@ -39,11 +36,7 @@ export interface DialogTriggerProps extends PressableProps {
   asChild?: boolean;
 }
 
-export interface DialogContentProps extends ViewProps, FrostedSurfaceProps {
-  className?: string;
-}
-
-export interface DialogOverlayProps extends ViewProps {
+export interface DialogContentProps extends ViewProps, FrostedSurfaceProps, OverlayFocusProps {
   className?: string;
 }
 
@@ -122,6 +115,7 @@ function DialogContent({
   frosted = false,
   blurIntensity,
   blurTintToken,
+  returnFocus,
   style,
   ...props
 }: DialogContentProps) {
@@ -136,12 +130,21 @@ function DialogContent({
     defaultBlurPreset: 'medium',
   });
   const contentStyle: StyleProp<ViewStyle> = [frostedSurface.surfaceStyle, style];
+  // The dialog centres in the space above the keyboard, so a field in it and the buttons
+  // under the field stay in sight.
+  const { lift, avoider } = useKeyboardAvoidingSurface(open);
+  const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
   return (
-    <OverlayHost open={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-      <View
+    <OverlayHost
+      open={open}
+      animationType="fade"
+      onRequestClose={() => setOpen(false)}
+      returnFocus={returnFocus}
+    >
+      <Animated.View
         className="flex-1 justify-center items-center px-4"
-        style={{ backgroundColor: colors.overlayStrong }}
+        style={[{ backgroundColor: colors.overlayStrong }, keyboardStyle]}
       >
         <OverlayBackdrop onDismiss={() => setOpen(false)} />
         <View
@@ -163,9 +166,11 @@ function DialogContent({
           {...props}
         >
           {frostedSurface.overlay}
-          {children}
+          <KeyboardAvoiderContext.Provider value={avoider}>
+            {children}
+          </KeyboardAvoiderContext.Provider>
         </View>
-      </View>
+      </Animated.View>
     </OverlayHost>
   );
 }
@@ -180,11 +185,13 @@ function DialogFooter({ className, ...props }: DialogFooterProps) {
 
 function DialogTitle({ className, style, ...props }: DialogTitleProps) {
   const visual = useVisualTokens();
+  const titleId = useOverlayTitleId();
   return (
     <Text
+      nativeID={titleId}
       accessibilityRole="header"
       className={cn('font-semibold text-foreground', className)}
-      style={[typographyStyle(visual, 'title'), style]}
+      style={[withoutClassOverrides(typographyStyle(visual, 'title'), className), style]}
       {...props}
     />
   );
@@ -195,7 +202,7 @@ function DialogDescription({ className, style, ...props }: DialogDescriptionProp
   return (
     <Text
       className={cn('text-muted-foreground', className)}
-      style={[typographyStyle(visual, 'label'), style]}
+      style={[withoutClassOverrides(typographyStyle(visual, 'label'), className), style]}
       {...props}
     />
   );

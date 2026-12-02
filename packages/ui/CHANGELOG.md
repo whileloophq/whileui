@@ -495,7 +495,7 @@
 
 ### Minor Changes
 
-- 20fb957: Fixes pulled from the first consuming application. `withWhileUIMetro` from
+- 20fb957: `withWhileUIMetro` from
   `@thewhileloop/whileui/metro` wraps Uniwind's Metro config and keeps `expo-asset`,
   `expo-font` and `@expo/vector-icons` on the real `react-native`, so icon fonts load on
   device without every app copying the resolver exemption. `Alert` is an `alert` live
@@ -577,9 +577,8 @@
 
 - 9d9e186: Add `FAB` and `FABGroup`, a floating action button.
 
-  Pulled by a consuming app that had written its own: a primary action raised above the
-  content is the shape most product screens end up needing, and every app re-deriving the
-  size, the shadow and the accessible name is how they drift apart.
+  A primary action raised above the content is a shape most product screens need, and an
+  app that derives the size, the shadow and the accessible name itself drifts from the rest.
 
   ```tsx
   <FAB label="New group" onPress={create}>
@@ -621,9 +620,8 @@
 
 - b275324: Add `TimePickerModal` and `TimePickerTrigger`, the time half of `DatePickerModal`.
 
-  A form with a date field almost always has a time field beside it, and until now that
-  second field was a typed `HH:MM` box — a consuming app shipped exactly that. The picker
-  is two wheels (three with AM/PM) in the same bottom sheet as the date picker, so both
+  A form with a date field usually has a time field beside it, which until now was a typed
+  `HH:MM` box. The picker is two wheels (three with AM/PM) in the same bottom sheet as the date picker, so both
   fields open the same way.
 
   ```tsx

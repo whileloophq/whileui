@@ -8,8 +8,8 @@ import { CATEGORIES, openCategory, openShowcase } from './showcase';
  * and state, compared against a reviewed baseline. Styling never changes it, so it only
  * fails when an announcement changes, such as an icon glyph leaking into a button's name.
  *
- * A deliberate change: `bun run test:web -- --update-snapshots`, then review the
- * .aria.yml diff like code. The clock is fixed so dates never change on their own.
+ * A deliberate change: `bun run test:web -- --update-snapshots=all` (plain
+ * `--update-snapshots` skips an addition), then review the .aria.yml diff like code. The clock is fixed so dates never change on their own.
  */
 const UNNAMED_CONTROL =
   /- (?:button|tab|link|switch|checkbox|radio|textbox|combobox)(?: "[\uE000-\uF8FF\s]*")?(?=$|:| \[)/gm;

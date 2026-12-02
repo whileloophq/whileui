@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Platform, Alert as SystemAlert, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -20,28 +20,30 @@ import {
   SegmentedControl,
   SegmentedControlItem,
   SegmentedControlItemText,
-  Separator,
   Surface,
   Text,
   type ThemeMode,
   useIconColors,
   useMotionPolicy,
 } from '@thewhileloop/whileui';
-import { Section } from '../ui';
+import { Section, Sections } from '../ui';
 
 function MotionPolicyDetails() {
   const motion = useMotionPolicy();
   return (
-    <View className="gap-1 rounded-xl border border-border bg-muted p-3">
-      <Text className="text-sm text-foreground">Resolved mode: {motion.mode}</Text>
-      <Text className="text-sm text-muted-foreground">
-        Reduced: {motion.reduceMotion ? 'yes' : 'no'} · animations:{' '}
-        {motion.animationsEnabled ? 'enabled' : 'disabled'}
+    <Card padding="sm">
+      <Text variant="label">
+        {motion.animationsEnabled
+          ? motion.reduceMotion
+            ? 'Reduced motion'
+            : 'Full motion'
+          : 'No motion'}
       </Text>
-      <Text className="text-sm text-muted-foreground">
-        Durations: {motion.durations.fast}/{motion.durations.normal}/{motion.durations.slow} ms
+      <Text variant="caption">
+        Transitions take {motion.durations.fast}, {motion.durations.normal} or{' '}
+        {motion.durations.slow} ms
       </Text>
-    </View>
+    </Card>
   );
 }
 
@@ -49,7 +51,12 @@ function MotionPolicyDemo() {
   const [mode, setMode] = useState<MotionMode>('system');
   return (
     <MotionProvider mode={mode}>
-      <SegmentedControl value={mode} onValueChange={(next) => setMode(next as MotionMode)} wrap>
+      <SegmentedControl
+        value={mode}
+        onValueChange={(next) => setMode(next as MotionMode)}
+        wrap
+        accessibilityLabel="Motion"
+      >
         <SegmentedControlItem value="system">
           <SegmentedControlItemText>System</SegmentedControlItemText>
         </SegmentedControlItem>
@@ -75,75 +82,85 @@ export function PrimitivesTab({
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
 }) {
-  const [progress, setProgress] = useState(45);
   const [buttonPressCount, setButtonPressCount] = useState(0);
+  const [orderOpened, setOrderOpened] = useState(0);
   const colors = useIconColors();
 
-  React.useEffect(() => {
-    const timer = setInterval(() => setProgress((p) => (p + 10) % 110), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   return (
-    <View>
-      <Section title="Typography" subtitle="Semantic type roles driven by visual tokens">
-        <Text variant="eyebrow">Semantic roles</Text>
-        <Text variant="display">$12,480</Text>
-        <Text variant="heading">Build faster,{'\n'}ship beautiful.</Text>
-        <Text variant="body" className="text-muted-foreground leading-relaxed">
-          WhileUI gives you production-ready components that look stunning out of the box. Every
-          component uses <Text className="font-semibold text-foreground">design tokens</Text> for
-          effortless theming.
-        </Text>
-        <View className="flex-row flex-wrap gap-2 mt-1">
-          <Badge>
-            <BadgeText>React Native</BadgeText>
-          </Badge>
-          <Badge variant="secondary">
-            <BadgeText>Expo</BadgeText>
-          </Badge>
-          <Badge variant="outline">
-            <BadgeText>Uniwind</BadgeText>
-          </Badge>
-        </View>
+    <Sections>
+      <Section
+        title="Typography"
+        subtitle="Text roles from the theme, so a heading is a heading in every look"
+      >
+        <Card>
+          <CardContent className="gap-3">
+            <Text variant="eyebrow">Available balance</Text>
+            <Text variant="display">$12,480</Text>
+            <Text variant="heading">Saving for the{'\n'}studio kiln</Text>
+            <Text variant="body" className="leading-relaxed text-muted-foreground">
+              You are <Text className="font-semibold text-foreground">$1,520</Text> short of the new
+              kiln. At this month&apos;s pace you get there in early March.
+            </Text>
+            <View className="mt-1 flex-row flex-wrap gap-2">
+              <Badge variant="success">
+                <BadgeText>+4.2% this month</BadgeText>
+              </Badge>
+              <Badge variant="outline">
+                <BadgeText>Updated 2 min ago</BadgeText>
+              </Badge>
+            </View>
+          </CardContent>
+        </Card>
       </Section>
 
-      <Section title="Buttons" subtitle="6 variants × 4 sizes">
-        <View className="flex-row flex-wrap gap-2">
-          <Button>
-            <ButtonText>Primary</ButtonText>
-          </Button>
-          <Button variant="secondary">
-            <ButtonText>Secondary</ButtonText>
-          </Button>
-          <Button variant="destructive">
-            <ButtonText>Destructive</ButtonText>
-          </Button>
-          <Button variant="outline">
-            <ButtonText>Outline</ButtonText>
-          </Button>
-          <Button variant="ghost">
-            <ButtonText>Ghost</ButtonText>
-          </Button>
-          <Button variant="link">
-            <ButtonText>Link</ButtonText>
-          </Button>
-        </View>
-        <View className="flex-row items-center gap-2">
-          <Button size="sm">
+      <Section
+        title="Buttons"
+        subtitle="Six variants, four sizes, icons, and busy or disabled states"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Spring collection</CardTitle>
+            <CardDescription>Draft · last edited by Maya at 9:41</CardDescription>
+          </CardHeader>
+          <CardContent className="gap-3">
+            <View className="flex-row flex-wrap gap-2">
+              <Button>
+                <ButtonText>Publish</ButtonText>
+              </Button>
+              <Button variant="secondary">
+                <ButtonText>Save draft</ButtonText>
+              </Button>
+              <Button variant="outline">
+                <ButtonText>Preview</ButtonText>
+              </Button>
+            </View>
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Button variant="destructive">
+                <ButtonText>Delete</ButtonText>
+              </Button>
+              <Button variant="ghost">
+                <ButtonText>Cancel</ButtonText>
+              </Button>
+              <Button variant="link">
+                <ButtonText>Version history</ButtonText>
+              </Button>
+            </View>
+          </CardContent>
+        </Card>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline">
             <ButtonText>Small</ButtonText>
           </Button>
-          <Button size="default">
+          <Button size="default" variant="outline">
             <ButtonText>Default</ButtonText>
           </Button>
-          <Button size="lg">
+          <Button size="lg" variant="outline">
             <ButtonText>Large</ButtonText>
           </Button>
-          <Button size="icon">
-            <ButtonText>+</ButtonText>
+          <Button size="icon" variant="outline" accessibilityLabel="Add to favourites">
+            <Feather name="heart" size={18} color={colors.foreground} />
           </Button>
         </View>
-        <Text className="text-sm font-medium text-muted-foreground mt-2">With Icons</Text>
         <View className="flex-row flex-wrap gap-2">
           <Button>
             <ButtonIcon>
@@ -151,71 +168,74 @@ export function PrimitivesTab({
             </ButtonIcon>
             <ButtonText>Download</ButtonText>
           </Button>
-          <Button variant="outline">
-            <ButtonIcon>
-              <Feather name="settings" size={16} color={colors.foreground} />
-            </ButtonIcon>
-            <ButtonText>Settings</ButtonText>
-          </Button>
           <Button variant="secondary">
-            <ButtonText>Next</ButtonText>
+            <ButtonText>Continue</ButtonText>
             <ButtonIcon>
               <Feather name="arrow-right" size={16} color={colors.foreground} />
             </ButtonIcon>
           </Button>
-          <Button size="icon" variant="outline" accessibilityLabel="Favourite">
-            <Feather name="heart" size={18} color={colors.foreground} />
-          </Button>
         </View>
-        <View className="flex-row">
+        <View className="flex-row flex-wrap gap-2">
           <Button disabled>
-            <ButtonText>Disabled</ButtonText>
+            <ButtonText>Sold out</ButtonText>
           </Button>
-          <Button loading className="ml-2">
+          <Button loading>
             <ButtonText>Saving changes</ButtonText>
           </Button>
+          <Button
+            variant="outline"
+            testID="press-feedback-test"
+            onPress={() => {
+              setButtonPressCount((count) => count + 1);
+              if (Platform.OS !== 'web') SystemAlert.alert('Button pressed');
+            }}
+            accessibilityLabel={`Press test: ${buttonPressCount}`}
+          >
+            <ButtonText>Press test: {buttonPressCount}</ButtonText>
+          </Button>
         </View>
-        <Button
-          variant="outline"
-          testID="press-feedback-test"
-          onPress={() => {
-            setButtonPressCount((count) => count + 1);
-            if (Platform.OS !== 'web') SystemAlert.alert('Button pressed');
-          }}
-          accessibilityLabel={`Press test: ${buttonPressCount}`}
-        >
-          <ButtonText>Press test: {buttonPressCount}</ButtonText>
-        </Button>
       </Section>
 
       <Section
         title="Pressable"
-        subtitle="The base every control renders through: a handler makes it a control"
+        subtitle="What every control renders through: a handler is what makes it one"
       >
         <View className="gap-3">
           <Pressable
-            onPress={() => setButtonPressCount((count) => count + 1)}
+            onPress={() => setOrderOpened((count) => count + 1)}
             feedback="default"
-            className="rounded-xl border border-border bg-card p-4"
+            className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4"
           >
-            <Text variant="label">With onPress</Text>
-            <Text variant="caption">A button, a Tab stop and a focus ring on web</Text>
+            <Feather name="package" size={20} color={colors.foreground} />
+            <View className="flex-1">
+              <Text variant="label">Order 4821 · arriving Thursday</Text>
+              <Text variant="caption">
+                {orderOpened > 0
+                  ? `Opened ${orderOpened}×`
+                  : 'Two items from Print works · tap to track'}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
           </Pressable>
-          <Pressable className="rounded-xl border border-border bg-card p-4">
-            <Text variant="label">Without a handler</Text>
-            <Text variant="caption">Plain content: no role and skipped by Tab</Text>
+          <Pressable className="flex-row items-center gap-3 rounded-xl border border-border bg-card p-4">
+            <Feather name="file-text" size={20} color={colors.muted} />
+            <View className="flex-1">
+              <Text variant="label">Receipt · $84.20</Text>
+              <Text variant="caption">Paid 12 November with the card ending 4417</Text>
+            </View>
           </Pressable>
         </View>
       </Section>
 
-      <Section title="Theme Bridge" subtitle="Official light/dark/system sync helper">
-        <Text className="text-sm text-muted-foreground">
-          Active mode: <Text className="text-foreground font-medium">{themeMode}</Text>
-        </Text>
+      <Section
+        title="Appearance"
+        subtitle="The look's light or dark scheme; system follows the device"
+      >
         <SegmentedControl
           value={themeMode}
           onValueChange={(next) => onThemeModeChange(next as ThemeMode)}
           wrap={false}
+          accessibilityLabel="Appearance"
         >
           <SegmentedControlItem value="light">
             <SegmentedControlItemText>Light</SegmentedControlItemText>
@@ -230,94 +250,86 @@ export function PrimitivesTab({
       </Section>
 
       <Section
-        title="Motion Policy"
-        subtitle="System, reduced, full, and deterministic disabled modes"
+        title="Motion"
+        subtitle="Follows the device's reduce-motion setting, or a mode you choose"
       >
         <MotionPolicyDemo />
       </Section>
 
       <Section
-        title="Surfaces, Cards & Badges"
-        subtitle="Three elevation levels, compound cards, and badges"
+        title="Surfaces and cards"
+        subtitle="Three elevations, and cards from dense to roomy"
       >
         <View className="flex-row gap-3">
           <Surface level="base" padding="sm" className="flex-1">
-            <Text variant="label">Base</Text>
+            <Text variant="label">Clay</Text>
+            <Text variant="caption">40 kg in stock</Text>
           </Surface>
           <Surface level="raised" padding="sm" className="flex-1">
-            <Text variant="label">Raised</Text>
+            <Text variant="label">Glaze</Text>
+            <Text variant="caption">6 colours low</Text>
           </Surface>
           <Surface level="overlay" padding="sm" className="flex-1">
-            <Text variant="label">Overlay</Text>
+            <Text variant="label">Kiln</Text>
+            <Text variant="caption">Firing at 4 pm</Text>
           </Surface>
         </View>
         <Card>
           <CardHeader>
             <View className="flex-row items-center justify-between">
-              <CardTitle>Team Activity</CardTitle>
+              <CardTitle>Team activity</CardTitle>
               <Badge variant="success">
                 <BadgeText>Live</BadgeText>
               </Badge>
             </View>
-            <CardDescription>Your team completed 24 tasks this week.</CardDescription>
+            <CardDescription>24 of 32 tasks done this week</CardDescription>
           </CardHeader>
           <CardContent>
-            <Progress value={progress} />
+            <Progress value={75} accessibilityLabel="Tasks done this week" />
           </CardContent>
           <CardFooter>
-            <Button className="w-full">
-              <ButtonText>View Dashboard</ButtonText>
+            <Button variant="secondary" className="w-full">
+              <ButtonText>Open the board</ButtonText>
             </Button>
           </CardFooter>
         </Card>
-
         <View className="flex-row gap-3">
           <Card padding="sm" className="flex-1">
-            <Text className="text-sm font-medium text-foreground">`padding=\"sm\"`</Text>
-            <Text className="text-xs text-muted-foreground mt-1">
-              Dense cards for compact settings.
-            </Text>
+            <Text variant="label">Storage</Text>
+            <Text variant="caption">18 GB of 50 GB</Text>
           </Card>
           <Card padding="lg" className="flex-1">
-            <Text className="text-sm font-medium text-foreground">`padding=\"lg\"`</Text>
-            <Text className="text-xs text-muted-foreground mt-1">
-              Roomy layouts for onboarding and forms.
-            </Text>
+            <Text variant="label">Welcome back</Text>
+            <Text variant="caption">Your first workshop is on Saturday</Text>
           </Card>
         </View>
+      </Section>
 
-        <Card unstyled padding="none" className="rounded-xl border border-border bg-card p-4">
-          <Text className="text-sm font-medium text-foreground">Unstyled card shell</Text>
-          <Text className="text-xs text-muted-foreground mt-1">
-            Use your own spacing/layout for advanced compositions.
-          </Text>
-        </Card>
-
-        <Separator />
+      <Section title="Badges" subtitle="A word of status, in seven tones">
         <View className="flex-row flex-wrap gap-2">
           <Badge>
-            <BadgeText>Default</BadgeText>
+            <BadgeText>New</BadgeText>
           </Badge>
           <Badge variant="secondary">
-            <BadgeText>Secondary</BadgeText>
-          </Badge>
-          <Badge variant="destructive">
-            <BadgeText>Destructive</BadgeText>
-          </Badge>
-          <Badge variant="outline">
-            <BadgeText>Outline</BadgeText>
+            <BadgeText>Draft</BadgeText>
           </Badge>
           <Badge variant="success">
-            <BadgeText>Success</BadgeText>
+            <BadgeText>Paid</BadgeText>
           </Badge>
           <Badge variant="warning">
-            <BadgeText>Warning</BadgeText>
+            <BadgeText>Pending</BadgeText>
+          </Badge>
+          <Badge variant="destructive">
+            <BadgeText>Overdue</BadgeText>
           </Badge>
           <Badge variant="info">
-            <BadgeText>Info</BadgeText>
+            <BadgeText>Beta</BadgeText>
+          </Badge>
+          <Badge variant="outline">
+            <BadgeText>Archived</BadgeText>
           </Badge>
         </View>
       </Section>
-    </View>
+    </Sections>
   );
 }

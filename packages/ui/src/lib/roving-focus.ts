@@ -75,7 +75,7 @@ export function useRovingFocus(itemSelector: string, orientation: keyof typeof K
  * The item's `tabIndex` in a roving composite: only the current item is a Tab stop. Web
  * only — on Android `tabIndex` maps to `focusable`, which this must not change.
  */
-export function rovingTabIndex(current: boolean) {
+export function rovingTabIndex(current: boolean): 0 | -1 | undefined {
   if (Platform.OS !== 'web') return undefined;
   return current ? 0 : -1;
 }

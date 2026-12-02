@@ -1,10 +1,13 @@
+- text: WhileUI 5.0.0
 - button "Open menu": 
-- text: WhileUI Beautiful native components
 - button "Change theme": 
+- button "Choose a look": 
+- text: Components
 - button "All Components"
 - button "Controls" [pressed]
 - button "Overlays"
 - button "Forms"
+- text: Blocks
 - button "Auth"
 - button "Navigation"
 - button "Layout"
@@ -12,37 +15,54 @@
 - button "Profile"
 - button "Lists"
 - button "Commerce"
-- text: FAB A floating action button only behaves like itself over a full screen
-- button "Open the FAB screen"
-- text: Selection SegmentedControl, radios, selects, and toggles
-- radiogroup:
+- text: Components
+- heading "Controls" [level=1]
+- text: Segments, radios, selects, toggles, data rows and one-time codes.
+- heading "Units" [level=2]
+- text: "A short, exclusive choice: segmented controls Weight"
+- radiogroup "Weight":
   - radio "kg" [checked]
   - radio "lbs"
-- radiogroup:
-  - radio "Centimeters" [checked]
-  - radio "Inches"
-  - radio "Feet"
-- text: Pill variant
-- radiogroup:
-  - radio "kg" [checked]
-  - radio "lbs"
-- text: Scrolls sideways when the labels do not fit
-- radiogroup:
+- text: Height
+- radiogroup "Height":
+  - radio "cm" [checked]
+  - radio "in"
+  - radio "ft"
+- text: Distance
+- radiogroup "Distance":
+  - radio "Kilometres" [checked]
+  - radio "Miles"
+- heading "Language and country" [level=2]
+- text: A long list opens as a sheet on a phone, with search past twelve options Language
+- combobox "Choose a language"
+- text: Country
+- combobox "Choose a country"
+- text: Time zone
+- combobox "Lisbon"
+- heading "Plan" [level=2]
+- text: "One of several, each with a line of detail: a radio group"
+- radiogroup "Plan":
+  - radio "Free Up to three projects"
+  - radio "Pro $8 a month, unlimited projects" [checked]
+  - radio /Team \$\d+ a month for five seats/
+- heading "Account" [level=2]
+- text: Tabs that scroll sideways when their labels do not fit
+- radiogroup "Account sections":
   - radio "Overview" [checked]
   - radio "Transactions"
   - radio "Recurring"
   - radio "Statements"
   - radio "Settings"
-- radiogroup:
-  - radio "Free plan" [checked]
-  - radio "Pro plan Billed monthly"
-- button "Select a framework"
-- button "Select a region (long list)"
-- button "Bold"
-- radiogroup:
-  - radio "L"
-  - radio "C"
-  - radio "R"
+- heading "Formatting" [level=2]
+- text: A toggle, and a group where one choice is on
+- button "Bold": 
+- button "Spell check" [pressed]
+- radiogroup "Text alignment":
+  - radio "Align left" [checked]: 
+  - radio "Align centre": 
+  - radio "Align right": 
+- heading "Currency" [level=2]
+- text: "Chips that wrap: a single-choice group"
 - radiogroup "Currency":
   - radio "USD" [checked]
   - radio "EUR"
@@ -53,10 +73,40 @@
   - radio "CAD"
   - radio "CHF"
   - radio "SGD"
-- text: Data Row Reusable left/center/right rows with narrow-width safety
-- button "AL Alex Lee Lead Product Designer Owner"
-- button "Export history Preparing the file…" [disabled]
-- text: / Average Session Duration This label truncates safely on narrow screens\. [\d,.]+[bkmBKM]+ \d+[hmsp]+ OTP Input Verification code entry with auto-focus and paste/
+- heading "Team" [level=2]
+- text: Rows with a leading mark, a label and a value
+- button "AL Alex Lee Lead product designer Owner"
+- button " Export history Preparing the file…" [disabled]:
+  - text: ""
+  - progressbar "Preparing the export":
+    - img
+- text: / Average session Across web, phone and tablet sessions in the last thirty days [\d,.]+[bkmBKM]+ \d+[hmsp]+/
+- heading "Verification code" [level=2]
+- text: Auto-advance, paste, and a masked PIN
 - textbox "Enter 6-digit verification code"
 - text: /Enter code \(try \d+\) Secure \(4-digit PIN — try \d+\)/
 - textbox "Enter 4-digit verification code"
+- heading "Floating action button" [level=2]
+- text: It floats over a full screen, so it opens in one
+- button "Open the full screen"
+- heading "Studio digest" [level=2]
+- text: Customize when it arrives and what you read. Delivery days
+- checkbox "Tuesday" [checked]
+- checkbox "Thursday"
+- button "Choose digest topics"
+- text: 1 topic selected
+- heading "Studio membership" [level=2]
+- text: Choose a plan, how it renews, and what it covers.
+- radiogroup "Membership plan":
+  - radio /Drop-in \$\d+ a session Book a wheel when you want one\./
+  - radio /Monthly \$\d+ a month Eight sessions and a shelf\./ [checked]
+  - radio "Founding Full Opens again in spring." [disabled]
+- switch "Renew each month" [checked]
+- button "What the plan includes"
+- heading "Class finder" [level=2]
+- text: How far to travel, and what a class may cost. Distance Within 5 km
+- slider "Distance"
+- text: /Price per class \$\d+ – \$\d+/
+- slider "Price per class, lowest"
+- slider "Price per class, highest"
+- text: /\d+ classes match/

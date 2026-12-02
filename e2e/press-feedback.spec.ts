@@ -7,7 +7,9 @@ test.describe('shared press feedback', () => {
   });
 
   test('pointer feedback changes opacity without moving the control', async ({ page }) => {
-    const button = page.getByRole('button', { name: 'Primary', exact: true }).first();
+    const button = page.getByRole('button', { name: 'Publish', exact: true }).first();
+    // Hovering scrolls a control into view, so measure it already in view.
+    await button.scrollIntoViewIfNeeded();
     const before = await button.boundingBox();
 
     await button.hover();

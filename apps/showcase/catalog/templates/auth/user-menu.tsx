@@ -24,7 +24,7 @@ export interface UserMenuProps {
 }
 
 export function UserMenu({
-  email = 'user@email.com',
+  email = 'user@example.com',
   name = 'My Account',
   avatarFallback = 'U',
   onSelect,
@@ -32,7 +32,12 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+        <Button
+          variant="ghost"
+          className="relative h-10 w-10 rounded-full"
+          // The avatar alone reads as its initial; say what the button opens.
+          accessibilityLabel={`Account menu, ${name}`}
+        >
           <Avatar className="h-10 w-10">
             <AvatarFallback>{avatarFallback}</AvatarFallback>
           </Avatar>

@@ -8,34 +8,34 @@ import {
   UserMenu,
   VerifyEmailForm,
 } from '../templates/auth';
-import { Section } from '../ui';
+import { Section, Sections } from '../ui';
 
 export function AuthBlocksTab() {
   return (
-    <View className="gap-6">
-      <Section title="Sign In" subtitle="Email & password authentication">
+    <Sections>
+      <Section title="Sign in" subtitle="Email and password, with a link to recover it">
         <SignInForm />
       </Section>
-      <Section title="Sign Up" subtitle="New account registration">
+      <Section title="Create an account" subtitle="Name, email and a password with its rules">
         <SignUpForm />
       </Section>
-      <Section title="Forgot Password" subtitle="Password recovery flow">
+      <Section title="Forgot password" subtitle="Ask for a reset link by email">
         <ForgotPasswordForm />
       </Section>
-      <Section title="Verify Email" subtitle="OTP verification">
+      <Section title="Verify email" subtitle="A six-digit code from the inbox">
         <VerifyEmailForm />
       </Section>
-      <Section title="Reset Password" subtitle="Set a new password">
+      <Section title="Set a new password" subtitle="Twice, so a typo cannot lock you out">
         <ResetPasswordForm />
       </Section>
-      <Section title="Social Login" subtitle="Third-party authentication">
+      <Section title="Continue with" subtitle="Sign in with another account">
         <SocialConnections />
       </Section>
-      <Section title="User Menu" subtitle="Signed-in user dropdown">
+      <Section title="Account menu" subtitle="The signed-in person, and where they go next">
         <View className="items-start">
           <UserMenu />
         </View>
       </Section>
-    </View>
+    </Sections>
   );
 }

@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import {
-  Text,
   View,
   type GestureResponderEvent,
   type TextInstance,
@@ -8,11 +7,13 @@ import {
   type ViewInstance,
   type ViewProps,
 } from 'react-native';
+import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { Pressable } from '../pressable';
 import { tv } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { typographyStyle } from '../../lib/recipes';
+import { touchHitSlop, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 const dataRowVariants = tv({
@@ -134,7 +135,8 @@ const DataRow: ForwardRefComponent<ViewInstance, DataRowProps> = React.forwardRe
   ({ className, size = 'default', style, onPress, onLongPress, disabled, ...props }, ref) => {
     const visual = useVisualTokens();
     const contextValue = useMemo(() => ({ size }), [size]);
-    const rowStyle = [getDataRowStyle(visual, size), style];
+    const tokenStyle = getDataRowStyle(visual, size);
+    const rowStyle = [tokenStyle, style];
     return (
       <DataRowContext.Provider value={contextValue}>
         {onPress ? (
@@ -150,6 +152,7 @@ const DataRow: ForwardRefComponent<ViewInstance, DataRowProps> = React.forwardRe
               className
             )}
             style={rowStyle}
+            hitSlop={touchHitSlop(tokenStyle.minHeight)}
             {...props}
           />
         ) : (
@@ -214,7 +217,13 @@ const DataRowLabel: ForwardRefComponent<TextInstance, DataRowLabelProps> = React
       <Text
         ref={ref}
         className={cn(dataRowLabelVariants({ size }), className)}
-        style={[typographyStyle(visual, size === 'compact' ? 'caption' : 'label'), style]}
+        style={[
+          withoutClassOverrides(
+            typographyStyle(visual, size === 'compact' ? 'caption' : 'label'),
+            className
+          ),
+          style,
+        ]}
         numberOfLines={1}
         {...props}
       />
@@ -236,7 +245,7 @@ const DataRowDescription: ForwardRefComponent<TextInstance, DataRowDescriptionPr
         style={
           size === 'compact'
             ? [{ fontSize: visual.dataRowCompactDescriptionSize }, style]
-            : [typographyStyle(visual, 'caption'), style]
+            : [withoutClassOverrides(typographyStyle(visual, 'caption'), className), style]
         }
         numberOfLines={2}
         {...props}
@@ -255,7 +264,13 @@ const DataRowValue: ForwardRefComponent<TextInstance, DataRowValueProps> = React
       <Text
         ref={ref}
         className={cn(dataRowValueVariants({ size }), className)}
-        style={[typographyStyle(visual, size === 'compact' ? 'caption' : 'label'), style]}
+        style={[
+          withoutClassOverrides(
+            typographyStyle(visual, size === 'compact' ? 'caption' : 'label'),
+            className
+          ),
+          style,
+        ]}
         numberOfLines={1}
         {...props}
       />

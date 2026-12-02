@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { Platform, StyleSheet, Text, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { Text } from '../text';
 import * as TooltipPrimitive from '@rn-primitives/tooltip';
 import { cn } from '../../lib/cn';
+import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useOverlayPortalTarget } from '../../lib/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
@@ -61,13 +63,16 @@ const TooltipContent: ForwardRefComponent<TooltipPrimitive.ContentRef, TooltipCo
     const portalTarget = useOverlayPortalTarget(portalHost);
     const resolvedStyle = StyleSheet.flatten([
       Platform.OS === 'web' ? undefined : contentStyles,
-      {
-        borderRadius: surfaceRadius(visual, 'md'),
-        borderWidth: visual.borderWidthHairline,
-        borderColor: colors.border,
-        paddingHorizontal: visual.controlPaddingXSm,
-        paddingVertical: visual.controlPaddingYSm,
-      },
+      withoutClassOverrides(
+        {
+          borderRadius: surfaceRadius(visual, 'md'),
+          borderWidth: visual.borderWidthHairline,
+          borderColor: colors.border,
+          paddingHorizontal: visual.controlPaddingXSm,
+          paddingVertical: visual.controlPaddingYSm,
+        },
+        className
+      ),
       shadowStyle(visual, colors, 'md'),
       style,
     ]) as ViewStyle;

@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+/**
+ * A canary for the workaround in `metro.cjs`.
+ *
+ * On iOS and Android, Uniwind rewrites every `from 'react-native'` to its own wrapper,
+ * a hand-written list of getters. An export missing from that list arrives as
+ * `undefined` with no build error. `expo-asset` imports `AssetRegistry`, which is on no
+ * list, and every icon glyph silently disappears; `withWhileUIMetro` routes such
+ * packages to the real `react-native`.
+ *
+ * This test records the gap between the two lists, so either change fails it:
+ * Uniwind closing the gap means the workaround can shrink, and an upgrade opening a new
+ * gap means some package may already be broken. Both happen only on a dependency bump,
+ * which is exactly when this should be read.
+ */
+const KNOWN_GAP = [
+  'AssetRegistry',
+  'EventEmitter',
+  'PushNotificationIOS',
+  'unstable_DEFAULT_INITIAL_NUM_TO_RENDER',
+  'unstable_NativeText',
+  'unstable_NativeView',
+  'unstable_VirtualArray',
+  'unstable_VirtualColumn',
+  'unstable_VirtualColumnGenerator',
+  'unstable_VirtualRow',
+  'unstable_createVirtualCollectionView',
+  'unstable_getScrollParent',
+  'useAnimatedColor',
+  'useAnimatedValueXY',
+  'usePressability',
+];
+
+function getters(file: string): Set<string> {
+  const source = readFileSync(file, 'utf8');
+  return new Set([...source.matchAll(/^\s*get\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map((m) => m[1]!));
+}
+
+const packageDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
+
+describe("Uniwind's react-native wrapper", () => {
+  it('drops the same React Native exports as when the Metro workaround was last checked', () => {
+    const reactNative = getters(join(packageDir('react-native'), 'index.js'));
+    const wrapper = getters(join(packageDir('uniwind'), 'src/components/index.ts'));
+    // Guards the parsing itself: an empty read would report every export as fixed.
+    expect(reactNative.size).toBeGreaterThan(50);
+    expect(wrapper.size).toBeGreaterThan(50);
+
+    const gap = [...reactNative].filter((name) => !wrapper.has(name));
+    const closed = KNOWN_GAP.filter((name) => !gap.includes(name));
+    const opened = gap.filter((name) => !KNOWN_GAP.includes(name));
+
+    const problems = [
+      closed.length > 0 &&
+        `Uniwind now passes through ${closed.join(', ')}. Remove them from KNOWN_GAP. ` +
+          'If AssetRegistry is among them, run an app on iOS with @expo/vector-icons and ' +
+          'withUniwindConfig alone: if the icons draw, delete the exemption in metro.cjs ' +
+          '(NEEDS_REAL_REACT_NATIVE and the resolver around it) in a patch release, and ' +
+          'keep withWhileUIMetro as a plain pass-through to withUniwindConfig.',
+      opened.length > 0 &&
+        `React Native exports ${opened.join(', ')}, which Uniwind's wrapper does not. A ` +
+          'package that imports one gets undefined on iOS and Android with no error. Search ' +
+          "node_modules for runtime imports of each from 'react-native'; add any package an " +
+          'app uses to NEEDS_REAL_REACT_NATIVE in metro.cjs, then add the names to KNOWN_GAP.',
+    ].filter(Boolean);
+
+    if (problems.length > 0) throw new Error(problems.join('\n\n'));
+  });
+});

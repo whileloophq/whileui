@@ -4,44 +4,109 @@ import { Feather } from '@expo/vector-icons';
 import {
   ActionBar,
   AppShell,
+  BrandedSplash,
   Button,
   ButtonText,
   ConfirmActionSheet,
   Container,
   ContentSkeleton,
   EmptyState,
+  Fact,
   ErrorBoundary,
   ErrorState,
+  IconTile,
   LoadingScreen,
   LoadingState,
+  MinimalSplash,
   PageSkeleton,
   PullToRefreshScrollView,
+  Row,
   ScreenSkeleton,
   Sheet,
   SheetClose,
   SheetContent,
   SheetFooter,
   SheetHeader,
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlItemText,
   SmartInput,
+  SplashScreen,
   Surface,
   Text,
   useIconColors,
   useToast,
 } from '@thewhileloop/whileui';
+import { HeroScreen } from '../hero-screen';
 import { KeyboardFormSheet } from '../keyboard-form-sheet';
-import { Section, SectionGroup, triggerHaptic } from '../ui';
+import { Section, Sections, SectionGroup, triggerHaptic } from '../ui';
 
-function CrashableChild() {
-  const [shouldCrash, setShouldCrash] = useState(false);
-  if (shouldCrash) throw new Error('Demo error: something went wrong!');
+/** A report whose file is damaged: opening it throws, and the guard around it catches. */
+function DamagedReport() {
+  const [opened, setOpened] = useState(false);
+  if (opened) throw new Error('The October report could not be read.');
   return (
-    <Button variant="destructive" onPress={() => setShouldCrash(true)}>
-      <ButtonText>Throw error (ErrorBoundary demo)</ButtonText>
+    <Button variant="outline" onPress={() => setOpened(true)}>
+      <ButtonText>Open the October report</ButtonText>
     </Button>
   );
 }
 
+type Launch = 'animated' | 'minimal' | 'branded';
+
+/** Three ways an app can open while it loads, each replayed on demand. */
+function LaunchScreens() {
+  const [kind, setKind] = useState<Launch>('branded');
+  const [run, setRun] = useState(0);
+  const colors = useIconColors();
+  const logo = (
+    <View aria-hidden className="h-16 w-16 items-center justify-center rounded-xl bg-primary">
+      <Feather name="sunrise" size={30} color={colors.primaryForeground} />
+    </View>
+  );
+  const props = { logo, appName: 'Tidewater' };
+  const replay = `${kind}-${run}`;
+  return (
+    <View className="gap-3">
+      <SegmentedControl
+        value={kind}
+        onValueChange={(next) => setKind(next as Launch)}
+        wrap={false}
+        accessibilityLabel="Launch screen"
+      >
+        <SegmentedControlItem value="animated">
+          <SegmentedControlItemText>Animated</SegmentedControlItemText>
+        </SegmentedControlItem>
+        <SegmentedControlItem value="minimal">
+          <SegmentedControlItemText>Minimal</SegmentedControlItemText>
+        </SegmentedControlItem>
+        <SegmentedControlItem value="branded">
+          <SegmentedControlItemText>Branded</SegmentedControlItemText>
+        </SegmentedControlItem>
+      </SegmentedControl>
+      <View className="h-72 overflow-hidden rounded-xl border border-border">
+        {kind === 'animated' ? (
+          <SplashScreen
+            key={replay}
+            {...props}
+            variant="slide"
+            tagline="Tide tables for the coast"
+          />
+        ) : kind === 'minimal' ? (
+          <MinimalSplash key={replay} {...props} />
+        ) : (
+          <BrandedSplash key={replay} {...props} tagline="Tide tables for the coast" />
+        )}
+      </View>
+      <Button variant="outline" className="self-start" onPress={() => setRun((n) => n + 1)}>
+        <ButtonText>Replay</ButtonText>
+      </Button>
+    </View>
+  );
+}
+
 export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen: () => void }) {
+  const [heroOpen, setHeroOpen] = useState(false);
   const [showLoading, setShowLoading] = useState(false);
   const [shellLoading, setShellLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -52,25 +117,40 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
   const colors = useIconColors();
 
   return (
-    <View className="gap-6">
-      <Container size="sm" className="border border-dashed border-border rounded-xl p-4 mt-2">
-        <Text className="font-semibold text-foreground mb-1">Container — size="sm"</Text>
-        <Text className="text-sm text-muted-foreground">
-          Caps content width and centres it. Resize the window: on a phone this is a plain
-          full-width View, because every size is wider than any phone. On a wide screen it stops the
-          line length running away.
-        </Text>
-      </Container>
-
-      <Container size="lg" className="border border-dashed border-border rounded-xl p-4 mt-2">
-        <Text className="font-semibold text-foreground mb-1">Container — size="lg"</Text>
-        <Text className="text-sm text-muted-foreground">
-          Wider column for dashboards and multi-column content.
-        </Text>
-      </Container>
+    <Sections>
+      <Section
+        title="Immersive header"
+        subtitle="A screen led by a picture: the page rises over it as you scroll"
+      >
+        <Button className="self-start" onPress={() => setHeroOpen(true)}>
+          <ButtonText>Open the studio weekend</ButtonText>
+        </Button>
+        <HeroScreen open={heroOpen} onClose={() => setHeroOpen(false)} />
+      </Section>
+      <Section
+        title="Container"
+        subtitle="Caps reading width on a wide screen; on a phone it is the full width"
+      >
+        {/* The dashed edge shows the cap; the browser suite measures it by these labels. */}
+        <Container size="sm" className="rounded-xl border border-dashed border-border p-4">
+          <Text className="font-semibold text-foreground">size="sm"</Text>
+          <Text className="text-sm text-muted-foreground">
+            Reset your password: one short column, easy to read.
+          </Text>
+        </Container>
+        <Container size="lg" className="rounded-xl border border-dashed border-border p-4">
+          <Text className="font-semibold text-foreground">size="lg"</Text>
+          <Text className="text-sm text-muted-foreground">
+            This week at Print works: twelve makers, four workshops and a Sunday firing.
+          </Text>
+        </Container>
+      </Section>
 
       <SectionGroup label="Bars & Overlays" />
-      <Section title="Action Bar" subtitle="Sticky bottom action row with safe-area support">
+      <Section
+        title="Action bar"
+        subtitle="The actions a screen ends with, clear of the home indicator"
+      >
         <ActionBar
           sticky={false}
           safeArea={false}
@@ -83,7 +163,7 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
               triggerHaptic('light');
               toast({
                 title: 'Changes discarded',
-                description: 'ActionBar cancel handler fired.',
+                description: 'The listing is as it was.',
               });
             }}
           >
@@ -95,7 +175,7 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
               triggerHaptic('medium');
               toast({
                 title: 'Changes saved',
-                description: 'ActionBar primary action completed.',
+                description: 'The listing is live again.',
                 variant: 'success',
               });
             }}
@@ -106,11 +186,11 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
       </Section>
 
       <Section
-        title="Smart Input"
-        subtitle="Screen-owned keyboard handling, a safe-area dock, and rotating examples"
+        title="Composer"
+        subtitle="A message field docked above the keyboard, with example prompts"
       >
         <Text className="mb-3 text-sm text-muted-foreground">
-          The card on its own. Open the keyboard screen to see it docked above the keyboard.
+          Write to the studio from a full screen, with the field kept above the keyboard.
         </Text>
         <Button
           variant="outline"
@@ -154,57 +234,70 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
       </Section>
 
       <Section
-        title="Keyboard Aware Scroll View"
-        subtitle="A form that keeps the focused field above the keyboard, in a native sheet too"
+        title="Forms and the keyboard"
+        subtitle="The focused field stays above the keyboard, in a native sheet too"
       >
         <KeyboardFormSheet />
       </Section>
 
       <Section
-        title="Confirm Action Sheet"
-        subtitle="Reusable destructive confirmation sheet with action model"
+        title="Confirm from a sheet"
+        subtitle="A booking given up: what changes for whom, and the sheet waits for it"
       >
-        <Button variant="destructive" onPress={() => setActionSheetOpen(true)}>
-          <ButtonText>Open Confirm Sheet</ButtonText>
-        </Button>
+        <Surface level="raised" className="gap-4">
+          <Row className="items-center gap-3">
+            <IconTile size={44}>
+              <Feather name="calendar" size={22} color={colors.foreground} />
+            </IconTile>
+            <View className="min-w-0 flex-1">
+              <Text variant="label">Sunday raku firing</Text>
+              <Text variant="caption">Booked by Mara Lindqvist</Text>
+            </View>
+          </Row>
+          <Row className="flex-wrap gap-x-4 gap-y-3">
+            <Fact className="min-w-[45%] flex-1" label="Kiln" value="Raku, yard" />
+            <Fact className="min-w-[45%] flex-1" label="Shelf space" value="Half a shelf" />
+            <Fact className="min-w-[45%] flex-1" label="Paid" value="€38.00, card" />
+            <Fact className="min-w-[45%] flex-1" label="Note" value="None" muted />
+          </Row>
+          <Button variant="destructive" onPress={() => setActionSheetOpen(true)}>
+            <ButtonText>Give up this booking</ButtonText>
+          </Button>
+        </Surface>
         <ConfirmActionSheet
           open={actionSheetOpen}
           onOpenChange={setActionSheetOpen}
-          title="Delete workspace?"
-          description="This permanently removes projects, members, and billing history."
-          actions={[
-            { key: 'cancel', label: 'Cancel', variant: 'cancel' },
-            {
-              key: 'delete',
-              label: 'Delete Workspace',
-              variant: 'destructive',
-              onPress: () => setActionSheetOpen(false),
-            },
-          ]}
+          title="Give up Mara's booking?"
+          description="Her half shelf goes back on the board and the €38.00 is refunded to her card."
+          confirmLabel="Give up booking"
+          cancelLabel="Keep it"
+          destructive
+          onConfirm={async () => {
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            toast({ title: 'Booking given up', description: 'Mara is refunded €38.00.' });
+          }}
         />
       </Section>
 
-      <Section title="Sheet" subtitle="Bottom sheet modal with header, scrollable content, footer">
-        <View className="rounded-xl border border-border p-4 bg-card">
-          <Button
-            variant="outline"
-            onPress={() => setSheetOpen(true)}
-            className="w-full"
-            testID="open-sheet-test"
-          >
-            <ButtonText>Open Sheet</ButtonText>
-          </Button>
-        </View>
+      <Section
+        title="Sheet"
+        subtitle="A header, a body that scrolls, and actions; pull it down to close"
+      >
+        <Button
+          variant="outline"
+          onPress={() => setSheetOpen(true)}
+          className="w-full"
+          testID="open-sheet-test"
+        >
+          <ButtonText>Open Sheet</ButtonText>
+        </Button>
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen} maxHeight="half">
-          <SheetHeader title="Settings" description="Adjust preferences" />
+          <SheetHeader title="Settings" description="What we keep for you, and how" />
           <SheetContent>
             <View className="gap-4">
               <Text className="text-sm text-muted-foreground">
-                Use SheetContent for scrollable body. SheetFooter for actions.
+                Each one opens its own page. Changes apply on every device you are signed in on.
               </Text>
-              <View className="h-20 rounded-lg bg-muted items-center justify-center">
-                <Text className="text-xs text-muted-foreground">Custom content</Text>
-              </View>
               <View className="gap-3">
                 <Text className="text-foreground">Account preferences</Text>
                 <Text className="text-foreground">Notification preferences</Text>
@@ -231,39 +324,48 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
       </Section>
 
       <SectionGroup label="Placeholders & Loading" />
-      <Section title="Empty State" subtitle="When there's no content to show">
+      <Section title="Empty" subtitle="Nothing here yet, and what to do about it">
         <Surface padding="none" className="h-64 overflow-hidden">
           <EmptyState
             icon={<Feather name="inbox" size={48} color={colors.muted} />}
             title="No messages yet"
-            description="When you receive messages, they'll appear here."
-            action={{ label: 'Compose', onPress: () => {} }}
+            description="When a client writes to you, the message lands here."
+            action={{
+              label: 'Compose',
+              onPress: () => toast({ title: 'New message', description: 'Draft started' }),
+            }}
           />
         </Surface>
       </Section>
 
-      <Section title="Error State" subtitle="Something went wrong">
-        <Surface padding="none" className="h-64 overflow-hidden">
+      <Section title="Error" subtitle="What went wrong, a way to try again, and a way out">
+        <Surface padding="none" className="min-h-64 overflow-hidden">
           <ErrorState
             icon={<Feather name="alert-triangle" size={48} color={colors.destructive} />}
             title="Connection lost"
             description="Check your internet connection and try again."
-            onRetry={() => {}}
+            onRetry={() => {
+              toast({ title: 'Reconnecting…' });
+            }}
+            secondaryAction={{
+              label: 'Work offline',
+              onPress: () => toast({ title: 'Changes will sync when you reconnect' }),
+            }}
           />
         </Surface>
       </Section>
 
-      <Section title="Loading State" subtitle="A section still fetching, in flow">
+      <Section title="Loading" subtitle="A section still fetching, in the flow of the page">
         <Surface padding="none" className="overflow-hidden">
           <LoadingState label="Loading activity" />
         </Surface>
       </Section>
 
-      <LayoutSkeletonDemos />
+      {placeholderSections()}
 
       <Section
-        title="AppShell loading swap"
-        subtitle="Keep shell mounted, swap only content with skeleton."
+        title="Screen loading"
+        subtitle="The header and tab bar stay; only the content swaps for a placeholder"
       >
         <View className="gap-3">
           <Button variant="outline" onPress={() => setShellLoading((prev) => !prev)}>
@@ -294,29 +396,39 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
         </View>
       </Section>
 
-      <Section title="Loading Screen" subtitle="Content is being fetched">
+      <Section title="Loading screen" subtitle="A whole screen waiting on its first data">
         <Button onPress={() => setShowLoading(!showLoading)}>
           <ButtonText>{showLoading ? 'Hide Loading' : 'Show Loading'}</ButtonText>
         </Button>
         {showLoading && (
           <View className="h-32 rounded-xl border border-border overflow-hidden">
-            <LoadingScreen message="Fetching data..." size="sm" />
+            <LoadingScreen message="Fetching this week's bookings…" size="sm" />
           </View>
         )}
       </Section>
 
+      <Section
+        title="Launch screen"
+        subtitle="What shows while the app gets its first data: animated, minimal or branded"
+      >
+        <LaunchScreens />
+      </Section>
+
       <SectionGroup label="Infrastructure" />
-      <Section title="Error Boundary" subtitle="Catches React errors and renders ErrorState">
+      <Section
+        title="Crash guard"
+        subtitle="A part that throws shows an error instead of a blank screen"
+      >
         <View className="h-48 rounded-xl border border-border overflow-hidden bg-background">
           <ErrorBoundary>
             <View className="flex-1 items-center justify-center p-4">
-              <CrashableChild />
+              <DamagedReport />
             </View>
           </ErrorBoundary>
         </View>
       </Section>
 
-      <Section title="Pull to Refresh" subtitle="Themed ScrollView + RefreshControl">
+      <Section title="Pull to refresh" subtitle="Pull the list to fetch what is new">
         <View className="h-48 rounded-xl border border-border overflow-hidden">
           <PullToRefreshScrollView
             refreshing={refreshing}
@@ -328,38 +440,55 @@ export function LayoutBlocksTab({ onOpenKeyboardScreen }: { onOpenKeyboardScreen
             className="flex-1"
           >
             <View className="p-4 gap-2">
-              <Text className="text-foreground">Pull down to refresh</Text>
+              <Text className="text-foreground">Inbox · 3 unread</Text>
               <Text className="text-sm text-muted-foreground">
-                Uses useThemeTokens for RefreshControl colors.
+                {refreshing ? 'Checking for new messages…' : 'Pull down to check for new messages.'}
               </Text>
             </View>
           </PullToRefreshScrollView>
         </View>
       </Section>
-    </View>
+    </Sections>
   );
 }
 
-function LayoutSkeletonDemos() {
+/** What each placeholder stands in for, in the product. */
+const PLACEHOLDER_NAMES = {
+  list: 'Recent bookings',
+  card: 'Featured workshop',
+  generic: 'Studio notes',
+} as const;
+const PAGE_NAMES = {
+  dashboard: 'Takings',
+  list: 'Clients',
+  settings: 'Settings',
+  card: 'Workshops',
+  generic: 'About the studio',
+} as const;
+
+/** A plain function, not a component: `Sections` must see the `Section`s it returns. */
+function placeholderSections() {
   return (
     <>
       <Section
-        title="Content Skeleton"
-        subtitle="Layout placeholder while loading. Use instead of spinner when you need layout preview."
+        title="Placeholders"
+        subtitle="The shape of content on its way, instead of a spinner"
       >
         <View className="gap-6">
           <View>
-            <Text className="mb-2 text-sm text-muted-foreground">Full page preview (list)</Text>
+            <Text className="mb-2 text-sm text-muted-foreground">Inbox, loading</Text>
             <View className="min-h-[320px] rounded-xl border border-border overflow-hidden bg-background">
               <ContentSkeleton variant="list" rows={5} className="flex-1" />
             </View>
           </View>
           <View>
-            <Text className="mb-2 text-sm text-muted-foreground">Variants</Text>
+            <Text className="mb-2 text-sm text-muted-foreground">Elsewhere on the page</Text>
             <View className="gap-4">
               {(['list', 'card', 'generic'] as const).map((variant) => (
                 <View key={variant}>
-                  <Text className="mb-1 text-xs text-muted-foreground">{variant}</Text>
+                  <Text className="mb-1 text-xs text-muted-foreground">
+                    {PLACEHOLDER_NAMES[variant]}
+                  </Text>
                   <View className="rounded-xl border border-border overflow-hidden bg-background">
                     <ContentSkeleton variant={variant} rows={variant === 'list' ? 2 : undefined} />
                   </View>
@@ -370,13 +499,13 @@ function LayoutSkeletonDemos() {
         </View>
       </Section>
       <Section
-        title="Page Skeleton"
-        subtitle="Variant-based page layouts: dashboard, list, settings, card, generic."
+        title="Page placeholders"
+        subtitle="Whole pages on their way: a dashboard, a list, settings"
       >
         <View className="gap-4">
           {(['dashboard', 'list', 'settings', 'card', 'generic'] as const).map((variant) => (
             <View key={variant}>
-              <Text className="mb-1 text-xs text-muted-foreground">{variant}</Text>
+              <Text className="mb-1 text-xs text-muted-foreground">{PAGE_NAMES[variant]}</Text>
               <View className="rounded-xl border border-border overflow-hidden bg-background">
                 <PageSkeleton
                   variant={variant}
@@ -388,8 +517,8 @@ function LayoutSkeletonDemos() {
         </View>
       </Section>
       <Section
-        title="Screen Skeleton"
-        subtitle="Header slot or placeholder plus page content skeleton."
+        title="Screen placeholders"
+        subtitle="A page placeholder with a header, real or stand-in"
       >
         <View className="gap-4">
           <View className="rounded-xl border border-border overflow-hidden bg-background">
