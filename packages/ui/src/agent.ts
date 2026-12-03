@@ -44,6 +44,7 @@ export {
   type AgentStep,
   type AgentStepResult,
   type AgentTextLine,
+  type AgentTextSection,
 } from './core/agent-registry';
 export { agentTools, type AgentTool } from './core/agent-tools';
 

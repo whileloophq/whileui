@@ -31,7 +31,7 @@ export const agentTools: readonly AgentTool[] = [
   },
   {
     name: 'read',
-    description: `Returns the text a person can see now, the open overlay's when one is open, in the order it appeared, each line with the section it is in and headings marked. A long screen ends with "more", the lines left out: pass a section, as in "Billing" or "Settings > Billing", to read one part. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Returns the text a person can see now, the open overlay's when one is open, grouped by the section it is in, top to bottom, with headings marked. A long screen stops at the first line that does not fit and ends with "more", the lines left out: pass a section, as in "Billing" or "Settings > Billing", to read one part. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: {
       type: 'object',
       properties: { section: { type: 'string' } },

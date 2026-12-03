@@ -1186,7 +1186,8 @@ guard, a step on such a control is refused, saying it waits for a person, and ev
 step runs.
 
 A guard decides what an agent may do. It runs before every step with the control's `kind`,
-`label`, `state`, `confirm`, the `action` and its `args`; `true` lets the step run, `false`
+`label`, `state`, `confirm`, the `action` and its `args`, and `look` when the step only
+opens a closed place to look (below); `true` lets the step run, `false`
 or a message refuses it, and a promise can wait for a person. A guard that throws or
 rejects refuses the step with the error's message. A guard that returns `true` without
 reading `confirm` approves for the person:
@@ -1214,33 +1215,62 @@ watched while nothing subscribes.
 
 A step named by a label that no control on screen has looks behind the screen's closed
 places, as find in page does: the closed tabs of a `Tabs`, the closed sections of an
-`Accordion`, a closed `Collapsible`, and one level inside each, at most 24 places. It
-waits for the screen to stay still a moment first, so it never searches a screen still
-mounting. Each place it opens to look is a step of its own for the guard, under the
-control's own action (`select`, `toggle` or `set`); a place the guard refuses, or a
-disabled one, stays closed. Every place is put back as it was, and when exactly one holds
-the control, that place opens again, the step runs there, and its result lists it:
-`"opened": ["Settings > Billing"]`. When several hold it, the step fails and names each.
-Subscribers hear only the place left open. Navigation, selects, menus and anything that
-opens an overlay are never opened to look: those change the screen or the data. A
-caller-drawn disclosure takes part with `useDisclosure({ inPlace: true })`.
+`Accordion`, a closed `Collapsible`, and one level inside each, at most 24 places or 3
+seconds. It waits for the screen to stay still a moment first, so it never searches a
+screen still mounting; an `expect` step never looks, as it only reads. Each place it opens
+to look is a step of its own for the guard, under the control's own action (`select`,
+`toggle` or `set`) and marked `look: true`; a place the guard refuses, or a disabled one,
+stays closed. Every place is put back as it was, and when exactly one holds the control,
+that place opens again, the step runs there, and its result lists it:
+`"opened": ["Settings > Billing"]`. That last opening stays, so the guard is asked again
+without `look`: a guard that asks a person may let looks through and still ask about it.
+When several places hold the control, the step fails and names each. Subscribers hear only
+the place left open. Navigation, selects, menus and anything that opens an overlay are
+never opened to look: those change the screen or the data. A caller-drawn disclosure takes
+part with `useDisclosure({ inPlace: true })`.
+
+A look has limits to design around:
+
+- It waits one frame after opening a place. Content that mounts later, such as a tab that
+  fetches before it draws its fields, is not found; open it with a step of its own.
+- Opening and putting back run the control's own handlers, as a person's taps would. A
+  handler with side effects, such as analytics or a fetch on `onValueChange`, can skip them
+  while `isAgentActing()` is true. A `snapshot` or `read` taken while a look runs, from
+  another client, sees the place it has open.
+- A place that cannot close again, such as the open section of an `Accordion` with
+  `collapsible={false}` when none was open before, stays open.
 
 `read()` returns the text a person can see: the open overlay's when one is open,
-otherwise the screen's, in the order it appeared, each line with its `section` and
-headings marked. Every `Text`, `Label` and `ButtonText` reports its words while the bridge
-is installed; text inside `AgentHidden` or marked `aria-hidden` does not, and a `Text`
-inside another is read once, as part of the outer one. A screen longer than about a
-thousand words ends with `more`, the lines left out; `read({ section: 'Billing' })` reads
-one part. Text drawn with React Native's own `Text`, as some third-party components do, is
-not read.
+otherwise the screen's, grouped by section in the order each section first appears, top to
+bottom within it, with headings marked. Every `Text`, `Label` and `ButtonText` reports its
+words while the bridge is installed; text inside `AgentHidden` or marked `aria-hidden`
+does not. A `Text` holding only strings and other texts is read as one line; one holding
+anything else, such as a component that draws its own words, gives its own words and
+leaves each text inside to give its own. A screen longer than about a thousand words stops
+at the first line that does not fit and ends with `more`, the lines left out, and a single
+line longer than that is shortened; `read({ section: 'Billing' })` reads one part. Text
+keeps the place it had when first drawn: text that mounts later, such as a banner that
+appears at the top, is read after what was already there.
 
 ```json
 {
-  "lines": [
-    { "text": "Account", "heading": true },
-    { "text": "You have 3 payments waiting.", "section": "Balance" }
+  "sections": [
+    { "lines": [{ "text": "Account", "heading": true }] },
+    { "section": "Balance", "lines": [{ "text": "You have 3 payments waiting." }] }
   ]
 }
+```
+
+Text drawn with React Native's own `Text`, as a chart or a Markdown renderer from another
+library may do, is not read. Wrap it in `AgentText` with the words a person sees; WhileUI
+texts inside it leave their words to it:
+
+```tsx
+import { AgentText } from '@thewhileloop/whileui';
+
+<AgentText text={`Revenue rose ${change}% this quarter`}>
+  <ThirdPartyChart data={revenue} />
+</AgentText>;
 ```
 
 - **Web:** the calls are on `window.__agent`, with `subscribe`; `act` returns a promise.

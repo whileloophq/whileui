@@ -57,7 +57,7 @@ import { NumericInput } from '../components/numeric-input';
 import { OTPInput } from '../components/otp-input';
 import { SelectField } from '../components/select-field';
 import { Pressable } from '../components/pressable';
-import { AgentHidden, AgentSection } from './agent-control';
+import { AgentHidden, AgentSection, AgentText } from './agent-control';
 import { LineChart } from '../charts/line-chart';
 import { Sparkline } from '../charts/sparkline';
 import { DatePickerModal } from '../blocks/datepicker/datepicker-modal';
@@ -1177,9 +1177,70 @@ describe('closed places', () => {
     expect(added).not.toContain('Card name');
     expect(added).toEqual(expect.arrayContaining(['Team name', 'Seats']));
   });
+
+  it('tells the guard which openings are looks, and asks again for the one that stays', async () => {
+    const asked: string[] = [];
+    setAgentGuard(({ action, args, look }) => {
+      asked.push(`${action} ${String(args[0])}${look ? ' look' : ''}`);
+      return look === true;
+    });
+    try {
+      await render(<Settings />);
+      const outcome = await run([{ label: 'Card name', action: 'set', args: ['Ana'] }]);
+      expect(outcome.results[0]).toMatchObject({
+        ok: false,
+        error: '"Card name" is behind "Settings > Billing", which the guard kept closed.',
+      });
+      expect(asked).toContain('select billing look');
+      expect(asked).toContain('select billing');
+      expect(selected()).toBe('profile');
+    } finally {
+      setAgentGuard(undefined);
+    }
+  });
+
+  it('never opens a place for an expect, which only reads', async () => {
+    const onTab = jest.fn();
+    await render(<Settings onTab={onTab} />);
+    const outcome = await run([{ label: 'Card name', action: 'expect', args: [{ value: '' }] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: 'No control is labelled "Card name".',
+    });
+    expect(onTab).not.toHaveBeenCalled();
+  });
+
+  it('puts back an accordion that always keeps one section open', async () => {
+    await render(
+      <Accordion aria-label="Help" type="single" collapsible={false} defaultValue="shipping">
+        <AccordionItem value="shipping">
+          <AccordionTrigger>
+            <Text>Shipping</Text>
+          </AccordionTrigger>
+          <AccordionContent>
+            <Input aria-label="Postcode" />
+          </AccordionContent>
+        </AccordionItem>
+        <AccordionItem value="returns">
+          <AccordionTrigger>
+            <Text>Returns</Text>
+          </AccordionTrigger>
+          <AccordionContent>
+            <Input aria-label="Order number" />
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+    const outcome = await run([{ label: 'Coupon', action: 'set', args: ['X'] }]);
+    expect(outcome.ok).toBe(false);
+    // Opening Returns closed Shipping; reopening Shipping is the way back.
+    expect(agentQuery('help')[0]!.state.value).toEqual(['shipping']);
+  });
 });
 
 describe('screen text', () => {
+  const lines = () => agentRead().sections.flatMap((part) => part.lines.map((line) => line.text));
+
   it('reads what a person sees, by section, each sentence once', async () => {
     const pending = 3;
     await render(
@@ -1190,6 +1251,9 @@ describe('screen text', () => {
             You have <Text className="font-bold">{pending}</Text> payments waiting.
           </Text>
           <Text aria-hidden>•</Text>
+          <Text>
+            Synced <Text aria-hidden>✓</Text>
+          </Text>
         </AgentSection>
         <AgentHidden>
           <Text>Card ending 4242</Text>
@@ -1201,17 +1265,62 @@ describe('screen text', () => {
       </>
     );
     // Every part that draws words is read: Text, a Label, a button's text.
+    const balance = {
+      section: 'Balance',
+      lines: [{ text: 'You have 3 payments waiting.' }, { text: 'Synced' }],
+    };
     expect(agentRead()).toEqual({
-      lines: [
-        { text: 'Account', heading: true },
-        { text: 'You have 3 payments waiting.', section: 'Balance' },
-        { text: 'Pay from' },
-        { text: 'Pay now' },
+      sections: [
+        { lines: [{ text: 'Account', heading: true }, { text: 'Pay from' }, { text: 'Pay now' }] },
+        balance,
       ],
     });
-    expect(agentRead({ section: 'balance' }).lines.map((line) => line.text)).toEqual([
-      'You have 3 payments waiting.',
-    ]);
+    expect(agentRead({ section: 'balance' })).toEqual({ sections: [balance] });
+  });
+
+  it('reads the words of a component inside a text, which draws its own', async () => {
+    function Price({ amount }: { amount: number }) {
+      return <Text>{`$${amount}`}</Text>;
+    }
+    await render(
+      <Text>
+        Total: <Price amount={42} />
+      </Text>
+    );
+    expect(lines()).toEqual(['Total:', '$42']);
+  });
+
+  it('reads the words AgentText gives for what draws its own, and not its texts twice', async () => {
+    await render(
+      <>
+        <Text>Revenue</Text>
+        <AgentText text="Revenue rose 12% this quarter.">
+          <Text>Q3</Text>
+        </AgentText>
+        <Text>Costs</Text>
+      </>
+    );
+    expect(lines()).toEqual(['Revenue', 'Revenue rose 12% this quarter.', 'Costs']);
+  });
+
+  it('keeps a text in its place when it is hidden and shown again', async () => {
+    function Screen() {
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          <AgentHidden hidden={hidden}>
+            <Text>Inbox</Text>
+          </AgentHidden>
+          <Text>3 unread</Text>
+          <Switch aria-label="Hide inbox" checked={hidden} onCheckedChange={setHidden} />
+        </>
+      );
+    }
+    await render(<Screen />);
+    await run([{ label: 'Hide inbox', action: 'set', args: [true] }]);
+    await waitFor(() => expect(lines()).toEqual(['3 unread']));
+    await run([{ label: 'Hide inbox', action: 'set', args: [false] }]);
+    await waitFor(() => expect(lines()).toEqual(['Inbox', '3 unread']));
   });
 
   it('reads the open sheet alone, and the screen again once it closes', async () => {
@@ -1233,30 +1342,38 @@ describe('screen text', () => {
     }
     await render(<Screen />);
     await run([{ label: 'Edit profile', action: 'press' }]);
-    await waitFor(() =>
-      expect(agentRead().lines.map((line) => line.text)).toEqual([
-        'Your name shows on every booking.',
-      ])
-    );
+    await waitFor(() => expect(lines()).toEqual(['Your name shows on every booking.']));
     await run([{ label: 'Profile', action: 'dismiss' }]);
-    await waitFor(() =>
-      expect(agentRead().lines.map((line) => line.text)).toEqual(['Bookings', 'Edit profile'])
-    );
+    await waitFor(() => expect(lines()).toEqual(['Bookings', 'Edit profile']));
   });
 
-  it('cuts a long screen short, and says how much it left out', async () => {
+  it('stops at the first line that does not fit, and says how much it left out', async () => {
     const paragraph = 'A line of terms and conditions that goes on for a while. '.repeat(10);
     await render(
       <>
         {Array.from({ length: 12 }, (_, at) => (
-          <Text key={at}>{`${at + 1}. ${paragraph}`}</Text>
+          <Text key={at}>{`${at + 1}. ${at === 8 ? 'Short.' : paragraph}`}</Text>
         ))}
       </>
     );
-    const { lines, more } = agentRead();
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.reduce((size, line) => size + line.text.length, 0)).toBeLessThanOrEqual(4000);
-    expect(lines.length + (more ?? 0)).toBe(12);
-    expect(more).toBeGreaterThan(0);
+    const { more } = agentRead();
+    const kept = lines();
+    expect(kept.reduce((size, line) => size + line.length, 0)).toBeLessThanOrEqual(4000);
+    // The lines kept are the first ones, in order: a short line further down is not
+    // picked out of the ones left behind.
+    expect(kept.map((line) => line.split('.')[0])).toEqual(
+      Array.from({ length: kept.length }, (_, at) => String(at + 1))
+    );
+    expect(kept).not.toContain('9. Short.');
+    expect(kept.length + (more ?? 0)).toBe(12);
+  });
+
+  it('shortens a single line longer than the cap rather than return nothing', async () => {
+    await render(<Text>{'word '.repeat(1200)}</Text>);
+    const result = agentRead();
+    const [only] = lines();
+    expect(only).toHaveLength(4000);
+    expect(only!.endsWith('…')).toBe(true);
+    expect(result.more).toBeUndefined();
   });
 });

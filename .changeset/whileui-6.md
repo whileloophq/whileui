@@ -206,14 +206,19 @@ type error, so read the whole list before upgrading.
   - `act` calls run one at a time, in the order made, and take an `AbortSignal`: a
     cancelled call that has not started never runs.
   - A step whose label names nothing on screen looks behind closed tabs, accordion
-    sections and collapsibles, one level deep and 24 places at most, asking the guard
-    before each, and opens the one place that holds its control; the result lists it as
-    `opened`. Several places holding it fail the step, naming each. `useDisclosure` takes
-    `inPlace` for a caller-drawn disclosure to take part.
+    sections and collapsibles, one level deep, 24 places or 3 seconds at most, and opens
+    the one place that holds its control; the result lists it as `opened`. The guard
+    decides each opening, marked `look: true` while it is only a look, and is asked again
+    for the opening that stays. An `expect` step never looks. Several places holding the
+    control fail the step, naming each. `useDisclosure` takes `inPlace` for a caller-drawn
+    disclosure to take part.
   - `read()` (`agentRead`, `bun run agent read`, and a fourth tool in `agentTools`) returns
-    the text a person can see, by section, headings marked, cut short past about a
-    thousand words with `more`. A `runTool` that sent every other name to `act` should
-    send `read` to `agentRead`.
+    the text a person can see as `sections`, each a `section` and its `lines`, top to
+    bottom, headings marked. It stops at the first line past about a thousand words and
+    says how many it left out with `more`. A `runTool` that sent every other name to `act`
+    should send `read` to `agentRead`.
+  - `AgentText` tells agents the words of something that draws its own text, such as a
+    chart from another library.
   - A `set` on a controlled field whose owner refuses the text fails, and the field reads
     what its owner rendered. On a phone, an answer the dropped socket cannot carry is
     dropped rather than thrown.

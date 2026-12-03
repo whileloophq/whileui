@@ -27,9 +27,12 @@ interface ActResult {
 }
 
 interface ReadResult {
-  lines: { text: string; section?: string; heading?: true }[];
+  sections: { section?: string; lines: { text: string; heading?: true }[] }[];
   more?: number;
 }
+
+const textsOf = (read: ReadResult) =>
+  read.sections.flatMap((part) => part.lines.map((line) => line.text));
 
 interface Bridge {
   snapshot: () => Control[];
@@ -213,18 +216,16 @@ test('read gives the text on screen, by section, and only what shows', async ({ 
   await openCategory(page, 'Overlays');
   const agent = bridge(page);
   const disclosure = await agent.read('Disclosure');
-  const texts = disclosure.lines.map((line) => line.text);
+  const texts = textsOf(disclosure);
   expect(texts).toContain('Book a class');
   expect(texts.some((text) => text.startsWith('Paste this where'))).toBe(false);
-  expect(disclosure.lines.every((line) => line.section?.startsWith('Disclosure'))).toBe(true);
+  expect(disclosure.sections.every((part) => part.section?.startsWith('Disclosure'))).toBe(true);
   // What the page shows, the agent reads: the same words, the same tab.
   await expect(page.getByText('Book a class')).toBeVisible();
 
   await agent.act([{ label: 'Preview or code', action: 'select', args: ['code'] }]);
   await expect
-    .poll(async () => (await agent.read('Disclosure')).lines.map((line) => line.text))
+    .poll(async () => textsOf(await agent.read('Disclosure')))
     .toEqual(expect.arrayContaining([expect.stringMatching(/^Paste this where/)]));
-  expect((await agent.read('Disclosure')).lines.map((line) => line.text)).not.toContain(
-    'Book a class'
-  );
+  expect(textsOf(await agent.read('Disclosure'))).not.toContain('Book a class');
 });

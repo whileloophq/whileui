@@ -2,7 +2,8 @@ import React from 'react';
 
 /**
  * The visible text of a React node: its strings and numbers in order, through elements'
- * children. Booleans, null and empty parts add nothing.
+ * children. Booleans, null, empty parts and elements marked `aria-hidden` add nothing, as
+ * a screen reader skips them.
  *
  * Children that hold a string or a number are one run of text, as React Native draws
  * them, so they join with nothing: JSX splits `Delete {n} photos?` into three parts, and a
@@ -18,7 +19,8 @@ export function textOfNode(node: React.ReactNode, separator = ' '): string {
       .filter(Boolean)
       .join(inline ? '' : separator);
   }
-  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+  if (React.isValidElement<{ children?: React.ReactNode; 'aria-hidden'?: boolean }>(node)) {
+    if (node.props['aria-hidden'] === true) return '';
     return textOfNode(node.props.children, separator);
   }
   return '';

@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, type TextInstance, type TextProps } from 'react-native';
 import { cn } from '../../lib/cn';
 import { useResolveFontFamily } from '../../lib/font-context';
-import { AgentTextScope, useAgentText } from '../../lib/agent-control';
+import { AgentTextScope, markAgentTextPart, useAgentText } from '../../lib/agent-control';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 export interface LabelProps extends TextProps {}
@@ -25,5 +25,6 @@ const Label: ForwardRefComponent<TextInstance, LabelProps> = React.forwardRef(
 );
 
 Label.displayName = 'Label';
+markAgentTextPart(Label);
 
 export { Label };

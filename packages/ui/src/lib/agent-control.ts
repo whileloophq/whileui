@@ -5,6 +5,7 @@
 import {
   createContext,
   createElement,
+  Fragment,
   isValidElement,
   useContext,
   useEffect,
@@ -15,6 +16,7 @@ import {
 import type { GestureResponderEvent } from 'react-native';
 import {
   agentControlsEnabled,
+  nextAgentTextOrder,
   noteAgentChange,
   registerAgentControl,
   registerAgentText,
@@ -181,31 +183,72 @@ export function useAgentControl(option: AgentControlOptions | null): void {
 // Inside a text that has already told agents its words, which include this one's.
 const InsideAgentText = createContext(false);
 
+// The components that draw text and register it themselves: `Text`, `Label`, `ButtonText`.
+const textParts = new WeakSet<object>();
+
+/** Marks a component as one that registers its own words, so an outer text may hold them. */
+export function markAgentTextPart(type: object): void {
+  textParts.add(type);
+}
+
 /**
  * Lets agents read a text's words with `agentRead`, in its section and on its overlay
- * layer, unless `AgentHidden` or `hidden` keeps them out. A text inside another tells
- * nothing: the outer one's words hold it. Returns whether the text must wrap its children
- * in `AgentTextScope`, which it does only when they hold elements that could be texts.
+ * layer, in the order the screen first drew it, unless `AgentHidden` or `hidden` keeps
+ * them out. When every element inside is itself a text part, the outer text tells all the
+ * words as one line and returns `true`: wrap the children in `AgentTextScope` so the inner
+ * ones stay quiet. When anything else is inside, such as a component that draws its own
+ * words, the text tells only its own strings and each inner text tells its own.
  */
 export function useAgentText(
   children: React.ReactNode,
   { heading = false, hidden = false }: { heading?: boolean; hidden?: boolean }
 ): boolean {
   const inside = useContext(InsideAgentText);
+  const off = inside || hidden || !agentControlsEnabled();
+  const whole = !off && holdsOnlyText(children);
+  const words = off ? undefined : whole ? textOfNode(children) : ownWords(children);
+  useRegisteredText(words, heading, off);
+  return whole && hasElements(children);
+}
+
+function useRegisteredText(words: string | undefined, heading: boolean, off: boolean): void {
   const layer = useContext(AgentLayerContext);
   const section = useContext(AgentSectionContext);
-  const off = useContext(AgentHiddenContext) || inside || hidden || !agentControlsEnabled();
-  const words = off ? undefined : textOfNode(children);
+  const silent = useContext(AgentHiddenContext) || off || !agentControlsEnabled();
+  // Taken at the first render, which runs in reading order: a parent before its children,
+  // siblings top to bottom. It holds when the text registers again after `AgentHidden`.
+  const [order] = useState(nextAgentTextOrder);
   const latest = useRef(words);
   useEffect(() => {
     latest.current = words;
   }, [words]);
   useEffect(
     () =>
-      off ? undefined : registerAgentText({ text: () => latest.current, layer, section, heading }),
-    [heading, layer, off, section]
+      silent
+        ? undefined
+        : registerAgentText({ text: () => latest.current, order, layer, section, heading }),
+    [heading, layer, order, section, silent]
   );
-  return !off && hasElements(children);
+}
+
+// Whether every element inside is a text part or a fragment of them: then the words all
+// render in one run, and the outer text can tell them.
+function holdsOnlyText(node: React.ReactNode): boolean {
+  if (Array.isArray(node)) return node.every(holdsOnlyText);
+  if (!isValidElement<{ children?: React.ReactNode; 'aria-hidden'?: boolean }>(node)) return true;
+  if (node.props['aria-hidden'] === true) return true;
+  if (node.type !== Fragment && !textParts.has(node.type as object)) return false;
+  return holdsOnlyText(node.props.children);
+}
+
+// The strings and numbers a text holds itself, through fragments; elements tell their own.
+function ownWords(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(ownWords).join('');
+  if (isValidElement<{ children?: React.ReactNode }>(node) && node.type === Fragment) {
+    return ownWords(node.props.children);
+  }
+  return '';
 }
 
 function hasElements(node: React.ReactNode): boolean {
@@ -215,6 +258,24 @@ function hasElements(node: React.ReactNode): boolean {
 /** Around a text's children, so a text inside it leaves its words to the outer one. */
 export const AgentTextScope = ({ children }: { children: React.ReactNode }) =>
   createElement(InsideAgentText.Provider, { value: true }, children);
+
+export interface AgentTextProps {
+  /** The words a person sees in `children`, as one line. Nothing is read when unset. */
+  text: string | undefined;
+  /** Whether the words head a part of the screen. @default false */
+  heading?: boolean;
+  children?: React.ReactNode;
+}
+
+/**
+ * Tells agents the words of something that draws its own text, such as a chart from
+ * another library, so `agentRead` reads them in their place on the screen. WhileUI texts
+ * inside leave their words to it. `AgentHidden` and closed overlays apply as to any text.
+ */
+export function AgentText({ text, heading = false, children }: AgentTextProps) {
+  useRegisteredText(text, heading, useContext(InsideAgentText));
+  return createElement(InsideAgentText.Provider, { value: true }, children);
+}
 
 /** `"Label"`, or `fallback` for a control with no name, for refusal messages. */
 function quoted(label: (() => string | undefined) | undefined, fallback: string): string {
@@ -450,7 +511,8 @@ export function useAgentChoiceGroup({
     if (!multiple) return typeof before === 'string' && before !== value ? before : undefined;
     const was = Array.isArray(before) ? (before as string[]) : [];
     const now = Array.isArray(value) ? (value as readonly string[]) : [];
-    return now.find((id) => !was.includes(id)) ?? was.find((id) => !now.includes(id));
+    // Reopen first: in an accordion that keeps one section open, that closes the other.
+    return was.find((id) => !now.includes(id)) ?? now.find((id) => !was.includes(id));
   };
 
   useAgentControl({

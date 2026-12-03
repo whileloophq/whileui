@@ -82,8 +82,8 @@ export {
   type AgentStatus,
   type AgentStep,
   type AgentStepResult,
-  type AgentText,
   type AgentTextLine,
+  type AgentTextSection,
 } from './agent-registry';
 export { agentTools, type AgentTool } from './agent-tools';
 export { acceptAmountText, amountToMinor, currencyDecimals } from './amount';

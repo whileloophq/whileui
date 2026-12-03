@@ -3,7 +3,7 @@ import { Text, View, type PressableInstance, type TextProps, type ViewProps } fr
 import { Pressable, type PressableProps } from '../pressable';
 import { agentNameOf } from '../../lib/agent-control';
 import { Spinner } from '../spinner';
-import { AgentTextScope, useAgentText } from '../../lib/agent-control';
+import { AgentTextScope, markAgentTextPart, useAgentText } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { focusRing } from '../../lib/focus-ring';
@@ -267,6 +267,7 @@ function ButtonText({
 }
 
 ButtonText.displayName = 'ButtonText';
+markAgentTextPart(ButtonText);
 
 /** Decorative: the button is named by its text, so an icon glyph must not join that name. */
 function ButtonIcon({ className, ...props }: ButtonIconProps) {

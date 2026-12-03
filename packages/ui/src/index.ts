@@ -88,10 +88,12 @@ export {
 export {
   AgentHidden,
   AgentSection,
+  AgentText,
   useAgentControl,
   type AgentControlOptions,
   type AgentHiddenProps,
   type AgentSectionProps,
+  type AgentTextProps,
 } from './lib/agent-control';
 export { tv, type VariantProps } from './lib/tv';
 export {

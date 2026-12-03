@@ -83,6 +83,7 @@ evidence behind it.
 | **useFocusChain**      | Experimental Return-moves-to-next for a form: Next on each field, the submit key on the last, a multiline field skipped            |
 | **AgentHidden**        | Experimental: keeps the controls inside it out of the agent bridge's reach                                                         |
 | **AgentSection**       | Experimental: names a part of the screen, so a step tells two controls of one label apart: `Sign in > Email`                       |
+| **AgentText**          | Experimental: tells agents the words of something that draws its own text, such as a chart from another library                    |
 | **useAgentControl**    | Experimental: makes a new behavior's control readable and operable by agents                                                       |
 | **installAgentBridge** | Experimental, from `@thewhileloop/whileui/agent`: agents read and operate every control, behind an optional guard                  |
 | **agentTools**         | Experimental, from `@thewhileloop/whileui/agent`: the bridge's calls as model tools, for an app's own assistant                    |

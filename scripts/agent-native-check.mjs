@@ -198,7 +198,7 @@ try {
   );
   const read = await call('read', { section: 'Disclosure' });
   check(
-    read.lines.some((line) => line.text === 'Book a class'),
+    read.sections.some((part) => part.lines.some((line) => line.text === 'Book a class')),
     'reads the tab it opened, by section'
   );
   execFileSync('maestro', [...device, 'test', 'e2e/maestro/agent/overlays-revealed.yaml'], {

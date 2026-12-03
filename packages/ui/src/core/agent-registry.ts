@@ -146,6 +146,12 @@ export interface AgentGuardRequest {
    * returns `true` without reading it approves for them.
    */
   confirm?: string;
+  /**
+   * Set when the bridge opens a closed place only to look for a step's control, and puts
+   * it back if the control is not there. A guard that asks a person may let these through:
+   * the place that holds the control is opened again, to stay, without `look`.
+   */
+  look?: true;
 }
 
 /**
@@ -247,10 +253,14 @@ export function agentControlsEnabled(): boolean {
 /** A run of text a person can see, as `agentRead` returns it. */
 export interface AgentTextLine {
   text: string;
-  /** The named parts of the screen it sits in, as a control's `section`. */
-  section?: string;
   /** Set on a heading. */
   heading?: true;
+}
+
+/** The lines of one named part of the screen; `section` is absent outside any. */
+export interface AgentTextSection {
+  section?: string;
+  lines: AgentTextLine[];
 }
 
 export interface AgentReadOptions {
@@ -259,27 +269,40 @@ export interface AgentReadOptions {
 }
 
 export interface AgentReadResult {
-  /** In the order the text appeared: what mounts later comes later. */
-  lines: AgentTextLine[];
+  /** In screen order: each section where its first text sits, each line where it sits. */
+  sections: AgentTextSection[];
   /** How many lines were left out to keep the answer short; read one section to see them. */
   more?: number;
 }
 
-/** What a text component registers: its words, read when an agent asks. */
-export interface AgentText {
+/** What a text registers: its words, read when an agent asks, and its place in the order. */
+export interface AgentTextSource {
   text: () => string | undefined;
+  /** From `nextAgentTextOrder`, taken at first render: earlier on screen is lower. */
+  order: number;
   layer?: string;
   section?: string;
   heading?: boolean;
 }
 
-const texts = new Map<number, AgentText>();
+const texts = new Map<number, AgentTextSource>();
 let nextText = 1;
+let nextOrder = 1;
 /** About a thousand words: what a screen says, without crowding out the agent's work. */
 const MAX_READ_CHARS = 4000;
 
+/**
+ * A text's place in reading order. Take it once, at first render: React renders a parent
+ * before its children and a sibling before the next, as the screen reads, while effects
+ * run children first. A text that leaves and comes back, as a screen does on refocus,
+ * keeps its place.
+ */
+export function nextAgentTextOrder(): number {
+  return nextOrder++;
+}
+
 /** Registers a text and returns the function that removes it; nothing until enabled. */
-export function registerAgentText(text: AgentText): () => void {
+export function registerAgentText(text: AgentTextSource): () => void {
   if (!enabled) return () => {};
   const id = nextText++;
   texts.set(id, text);
@@ -289,33 +312,48 @@ export function registerAgentText(text: AgentText): () => void {
 }
 
 /**
- * The text a person can see now, by section, headings marked: the newest open overlay's,
- * or the screen's when none is open. Long screens are cut short with `more`; read one
- * section at a time to see the rest.
+ * The text a person can see now, grouped by section, headings marked: the newest open
+ * overlay's, or the screen's when none is open. A long screen stops where it reaches the
+ * limit, with `more` counting what is left; read one section to see the rest. A single
+ * text longer than the limit is shortened, never dropped.
  */
 export function agentRead({ section }: AgentReadOptions = {}): AgentReadResult {
   const wanted = section?.toLowerCase().split(IN_SECTION);
   const top = layers[layers.length - 1];
-  const lines: AgentTextLine[] = [];
-  let size = 0;
-  let more = 0;
-  for (const entry of texts.values()) {
-    if (entry.layer !== top) continue;
-    if (wanted && !inSection(entry.section, wanted)) continue;
-    const text = entry.text()?.replace(/\s+/g, ' ').trim();
-    if (!text) continue;
-    if (size + text.length > MAX_READ_CHARS) {
-      more += 1;
-      continue;
-    }
-    size += text.length;
-    lines.push({
-      text,
-      ...(entry.section ? { section: entry.section } : null),
-      ...(entry.heading ? { heading: true as const } : null),
-    });
+  const shown = [...texts.values()]
+    .filter((entry) => entry.layer === top && (!wanted || inSection(entry.section, wanted)))
+    .sort((one, other) => one.order - other.order)
+    .map((entry) => ({ entry, text: entry.text()?.replace(/\s+/g, ' ').trim() ?? '' }))
+    .filter(({ text }) => text.length > 0);
+  // Each section sits where its first line does.
+  const bySection = new Map<string | undefined, typeof shown>();
+  for (const line of shown) {
+    bySection.set(line.entry.section, [...(bySection.get(line.entry.section) ?? []), line]);
   }
-  return more > 0 ? { lines, more } : { lines };
+  const sections: AgentTextSection[] = [];
+  let size = 0;
+  let total = 0;
+  let kept = 0;
+  for (const [name, lines] of bySection) {
+    total += lines.length;
+    if (size >= MAX_READ_CHARS) continue;
+    const part: AgentTextSection = { ...(name ? { section: name } : null), lines: [] };
+    for (const { entry, text } of lines) {
+      if (size >= MAX_READ_CHARS) break;
+      const room = MAX_READ_CHARS - size;
+      // The first line of an answer always comes back, shortened if it must be.
+      if (text.length > room && kept > 0) {
+        size = MAX_READ_CHARS;
+        break;
+      }
+      const fitted = text.length > room ? `${text.slice(0, room - 1)}…` : text;
+      size += fitted.length;
+      kept += 1;
+      part.lines.push({ text: fitted, ...(entry.heading ? { heading: true as const } : null) });
+    }
+    if (part.lines.length > 0) sections.push(part);
+  }
+  return total > kept ? { sections, more: total - kept } : { sections };
 }
 
 /** Whether `path` holds the parts `wanted` names, one after another. */
@@ -520,6 +558,8 @@ const MOUNT_TIMEOUT_MS = 1500;
 const QUIET_MS = 200;
 /** The most closed places one step opens to look, as find in page stops somewhere. */
 const MAX_LOOKS = 24;
+/** How long one step spends looking, however many of the 24 are left. */
+const LOOK_BUDGET_MS = 3000;
 /** How deep a step looks: a section inside a tab, and no further. */
 const MAX_DEPTH = 2;
 
@@ -529,7 +569,8 @@ type NotFound = { error: string; missing?: boolean };
 /**
  * Finds the step's control, waiting for it to mount: the previous step may have opened a
  * screen or a sheet that React has not finished rendering. Once the screen has stayed still
- * a moment, a step named by label looks behind the screen's closed places too.
+ * a moment, a step named by label looks behind the screen's closed places too, unless it
+ * is an `expect`, which only reads.
  */
 async function findMounted(
   step: AgentStep,
@@ -538,9 +579,10 @@ async function findMounted(
   const deadline = Date.now() + MOUNT_TIMEOUT_MS;
   let found: Found | NotFound = find(step);
   let looked: number | undefined;
+  const label = step.action === 'expect' ? undefined : step.label;
   while ('error' in found && found.missing && Date.now() < deadline && !signal?.aborted) {
-    if (looked === undefined && step.label !== undefined && Date.now() - changedAt >= QUIET_MS) {
-      const outcome = await lookBehind(step.label, signal);
+    if (looked === undefined && label !== undefined && Date.now() - changedAt >= QUIET_MS) {
+      const outcome = await lookBehind(label, signal);
       if ('error' in outcome) return outcome;
       looked = outcome.looked;
       if (outcome.opened) {
@@ -596,6 +638,7 @@ async function lookBehind(
 ): Promise<{ looked: number; opened?: string[] } | NotFound> {
   const hits: Look[][] = [];
   let looked = 0;
+  const until = Date.now() + LOOK_BUDGET_MS;
   const here = () => byName(label).some(([, control]) => reachable(control));
 
   async function search(path: Look[], seen: ReadonlySet<string>): Promise<void> {
@@ -605,11 +648,11 @@ async function lookBehind(
     const within = new Set([...seen, ...owners.map(([ref]) => ref)]);
     for (const [ref, owner] of owners) {
       for (const place of owner.places?.closed() ?? []) {
-        if (looked >= MAX_LOOKS || signal?.aborted) return;
+        if (looked >= MAX_LOOKS || Date.now() >= until || signal?.aborted) return;
         const control = controls.get(ref);
         if (!control?.places || control.confirm) break;
         const move = control.places.opening(place.id);
-        if (!(await allowed(ref, control, move, signal))) continue;
+        if (!(await allowed(ref, control, move, signal, true))) continue;
         const before = control.read();
         if (!perform(control, move)) continue;
         looked += 1;
@@ -649,10 +692,17 @@ async function lookBehind(
   const [path] = hits;
   if (!path) return { looked };
   // Open the place again, the way it was found; a section inside a tab remounted with it.
+  // This opening stays, so the guard decides on it as on any step.
   for (const look of path) {
     const control = locate(look);
     if (!control?.places) return { looked };
-    perform(control, control.places.opening(look.id));
+    const move = control.places.opening(look.id);
+    const ref = refOf(control);
+    if (!ref || !(await allowed(ref, control, move, signal, false))) {
+      if (signal?.aborted) return { error: CANCELLED };
+      return { error: `"${label}" is behind "${look.name}", which the guard kept closed.` };
+    }
+    perform(control, move);
     await settle();
   }
   return { looked, opened: path.map((look) => look.name) };
@@ -671,14 +721,25 @@ function locate(look: Look): AgentControl | undefined {
   )?.[1];
 }
 
-/** Moves the control back to `before`, one move a frame, as a person would. */
+/**
+ * Moves the control back to `before`, one move a frame, as a person would. A move that
+ * changes nothing ends it: a section that cannot close, in an accordion that keeps one
+ * open, stays open.
+ */
 async function putBack(ref: string, before: Record<string, unknown>): Promise<void> {
   for (let move = 0; move < 4; move += 1) {
     const control = controls.get(ref);
     const next = control?.places?.putBack(before);
-    if (!control || !next || !perform(control, next)) return;
+    if (!control || !next) return;
+    const was = JSON.stringify(control.read());
+    if (!perform(control, next)) return;
     await settle();
+    if (JSON.stringify(controls.get(ref)?.read()) === was) return;
   }
+}
+
+function refOf(control: AgentControl): string | undefined {
+  return [...controls].find(([, each]) => each === control)?.[0];
 }
 
 /** Whether the guard lets a step open a place; without a guard, it may. */
@@ -686,7 +747,8 @@ async function allowed(
   ref: string,
   control: AgentControl,
   move: AgentMove,
-  signal: AbortSignal | undefined
+  signal: AbortSignal | undefined,
+  look: boolean
 ): Promise<boolean> {
   if (!guard) return true;
   try {
@@ -699,6 +761,7 @@ async function allowed(
           action: move.action,
           args: move.args,
           state: control.read(),
+          ...(look ? { look: true as const } : {}),
         })
       ),
       signal,
