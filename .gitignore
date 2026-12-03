@@ -82,3 +82,6 @@ playwright-report/
 # Generated native projects (managed workflow — `expo prebuild` recreates them)
 apps/**/ios/
 apps/**/android/
+# Local Expo modules keep their native source in ios/ and android/; it is written by hand.
+!apps/showcase/modules/**/ios/
+!apps/showcase/modules/**/android/
