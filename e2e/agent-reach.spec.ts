@@ -23,7 +23,12 @@ interface Change {
 type Step = { ref?: string; label?: string; action: string; args?: unknown[] };
 interface ActResult {
   ok: boolean;
-  results: { ok: boolean; error?: string; state?: Record<string, unknown> }[];
+  results: { ok: boolean; error?: string; state?: Record<string, unknown>; opened?: string[] }[];
+}
+
+interface ReadResult {
+  lines: { text: string; section?: string; heading?: true }[];
+  more?: number;
 }
 
 interface Bridge {
@@ -31,6 +36,7 @@ interface Bridge {
   query: (text: string) => Control[];
   act: (steps: Step[], options?: { signal?: AbortSignal }) => Promise<ActResult>;
   subscribe: (listener: (change: Change) => void) => () => void;
+  read: (options?: { section?: string }) => ReadResult;
 }
 
 const bridge = (page: Page) =>
@@ -41,6 +47,11 @@ const bridge = (page: Page) =>
       page.evaluate((t) => (window as unknown as { __agent: Bridge }).__agent.query(t), text),
     act: (steps: Step[]) =>
       page.evaluate((s) => (window as unknown as { __agent: Bridge }).__agent.act(s), steps),
+    read: (section?: string) =>
+      page.evaluate(
+        (name) => (window as unknown as { __agent: Bridge }).__agent.read({ section: name }),
+        section
+      ),
   }) as const;
 
 /** A control's name as a step gives it: its section, then its label. */
@@ -171,5 +182,49 @@ test('calls run one at a time, in order, and a cancelled one never runs', async 
   expect(outcome[1]!.results[0]).toMatchObject({ error: 'Cancelled before it ran.' });
   await expect(page.getByRole('textbox', { name: 'Work email' })).toHaveValue(
     'last@studio.example'
+  );
+});
+
+test('a step opens the closed tab that holds its field, and the page shows it', async ({
+  page,
+}) => {
+  await openShowcase(page);
+  await openCategory(page, 'Overlays');
+  const agent = bridge(page);
+  expect(
+    (await agent.act([{ label: 'Preview or code', action: 'select', args: ['code'] }])).ok
+  ).toBe(true);
+  const [field] = await agent.query('you@example.com');
+  expect(field).toBeUndefined();
+
+  const outcome = await agent.act([
+    { label: 'you@example.com', action: 'set', args: ['ana@studio.example'] },
+  ]);
+  expect(outcome.results[0]).toMatchObject({
+    ok: true,
+    opened: ['Disclosure > Preview or code > Preview'],
+  });
+  await expect(page.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByPlaceholder('you@example.com')).toHaveValue('ana@studio.example');
+});
+
+test('read gives the text on screen, by section, and only what shows', async ({ page }) => {
+  await openShowcase(page);
+  await openCategory(page, 'Overlays');
+  const agent = bridge(page);
+  const disclosure = await agent.read('Disclosure');
+  const texts = disclosure.lines.map((line) => line.text);
+  expect(texts).toContain('Book a class');
+  expect(texts.some((text) => text.startsWith('Paste this where'))).toBe(false);
+  expect(disclosure.lines.every((line) => line.section?.startsWith('Disclosure'))).toBe(true);
+  // What the page shows, the agent reads: the same words, the same tab.
+  await expect(page.getByText('Book a class')).toBeVisible();
+
+  await agent.act([{ label: 'Preview or code', action: 'select', args: ['code'] }]);
+  await expect
+    .poll(async () => (await agent.read('Disclosure')).lines.map((line) => line.text))
+    .toEqual(expect.arrayContaining([expect.stringMatching(/^Paste this where/)]));
+  expect((await agent.read('Disclosure')).lines.map((line) => line.text)).not.toContain(
+    'Book a class'
   );
 });

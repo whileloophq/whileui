@@ -80,6 +80,7 @@ function Collapsible({
     onOpenChange,
     disabled,
     label: () => triggerName.current,
+    inPlace: true,
   });
   const { open: isOpen, toggle } = disclosure;
   const contextValue = useMemo(() => ({ isOpen, toggle, disabled }), [disabled, isOpen, toggle]);

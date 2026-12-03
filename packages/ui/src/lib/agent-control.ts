@@ -13,7 +13,14 @@ import {
   useState,
 } from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { noteAgentChange, registerAgentControl } from '../core/agent-registry';
+import {
+  agentControlsEnabled,
+  noteAgentChange,
+  registerAgentControl,
+  registerAgentText,
+  type AgentPlaces,
+} from '../core/agent-registry';
+import { textOfNode } from './node-text';
 
 /** What a behavior tells the agent bridge about its control. */
 export interface AgentControlOptions {
@@ -47,6 +54,12 @@ export interface AgentControlOptions {
    * press on a navigation tab returns its stack to the top. @default false
    */
   reselect?: boolean;
+  /**
+   * The parts of the screen the control opens in place, such as tab panels, so a step
+   * can look behind them for a control that is not on screen. Only for content that opens
+   * where it is: never navigation, an overlay, or a choice that changes data.
+   */
+  places?: AgentPlaces;
 }
 
 /**
@@ -124,6 +137,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
   const kind = control?.kind;
   const ambient = control?.ambient ?? false;
   const reselect = control?.reselect ?? false;
+  const opens = control?.places !== undefined;
   const names = control ? Object.keys(control.actions).join(' ') : '';
 
   useEffect(() => {
@@ -147,6 +161,13 @@ export function useAgentControl(option: AgentControlOptions | null): void {
         return typeof confirm === 'function' ? confirm() : confirm;
       },
       read: () => current().read(),
+      places: opens
+        ? {
+            closed: () => current().places?.closed() ?? [],
+            opening: (id) => current().places!.opening(id),
+            putBack: (before) => current().places?.putBack(before),
+          }
+        : undefined,
       actions: Object.fromEntries(
         names
           .split(' ')
@@ -154,8 +175,46 @@ export function useAgentControl(option: AgentControlOptions | null): void {
           .map((name) => [name, (...args: unknown[]) => current().actions[name]?.(...args)])
       ),
     });
-  }, [ambient, kind, layer, names, reselect, section]);
+  }, [ambient, kind, layer, names, opens, reselect, section]);
 }
+
+// Inside a text that has already told agents its words, which include this one's.
+const InsideAgentText = createContext(false);
+
+/**
+ * Lets agents read a text's words with `agentRead`, in its section and on its overlay
+ * layer, unless `AgentHidden` or `hidden` keeps them out. A text inside another tells
+ * nothing: the outer one's words hold it. Returns whether the text must wrap its children
+ * in `AgentTextScope`, which it does only when they hold elements that could be texts.
+ */
+export function useAgentText(
+  children: React.ReactNode,
+  { heading = false, hidden = false }: { heading?: boolean; hidden?: boolean }
+): boolean {
+  const inside = useContext(InsideAgentText);
+  const layer = useContext(AgentLayerContext);
+  const section = useContext(AgentSectionContext);
+  const off = useContext(AgentHiddenContext) || inside || hidden || !agentControlsEnabled();
+  const words = off ? undefined : textOfNode(children);
+  const latest = useRef(words);
+  useEffect(() => {
+    latest.current = words;
+  }, [words]);
+  useEffect(
+    () =>
+      off ? undefined : registerAgentText({ text: () => latest.current, layer, section, heading }),
+    [heading, layer, off, section]
+  );
+  return !off && hasElements(children);
+}
+
+function hasElements(node: React.ReactNode): boolean {
+  return Array.isArray(node) ? node.some(hasElements) : isValidElement(node);
+}
+
+/** Around a text's children, so a text inside it leaves its words to the outer one. */
+export const AgentTextScope = ({ children }: { children: React.ReactNode }) =>
+  createElement(InsideAgentText.Provider, { value: true }, children);
 
 /** `"Label"`, or `fallback` for a control with no name, for refusal messages. */
 function quoted(label: (() => string | undefined) | undefined, fallback: string): string {
@@ -266,6 +325,8 @@ export interface AgentSwitchOptions {
   state?: 'checked' | 'pressed' | 'open';
   /** Registers nothing: the control is drawn for show and nothing can change it. */
   inert?: boolean;
+  /** Turning it on opens content in place, which a step may look behind. @default false */
+  opensInPlace?: boolean;
 }
 
 /**
@@ -280,6 +341,7 @@ export function useAgentSwitch({
   flip,
   state = 'checked',
   inert = false,
+  opensInPlace = false,
 }: AgentSwitchOptions): void {
   useAgentControl(
     inert
@@ -288,6 +350,14 @@ export function useAgentSwitch({
           kind,
           label,
           read: () => ({ [state]: on, ...(disabled ? { disabled: true } : null) }),
+          places: opensInPlace
+            ? {
+                closed: () => (on || disabled ? [] : [{ id: 'content' }]),
+                opening: () => ({ action: 'set', args: [true] }),
+                putBack: (before) =>
+                  before[state] === on ? undefined : { action: 'set', args: [before[state]] },
+              }
+            : undefined,
           actions: {
             set: (input) => {
               const name = quoted(label, 'This control');
@@ -340,6 +410,11 @@ export interface AgentChoiceGroupOptions {
    * block or `useMultiSelection` does. Otherwise the items add themselves.
    */
   choices?: readonly AgentChoice[];
+  /**
+   * Each choice opens a part of the screen in place, as a tab or an accordion section
+   * does, so a step may look behind the closed ones. @default false
+   */
+  opensInPlace?: boolean;
 }
 
 /**
@@ -356,6 +431,7 @@ export function useAgentChoiceGroup({
   multiple = false,
   reselect,
   choices,
+  opensInPlace = false,
 }: AgentChoiceGroupOptions): AgentChoiceList {
   const [mounted] = useState(() => new Set<AgentChoice>());
   const [list] = useState<AgentChoiceList>(() => ({
@@ -368,6 +444,14 @@ export function useAgentChoiceGroup({
   }));
   const all = () => choices ?? [...mounted];
   const chosen = (id: string) => (typeof value === 'string' ? value === id : value?.includes(id));
+  const action = multiple ? 'toggle' : 'select';
+  // The next choice to flip back towards `before`: one opened since, or one closed since.
+  const backTowards = (before: unknown): string | undefined => {
+    if (!multiple) return typeof before === 'string' && before !== value ? before : undefined;
+    const was = Array.isArray(before) ? (before as string[]) : [];
+    const now = Array.isArray(value) ? (value as readonly string[]) : [];
+    return now.find((id) => !was.includes(id)) ?? was.find((id) => !now.includes(id));
+  };
 
   useAgentControl({
     kind,
@@ -383,9 +467,25 @@ export function useAgentChoiceGroup({
       })),
       ...(disabled ? { disabled: true } : null),
     }),
+    places:
+      opensInPlace && choose
+        ? {
+            closed: () =>
+              disabled
+                ? []
+                : all()
+                    .filter((choice) => !choice.disabled && !chosen(choice.id))
+                    .map(({ id, label: name }) => ({ id, label: name })),
+            opening: (id) => ({ action, args: [id] }),
+            putBack: (before) => {
+              const id = backTowards(before.value);
+              return id === undefined ? undefined : { action, args: [id] };
+            },
+          }
+        : undefined,
     actions: choose
       ? {
-          [multiple ? 'toggle' : 'select']: (input) => {
+          [action]: (input) => {
             const id = String(input);
             const choice = all().find((entry) => entry.id === id);
             if (disabled) throw new Error(`${quoted(label, 'This group')} is disabled.`);

@@ -134,6 +134,7 @@ function Tabs({
     label: () => props['aria-label'] ?? props.accessibilityLabel,
     value,
     choose: handleValueChange,
+    opensInPlace: true,
   });
 
   // One Tab stop in the list, arrow keys between tabs, and panels labelled by their tab:

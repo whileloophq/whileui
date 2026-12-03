@@ -55,6 +55,7 @@ export { colorSchemeOf, type ColorScheme } from './color-scheme';
 export {
   agentAct,
   agentQuery,
+  agentRead,
   agentSnapshot,
   agentSubscribe,
   enableAgentControls,
@@ -73,9 +74,16 @@ export {
   type AgentControlSnapshot,
   type AgentGuard,
   type AgentGuardRequest,
+  type AgentMove,
+  type AgentPlace,
+  type AgentPlaces,
+  type AgentReadOptions,
+  type AgentReadResult,
   type AgentStatus,
   type AgentStep,
   type AgentStepResult,
+  type AgentText,
+  type AgentTextLine,
 } from './agent-registry';
 export { agentTools, type AgentTool } from './agent-tools';
 export { acceptAmountText, amountToMinor, currencyDecimals } from './amount';

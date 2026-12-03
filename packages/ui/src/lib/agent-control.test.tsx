@@ -1,13 +1,21 @@
 import { useState } from 'react';
 import { render, screen, userEvent, waitFor } from '../test/render';
 import { runAgent } from '../test/agent';
-import { agentQuery, agentSnapshot, isAgentActing } from '../core/agent-registry';
+import {
+  agentQuery,
+  agentRead,
+  agentSnapshot,
+  agentSubscribe,
+  isAgentActing,
+  type AgentChange,
+} from '../core/agent-registry';
 import { FormControl, FormField, FormLabel } from '../components/form-field';
 import { Input } from '../components/input';
 import { Textarea } from '../components/textarea';
 import { DrawerMenu } from '../blocks/navigation/drawer-menu';
 import { TabBar } from '../blocks/navigation/tab-bar';
 import { Text } from '../components/text';
+import { Label } from '../components/label';
 import { Button, ButtonText } from '../components/button';
 import { Sheet, SheetContent, SheetHeader } from '../blocks/layout/sheet';
 import { SectionedList } from '../blocks/lists/sectioned-list';
@@ -24,7 +32,7 @@ import { setAgentGuard } from '../core/agent-registry';
 import { Checkbox } from '../components/checkbox';
 import { Switch } from '../components/switch';
 import { RadioGroup, RadioGroupItem } from '../components/radio-group';
-import { Tabs, TabsList, TabsTrigger } from '../components/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/tabs';
 import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from '../components/toggle-group';
 import {
   Accordion,
@@ -1011,5 +1019,244 @@ describe('a guard', () => {
     await run([{ label: 'Weekly digest', action: 'set', args: [true] }]);
     await userEvent.setup().press(screen.getByRole('switch'));
     expect(seen).toEqual([true, false]);
+  });
+});
+
+describe('closed places', () => {
+  // Settings in three tabs, a section inside one of them, and fees behind a disclosure.
+  function Settings({ onTab = () => {} }: { onTab?: (tab: string) => void }) {
+    const [tab, setTab] = useState('profile');
+    return (
+      <>
+        <Tabs
+          aria-label="Settings"
+          defaultValue="profile"
+          value={tab}
+          onValueChange={(next) => {
+            setTab(next);
+            onTab(next);
+          }}
+        >
+          <TabsList>
+            <TabsTrigger value="profile">Profile</TabsTrigger>
+            <TabsTrigger value="billing">Billing</TabsTrigger>
+            <TabsTrigger value="team">Team</TabsTrigger>
+          </TabsList>
+          <TabsContent value="profile">
+            <Input aria-label="Display name" />
+          </TabsContent>
+          <TabsContent value="billing">
+            <Input aria-label="Card name" />
+            <Accordion aria-label="Billing help">
+              <AccordionItem value="invoices">
+                <AccordionTrigger>
+                  <Text>Invoices</Text>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <Input aria-label="Invoice email" />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </TabsContent>
+          <TabsContent value="team">
+            <Input aria-label="Team name" />
+            <Input aria-label="Seats" />
+          </TabsContent>
+        </Tabs>
+        <Collapsible>
+          <CollapsibleTrigger>
+            <Text>Show fees</Text>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Input aria-label="Fee note" />
+          </CollapsibleContent>
+        </Collapsible>
+      </>
+    );
+  }
+  const selected = () => agentQuery('settings')[0]!.state.value;
+
+  it('opens the one closed tab that holds the control, and says so', async () => {
+    await render(<Settings />);
+    const outcome = await run([{ label: 'Card name', action: 'set', args: ['Ana Lima'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: true,
+      state: { value: 'Ana Lima' },
+      opened: ['Settings > Billing'],
+    });
+    expect(selected()).toBe('billing');
+    expect(screen.getByLabelText('Card name').props.value).toBe('Ana Lima');
+  });
+
+  it('looks inside a section within a tab, and behind a disclosure', async () => {
+    await render(<Settings />);
+    const invoices = await run([{ label: 'Invoice email', action: 'set', args: ['a@b.co'] }]);
+    expect(invoices.results[0]).toMatchObject({
+      ok: true,
+      opened: ['Settings > Billing', 'Billing help > Invoices'],
+    });
+    const fees = await run([{ label: 'Fee note', action: 'set', args: ['None'] }]);
+    expect(fees.results[0]).toMatchObject({ ok: true, opened: ['Show fees'] });
+  });
+
+  it('puts every place back when none holds the control', async () => {
+    const onTab = jest.fn();
+    await render(<Settings onTab={onTab} />);
+    const outcome = await run([{ label: 'Coupon', action: 'set', args: ['X'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(
+        /^No control is labelled "Coupon"\. Looked behind \d+ closed places\.$/
+      ),
+    });
+    expect(selected()).toBe('profile');
+    // Each tab it opened was put back, the last move landing on the tab the person had.
+    expect(onTab).toHaveBeenLastCalledWith('profile');
+    expect(agentQuery('show fees')[0]).toMatchObject({ state: { open: false } });
+  });
+
+  it('names every place when more than one holds the control, and opens none', async () => {
+    function Twice() {
+      return (
+        <Tabs aria-label="Accounts" defaultValue="home">
+          <TabsList>
+            <TabsTrigger value="home">Home</TabsTrigger>
+            <TabsTrigger value="work">Work</TabsTrigger>
+            <TabsTrigger value="shared">Shared</TabsTrigger>
+          </TabsList>
+          <TabsContent value="home">
+            <Text>Pick an account</Text>
+          </TabsContent>
+          <TabsContent value="work">
+            <Input aria-label="Email" />
+          </TabsContent>
+          <TabsContent value="shared">
+            <Input aria-label="Email" />
+          </TabsContent>
+        </Tabs>
+      );
+    }
+    await render(<Twice />);
+    const outcome = await run([{ label: 'Email', action: 'set', args: ['x'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error:
+        '"Email" is behind 2 closed places: "Accounts > Work", "Accounts > Shared". Open one first.',
+    });
+    expect(agentQuery('accounts')[0]!.state.value).toBe('home');
+  });
+
+  it('asks the guard before each opening, and keeps a refused place closed', async () => {
+    const asked: string[] = [];
+    setAgentGuard(({ action, args }) => {
+      asked.push(`${action} ${String(args[0])}`);
+      return !(action === 'select' && args[0] === 'billing');
+    });
+    try {
+      await render(<Settings />);
+      const outcome = await run([{ label: 'Card name', action: 'set', args: ['Ana'] }]);
+      expect(outcome.ok).toBe(false);
+      expect(asked).toContain('select billing');
+      expect(selected()).toBe('profile');
+    } finally {
+      setAgentGuard(undefined);
+    }
+  });
+
+  it('keeps the look from subscribers: they hear only the place it opened', async () => {
+    await render(<Settings />);
+    const heard: AgentChange[] = [];
+    const stop = agentSubscribe((change) => heard.push(change));
+    try {
+      await run([{ label: 'Seats', action: 'set', args: ['4'] }]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+      stop();
+    }
+    const added = heard.flatMap((change) => change.added.map((control) => control.label));
+    expect(added).not.toContain('Card name');
+    expect(added).toEqual(expect.arrayContaining(['Team name', 'Seats']));
+  });
+});
+
+describe('screen text', () => {
+  it('reads what a person sees, by section, each sentence once', async () => {
+    const pending = 3;
+    await render(
+      <>
+        <Text variant="heading">Account</Text>
+        <AgentSection label="Balance">
+          <Text>
+            You have <Text className="font-bold">{pending}</Text> payments waiting.
+          </Text>
+          <Text aria-hidden>•</Text>
+        </AgentSection>
+        <AgentHidden>
+          <Text>Card ending 4242</Text>
+        </AgentHidden>
+        <Label>Pay from</Label>
+        <Button onPress={() => {}}>
+          <ButtonText>Pay now</ButtonText>
+        </Button>
+      </>
+    );
+    // Every part that draws words is read: Text, a Label, a button's text.
+    expect(agentRead()).toEqual({
+      lines: [
+        { text: 'Account', heading: true },
+        { text: 'You have 3 payments waiting.', section: 'Balance' },
+        { text: 'Pay from' },
+        { text: 'Pay now' },
+      ],
+    });
+    expect(agentRead({ section: 'balance' }).lines.map((line) => line.text)).toEqual([
+      'You have 3 payments waiting.',
+    ]);
+  });
+
+  it('reads the open sheet alone, and the screen again once it closes', async () => {
+    function Screen() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Text>Bookings</Text>
+          <Button onPress={() => setOpen(true)}>
+            <ButtonText>Edit profile</ButtonText>
+          </Button>
+          <Sheet open={open} onOpenChange={setOpen} label="Profile">
+            <SheetContent>
+              <Text>Your name shows on every booking.</Text>
+            </SheetContent>
+          </Sheet>
+        </>
+      );
+    }
+    await render(<Screen />);
+    await run([{ label: 'Edit profile', action: 'press' }]);
+    await waitFor(() =>
+      expect(agentRead().lines.map((line) => line.text)).toEqual([
+        'Your name shows on every booking.',
+      ])
+    );
+    await run([{ label: 'Profile', action: 'dismiss' }]);
+    await waitFor(() =>
+      expect(agentRead().lines.map((line) => line.text)).toEqual(['Bookings', 'Edit profile'])
+    );
+  });
+
+  it('cuts a long screen short, and says how much it left out', async () => {
+    const paragraph = 'A line of terms and conditions that goes on for a while. '.repeat(10);
+    await render(
+      <>
+        {Array.from({ length: 12 }, (_, at) => (
+          <Text key={at}>{`${at + 1}. ${paragraph}`}</Text>
+        ))}
+      </>
+    );
+    const { lines, more } = agentRead();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.reduce((size, line) => size + line.text.length, 0)).toBeLessThanOrEqual(4000);
+    expect(lines.length + (more ?? 0)).toBe(12);
+    expect(more).toBeGreaterThan(0);
   });
 });

@@ -53,12 +53,13 @@ export function ask({
   op,
   text,
   steps,
+  section,
   id = `r${Date.now()}`,
   target,
   duration,
   onEvent,
 }) {
-  const request = { id, op, platform, text, steps, target, duration };
+  const request = { id, op, platform, text, steps, section, target, duration };
   const wait = timeout ?? (op === 'act' ? 30000 : 5000);
   // Read at each call, not at load: a test swaps it, and a missing one is a setup problem
   // to report at once, not an app that never answered.

@@ -7,6 +7,7 @@
 //   bun run agent audit             unnamed controls, shared names, and a screen with no way out
 //   bun run agent watch             one line per change to the snapshot, for a minute
 //   bun run agent query "Studio"
+//   bun run agent read              the screen's text, by section; read "Billing" for one part
 //   bun run agent act '[{"ref":"c2","action":"toggle","args":["stories"]}]'
 //   bun run agent act '[{"label":"Menu","action":"select","args":["forms"]},
 //                       {"label":"Work email","action":"set","args":["ana@example.com"]}]'
@@ -27,7 +28,7 @@ import { parseArgs } from 'node:util';
 import { ask, auditSnapshot } from './agent-client.mjs';
 
 const USAGE =
-  'usage: agent.mjs snapshot | audit | watch | query <text> | act <steps-json> [--server host:port] [--platform ios|android] [--all] [--timeout ms]';
+  'usage: agent.mjs snapshot | audit | watch | query <text> | read [section] | act <steps-json> [--server host:port] [--platform ios|android] [--all] [--timeout ms]';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -40,7 +41,10 @@ const { values, positionals } = parseArgs({
 });
 
 const [op, arg] = positionals;
-if (!['snapshot', 'audit', 'watch'].includes(op) && !((op === 'query' || op === 'act') && arg)) {
+if (
+  !['snapshot', 'audit', 'watch', 'read'].includes(op) &&
+  !((op === 'query' || op === 'act') && arg)
+) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -52,7 +56,9 @@ const target = { server: values.server, platform: values.platform };
 if (op === 'act') {
   // Ctrl-C cancels the act in the app too, rather than leaving it to run unwatched.
   process.once('SIGINT', () => {
-    void ask({ ...target, op: 'cancel', target: id, timeout: 2000 }).finally(() => process.exit(130));
+    void ask({ ...target, op: 'cancel', target: id, timeout: 2000 }).finally(() =>
+      process.exit(130)
+    );
   });
 }
 
@@ -80,6 +86,7 @@ try {
     id,
     op: op === 'audit' ? 'snapshot' : op,
     text: op === 'query' ? arg : undefined,
+    section: op === 'read' ? arg : undefined,
     steps: op === 'act' ? JSON.parse(arg) : undefined,
   });
   if (answers.length === 0) {
@@ -97,9 +104,7 @@ try {
     // Non-zero when a control is unnamed, a label is shared or the screen has no way out,
     // so a flow can gate on it.
     process.exit(
-      audits.some((audit) => audit.unnamed.length || audit.shared.length || audit.trapped)
-        ? 1
-        : 0
+      audits.some((audit) => audit.unnamed.length || audit.shared.length || audit.trapped) ? 1 : 0
     );
   }
   console.log(JSON.stringify(values.all ? answers : answers[0]));

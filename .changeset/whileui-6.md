@@ -205,6 +205,15 @@ type error, so read the whole list before upgrading.
     `window.__agent.subscribe`, `agentSubscribe`, and `bun run agent watch` on a phone.
   - `act` calls run one at a time, in the order made, and take an `AbortSignal`: a
     cancelled call that has not started never runs.
+  - A step whose label names nothing on screen looks behind closed tabs, accordion
+    sections and collapsibles, one level deep and 24 places at most, asking the guard
+    before each, and opens the one place that holds its control; the result lists it as
+    `opened`. Several places holding it fail the step, naming each. `useDisclosure` takes
+    `inPlace` for a caller-drawn disclosure to take part.
+  - `read()` (`agentRead`, `bun run agent read`, and a fourth tool in `agentTools`) returns
+    the text a person can see, by section, headings marked, cut short past about a
+    thousand words with `more`. A `runTool` that sent every other name to `act` should
+    send `read` to `agentRead`.
   - A `set` on a controlled field whose owner refuses the text fails, and the field reads
     what its owner rendered. On a phone, an answer the dropped socket cannot carry is
     dropped rather than thrown.

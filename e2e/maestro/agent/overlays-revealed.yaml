@@ -1,0 +1,10 @@
+# Run by scripts/agent-native-check.mjs after a step reached the email field behind the
+# closed Preview tab; on its own it fails. It reads the screen independently of the bridge.
+appId: dev.whileloop.showcase
+---
+- scrollUntilVisible:
+    element: "ana@studio.example"
+    direction: DOWN
+    speed: 80
+    timeout: 60000
+- assertVisible: "Book a class"

@@ -148,15 +148,17 @@ source; the browser specs run in Chromium and WebKit; the Maestro flows are unde
   with unsaved input, Discard dispatching the leave, a save leaving without asking.
 - **`AgentHidden`, `AgentSection` and the agent bridge.** `@thewhileloop/whileui/agent`,
   the registration it adds to every control, `agentConfirm`, `isAgentActing`,
-  `agentSubscribe` and `agentTools` are experimental. Jest covers each family of control,
+  `agentSubscribe`, `agentRead` and `agentTools` are experimental. Jest covers each family of control,
   refusals, secret fields, overlay layers and the overlay as a control, sections, the
   guard, a control that needs a person, telling an agent's change from a person's,
-  navigating then filling a field in one call, subscriptions, the order of calls and
-  cancelling. Browser: `e2e/agent-bridge.spec.ts` drives the catalog through
+  navigating then filling a field in one call, subscriptions, the order of calls,
+  cancelling, looking behind closed tabs, sections and collapsibles (one place, several,
+  none, a refusing guard, a subscriber), and reading a screen's text. Browser: `e2e/agent-bridge.spec.ts` drives the catalog through
   `window.__agent`, and `e2e/agent-reach.spec.ts` holds every catalog screen to a name for
-  each control that no other control shares. Native: `bun run test:agent-native` drives a
-  phone through the dev server, including a subscription and a cancel from the computer,
-  and has Maestro confirm the screen; it needs a running debug build, so it is not part of
+  each control that no other control shares, reaches a field behind a closed tab and reads a
+  screen's text. Native: `bun run test:agent-native` drives a
+  phone through the dev server, including a subscription, a cancel, a field behind a closed
+  tab and a read from the computer, and has Maestro confirm the screen (run on iOS); it needs a running debug build, so it is not part of
   `verify`.
 
 `@thewhileloop/whileui/core` holds what needs no renderer, each export named in

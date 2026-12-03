@@ -102,6 +102,7 @@ function Accordion({
     value,
     multiple: true,
     choose: onValueChange,
+    opensInPlace: true,
   });
 
   return (

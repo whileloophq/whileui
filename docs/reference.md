@@ -895,13 +895,14 @@ function PlanIncludes() {
 
 <!-- api:UseDisclosure -->
 
-| Prop         | Type                                    | Default | Description                                                                                                                                                         |
-| ------------ | --------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| open         | `boolean`                               | —       | Whether the content shows, supplied by the caller. Omit for uncontrolled.                                                                                           |
-| defaultOpen  | `boolean`                               | `false` | Whether it shows at first, in uncontrolled mode.                                                                                                                    |
-| onOpenChange | `(open: boolean) => void`               | —       | Called with the next state on every press or agent step.                                                                                                            |
-| disabled     | `boolean`                               | `false` | Refuses presses and agent steps.                                                                                                                                    |
-| label        | `string \| (() => string \| undefined)` | —       | Names the disclosure for agents, read when one asks, so it may be a function of what the trigger later renders. Its accessible name comes from the trigger's words. |
+| Prop         | Type                                    | Default | Description                                                                                                                                                                |
+| ------------ | --------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| open         | `boolean`                               | —       | Whether the content shows, supplied by the caller. Omit for uncontrolled.                                                                                                  |
+| defaultOpen  | `boolean`                               | `false` | Whether it shows at first, in uncontrolled mode.                                                                                                                           |
+| onOpenChange | `(open: boolean) => void`               | —       | Called with the next state on every press or agent step.                                                                                                                   |
+| disabled     | `boolean`                               | `false` | Refuses presses and agent steps.                                                                                                                                           |
+| label        | `string \| (() => string \| undefined)` | —       | Names the disclosure for agents, read when one asks, so it may be a function of what the trigger later renders. Its accessible name comes from the trigger's words.        |
+| inPlace      | `boolean`                               | `false` | The content opens where it is, under the trigger, not in an overlay: an agent step may open it to look for a control inside, and puts it back if the control is not there. |
 
 <!-- /api:UseDisclosure -->
 
@@ -1211,18 +1212,49 @@ waits for a save to land, or follows a person's edits, without polling. A contro
 changes while out of reach is not reported; reaching it or leaving reach is. Nothing is
 watched while nothing subscribes.
 
+A step named by a label that no control on screen has looks behind the screen's closed
+places, as find in page does: the closed tabs of a `Tabs`, the closed sections of an
+`Accordion`, a closed `Collapsible`, and one level inside each, at most 24 places. It
+waits for the screen to stay still a moment first, so it never searches a screen still
+mounting. Each place it opens to look is a step of its own for the guard, under the
+control's own action (`select`, `toggle` or `set`); a place the guard refuses, or a
+disabled one, stays closed. Every place is put back as it was, and when exactly one holds
+the control, that place opens again, the step runs there, and its result lists it:
+`"opened": ["Settings > Billing"]`. When several hold it, the step fails and names each.
+Subscribers hear only the place left open. Navigation, selects, menus and anything that
+opens an overlay are never opened to look: those change the screen or the data. A
+caller-drawn disclosure takes part with `useDisclosure({ inPlace: true })`.
+
+`read()` returns the text a person can see: the open overlay's when one is open,
+otherwise the screen's, in the order it appeared, each line with its `section` and
+headings marked. Every `Text`, `Label` and `ButtonText` reports its words while the bridge
+is installed; text inside `AgentHidden` or marked `aria-hidden` does not, and a `Text`
+inside another is read once, as part of the outer one. A screen longer than about a
+thousand words ends with `more`, the lines left out; `read({ section: 'Billing' })` reads
+one part. Text drawn with React Native's own `Text`, as some third-party components do, is
+not read.
+
+```json
+{
+  "lines": [
+    { "text": "Account", "heading": true },
+    { "text": "You have 3 payments waiting.", "section": "Balance" }
+  ]
+}
+```
+
 - **Web:** the calls are on `window.__agent`, with `subscribe`; `act` returns a promise.
 - **iOS and Android:** the app joins the Expo dev server's plugin channel, found from the
   bundle URL, so an agent on the computer reaches a simulator, an emulator or a device
   through the server it already runs. The repository's
   [`scripts/agent.mjs`](../scripts/agent.mjs) is a client for that channel: `snapshot`,
-  `query`, `act` (Ctrl-C cancels it in the app), `watch`, which prints each change for a
+  `query`, `read`, `act` (Ctrl-C cancels it in the app), `watch`, which prints each change for a
   minute or `--timeout` milliseconds, and `audit`, which lists unnamed controls, names
   several controls share once their sections are counted, and a screen with no usable way
   out, and exits non-zero on any of them.
 
 An app's own assistant drives its screens the same way, in the app and with no dev server.
-`agentTools` describes the three calls as model tools, each a `name`, a `description` and a
+`agentTools` describes the four calls as model tools, each a `name`, a `description` and a
 JSON Schema `inputSchema`, the shape MCP and most model SDKs take. Send them with the
 conversation; when the model calls one, run it in the app and send back the result. Set
 the guard with `setAgentGuard`, which `installAgentBridge` calls for you:
@@ -1231,6 +1263,7 @@ the guard with `setAgentGuard`, which `installAgentBridge` calls for you:
 import {
   agentAct,
   agentQuery,
+  agentRead,
   agentSnapshot,
   agentTools,
   setAgentGuard,
@@ -1239,10 +1272,12 @@ import {
 
 setAgentGuard(({ confirm }) => (confirm ? askPerson(confirm) : true));
 
-function runTool(name: string, input: { text?: string; steps?: AgentStep[] }) {
+function runTool(name: string, input: { text?: string; section?: string; steps?: AgentStep[] }) {
   if (name === 'snapshot') return agentSnapshot();
   if (name === 'query') return agentQuery(input.text ?? '');
-  return agentAct(input.steps ?? []);
+  if (name === 'read') return agentRead({ section: input.section });
+  if (name === 'act') return agentAct(input.steps ?? []);
+  throw new Error(`No tool "${name}".`);
 }
 ```
 

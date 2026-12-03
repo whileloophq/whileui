@@ -154,7 +154,8 @@ try {
   check(
     heard.some((change) =>
       change.changed.some(
-        (control) => control.label === 'Work email' && control.state.value === 'kenji@studio.example'
+        (control) =>
+          control.label === 'Work email' && control.state.value === 'kenji@studio.example'
       )
     ),
     'a subscriber on the computer hears the change'
@@ -176,6 +177,34 @@ try {
     stopped?.result.results[0]?.error === 'Cancelled before it ran.',
     'a cancel stops an act still waiting'
   );
+
+  // A field behind a closed tab: the step opens the one tab that holds it and says so, and
+  // the agent reads the screen's text by section. Maestro then sees the tab and the email.
+  const toCode = await call('act', {
+    timeout: 60000,
+    steps: [
+      { label: 'Menu', action: 'select', args: ['overlays'] },
+      { label: 'Preview or code', action: 'select', args: ['code'] },
+    ],
+  });
+  check(toCode.ok, 'opens the Code tab on the Overlays screen');
+  const reached = await call('act', {
+    timeout: 60000,
+    steps: [{ label: 'you@example.com', action: 'set', args: ['ana@studio.example'] }],
+  });
+  check(
+    reached.ok && reached.results[0].opened?.join() === 'Disclosure > Preview or code > Preview',
+    `reaches the field behind the closed tab ${JSON.stringify(reached.results[0])}`
+  );
+  const read = await call('read', { section: 'Disclosure' });
+  check(
+    read.lines.some((line) => line.text === 'Book a class'),
+    'reads the tab it opened, by section'
+  );
+  execFileSync('maestro', [...device, 'test', 'e2e/maestro/agent/overlays-revealed.yaml'], {
+    stdio: 'inherit',
+  });
+  check(true, 'Maestro sees the Preview tab and the email on screen');
 
   await call('act', { steps: [{ label: 'Menu', action: 'select', args: ['primitives'] }] });
 } catch (error) {

@@ -15,6 +15,12 @@ export interface UseDisclosureProps {
    * the trigger later renders. Its accessible name comes from the trigger's words.
    */
   label?: string | (() => string | undefined);
+  /**
+   * The content opens where it is, under the trigger, not in an overlay: an agent step
+   * may open it to look for a control inside, and puts it back if the control is not
+   * there. @default false
+   */
+  inPlace?: boolean;
 }
 
 /** Spread on the trigger's `Pressable`. */
@@ -42,6 +48,7 @@ export function useDisclosure({
   onOpenChange,
   disabled = false,
   label,
+  inPlace = false,
 }: UseDisclosureProps): Disclosure {
   const [internal, setInternal] = useState(defaultOpen);
   const open = controlled ?? internal;
@@ -60,6 +67,7 @@ export function useDisclosure({
     disabled,
     flip: toggle,
     state: 'open',
+    opensInPlace: inPlace,
   });
 
   function getTriggerProps(): DisclosureTriggerProps {

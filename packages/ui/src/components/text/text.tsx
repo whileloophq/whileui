@@ -6,6 +6,7 @@ import { tv, type VariantProps } from '../../lib/tv';
 import { useResolveFontFamily } from '../../lib/font-context';
 import { useTypography, type TypographyRole } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
+import { AgentTextScope, useAgentText } from '../../lib/agent-control';
 
 const textVariants = tv({
   base: 'text-foreground',
@@ -71,14 +72,18 @@ const Text: ForwardRefComponent<TextInstance, TextProps> = React.forwardRef(
     const resolved = cn(textVariants({ variant: effectiveVariant, size }), className);
     const font = useResolveFontFamily(resolved);
     const semanticStyle = useTypography(size ? SIZE_ROLES[size] : VARIANT_ROLES[effectiveVariant]);
+    const role = accessibilityRole ?? (effectiveVariant === 'heading' ? 'header' : undefined);
+    // Agents read what a person sees: its words, unless hidden from assistive technology.
+    const scoped = useAgentText(props.children, {
+      heading: role === 'header' || props.role === 'heading',
+      hidden: props['aria-hidden'] === true,
+    });
 
-    return (
+    const text = (
       <RNText
         ref={ref}
         className={font ? font.className : resolved}
-        accessibilityRole={
-          accessibilityRole ?? (effectiveVariant === 'heading' ? 'header' : undefined)
-        }
+        accessibilityRole={role}
         style={[
           variant || size ? withoutClassOverrides(semanticStyle, className) : undefined,
           font?.style,
@@ -87,6 +92,7 @@ const Text: ForwardRefComponent<TextInstance, TextProps> = React.forwardRef(
         {...props}
       />
     );
+    return scoped ? <AgentTextScope>{text}</AgentTextScope> : text;
   }
 );
 

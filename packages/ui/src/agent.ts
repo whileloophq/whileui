@@ -1,8 +1,8 @@
 // Experimental agent bridge. An app installs it in development; the library's behaviors
 // register themselves whether or not it is installed, and nothing reads them until it is.
 //
-// - Web: `window.__agent` exposes `snapshot`, `query`, `act` and `subscribe` to a browser
-//   agent.
+// - Web: `window.__agent` exposes `snapshot`, `query`, `read`, `act` and `subscribe` to a
+//   browser agent.
 // - iOS and Android: the app joins the Expo dev server's plugin channel
 //   (`/expo-dev-plugins/broadcast`) and answers the same calls, so an agent on the
 //   computer reaches a simulator, an emulator or a device through the server it already
@@ -14,6 +14,7 @@ import { bundleHost } from './lib/bundle-host';
 import {
   agentAct,
   agentQuery,
+  agentRead,
   agentSnapshot,
   agentSubscribe,
   enableAgentControls,
@@ -25,6 +26,7 @@ import {
 export {
   agentAct,
   agentQuery,
+  agentRead,
   agentSnapshot,
   agentSubscribe,
   enableAgentControls,
@@ -36,9 +38,12 @@ export {
   type AgentControlSnapshot,
   type AgentGuard,
   type AgentGuardRequest,
+  type AgentReadOptions,
+  type AgentReadResult,
   type AgentStatus,
   type AgentStep,
   type AgentStepResult,
+  type AgentTextLine,
 } from './core/agent-registry';
 export { agentTools, type AgentTool } from './core/agent-tools';
 
@@ -60,9 +65,11 @@ export interface AgentBridgeOptions {
 
 interface AgentRequest {
   id: string;
-  op: 'snapshot' | 'query' | 'act' | 'cancel' | 'subscribe' | 'unsubscribe';
+  op: 'snapshot' | 'query' | 'read' | 'act' | 'cancel' | 'subscribe' | 'unsubscribe';
   platform?: string;
   text?: string;
+  /** For `read`: only the text in this section. */
+  section?: string;
   steps?: AgentStep[];
   /** For `cancel` and `unsubscribe`: the id of the `act` or `subscribe` request. */
   target?: string;
@@ -73,6 +80,7 @@ interface AgentRequest {
 const agent = {
   snapshot: agentSnapshot,
   query: agentQuery,
+  read: agentRead,
   act: agentAct,
   subscribe: agentSubscribe,
 };
@@ -116,6 +124,8 @@ function connect(devServer: string) {
         return agentSnapshot();
       case 'query':
         return agentQuery(request.text ?? '');
+      case 'read':
+        return agentRead({ section: request.section });
       case 'act': {
         const controller = new AbortController();
         running.set(request.id, controller);

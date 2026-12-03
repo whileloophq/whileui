@@ -39,6 +39,32 @@ export interface AgentStep {
   args?: unknown[];
 }
 
+/** A part of the screen a control opens in place, such as a tab's panel. */
+export interface AgentPlace {
+  id: string;
+  label?: string;
+}
+
+/** An action and its arguments, as a step names them. */
+export interface AgentMove {
+  action: string;
+  args: unknown[];
+}
+
+/**
+ * The parts of the screen a control opens in place: tab panels, accordion sections, a
+ * collapsible's content. A step whose label names nothing on screen looks behind them, as
+ * find in page does, and opens the one place that holds its control.
+ */
+export interface AgentPlaces {
+  /** The parts closed now that a person could open: none that are disabled. */
+  closed: () => AgentPlace[];
+  /** The move that opens one. The guard is asked about it as about any step. */
+  opening: (id: string) => AgentMove;
+  /** The next move back towards `before`, a state `read` returned; undefined once there. */
+  putBack: (before: Record<string, unknown>) => AgentMove | undefined;
+}
+
 /** A status a step raised, such as a toast: what its snapshot shows, without a ref. */
 export interface AgentStatus {
   kind: string;
@@ -58,6 +84,11 @@ export type AgentStepResult =
       ok: true;
       state: Record<string, unknown>;
       statuses?: AgentStatus[];
+      /**
+       * The closed places the step opened to reach its control, outermost first, as
+       * `Settings > Billing`. Absent when its control was on screen.
+       */
+      opened?: string[];
     }
   | {
       ref?: string;
@@ -92,9 +123,14 @@ export interface AgentControl {
   ambient?: boolean;
   /** Choosing the value already chosen is an action of its own; see `useSingleSelection`. */
   reselect?: boolean;
+  /** The parts of the screen it opens in place; see `AgentPlaces`. */
+  places?: AgentPlaces;
 }
 
 const controls = new Map<string, AgentControl>();
+// When a control last mounted or unmounted, or a layer opened or shut: a screen still
+// changing may yet mount the control a step names.
+let changedAt = 0;
 let nextRef = 1;
 
 /** What a guard sees before a step runs. */
@@ -177,10 +213,12 @@ const layers: string[] = [];
 /** Marks an overlay layer open until the returned function runs. */
 export function openAgentLayer(layer: string): () => void {
   layers.push(layer);
+  changedAt = Date.now();
   noteAgentChange();
   return () => {
     const index = layers.lastIndexOf(layer);
     if (index >= 0) layers.splice(index, 1);
+    changedAt = Date.now();
     noteAgentChange();
   };
 }
@@ -201,14 +239,104 @@ export function enableAgentControls(): void {
   enabled = true;
 }
 
+/** Whether controls and text register now; see `enableAgentControls`. */
+export function agentControlsEnabled(): boolean {
+  return enabled;
+}
+
+/** A run of text a person can see, as `agentRead` returns it. */
+export interface AgentTextLine {
+  text: string;
+  /** The named parts of the screen it sits in, as a control's `section`. */
+  section?: string;
+  /** Set on a heading. */
+  heading?: true;
+}
+
+export interface AgentReadOptions {
+  /** Only the text in this section, named as a step names one: `Billing` or `Settings > Billing`. */
+  section?: string;
+}
+
+export interface AgentReadResult {
+  /** In the order the text appeared: what mounts later comes later. */
+  lines: AgentTextLine[];
+  /** How many lines were left out to keep the answer short; read one section to see them. */
+  more?: number;
+}
+
+/** What a text component registers: its words, read when an agent asks. */
+export interface AgentText {
+  text: () => string | undefined;
+  layer?: string;
+  section?: string;
+  heading?: boolean;
+}
+
+const texts = new Map<number, AgentText>();
+let nextText = 1;
+/** About a thousand words: what a screen says, without crowding out the agent's work. */
+const MAX_READ_CHARS = 4000;
+
+/** Registers a text and returns the function that removes it; nothing until enabled. */
+export function registerAgentText(text: AgentText): () => void {
+  if (!enabled) return () => {};
+  const id = nextText++;
+  texts.set(id, text);
+  return () => {
+    texts.delete(id);
+  };
+}
+
+/**
+ * The text a person can see now, by section, headings marked: the newest open overlay's,
+ * or the screen's when none is open. Long screens are cut short with `more`; read one
+ * section at a time to see the rest.
+ */
+export function agentRead({ section }: AgentReadOptions = {}): AgentReadResult {
+  const wanted = section?.toLowerCase().split(IN_SECTION);
+  const top = layers[layers.length - 1];
+  const lines: AgentTextLine[] = [];
+  let size = 0;
+  let more = 0;
+  for (const entry of texts.values()) {
+    if (entry.layer !== top) continue;
+    if (wanted && !inSection(entry.section, wanted)) continue;
+    const text = entry.text()?.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (size + text.length > MAX_READ_CHARS) {
+      more += 1;
+      continue;
+    }
+    size += text.length;
+    lines.push({
+      text,
+      ...(entry.section ? { section: entry.section } : null),
+      ...(entry.heading ? { heading: true as const } : null),
+    });
+  }
+  return more > 0 ? { lines, more } : { lines };
+}
+
+/** Whether `path` holds the parts `wanted` names, one after another. */
+function inSection(path: string | undefined, wanted: readonly string[]): boolean {
+  const parts = path?.toLowerCase().split(IN_SECTION) ?? [];
+  for (let start = 0; start + wanted.length <= parts.length; start += 1) {
+    if (wanted.every((part, at) => parts[start + at] === part)) return true;
+  }
+  return false;
+}
+
 /** Registers a control and returns the function that removes it; nothing until enabled. */
 export function registerAgentControl(control: AgentControl): () => void {
   if (!enabled) return () => {};
   const ref = `c${nextRef++}`;
   controls.set(ref, control);
+  changedAt = Date.now();
   noteAgentChange();
   return () => {
     controls.delete(ref);
+    changedAt = Date.now();
     noteAgentChange();
   };
 }
@@ -259,6 +387,10 @@ export interface AgentChange {
 const watchers = new Set<(change: AgentChange) => void>();
 let reported = new Map<string, string>();
 let pending = false;
+// True while a step looks behind closed places: what opens and shuts again is no change a
+// subscriber should hear of. A report due meanwhile waits for the look to end.
+let looking = false;
+let missed = false;
 
 function current(): Map<string, AgentControlSnapshot> {
   return new Map(agentSnapshot().map((control) => [control.ref, control]));
@@ -267,6 +399,10 @@ function current(): Map<string, AgentControlSnapshot> {
 function report(): void {
   pending = false;
   if (watchers.size === 0) return;
+  if (looking) {
+    missed = true;
+    return;
+  }
   const now = current();
   const change: AgentChange = { added: [], changed: [], removed: [] };
   const next = new Map<string, string>();
@@ -380,22 +516,198 @@ function byName(label: string): [string, AgentControl][] {
 
 /** How long a step waits for its control to mount, as a slow screen may take that long. */
 const MOUNT_TIMEOUT_MS = 1500;
+/** How long the screen must stay still before a step looks behind its closed places. */
+const QUIET_MS = 200;
+/** The most closed places one step opens to look, as find in page stops somewhere. */
+const MAX_LOOKS = 24;
+/** How deep a step looks: a section inside a tab, and no further. */
+const MAX_DEPTH = 2;
+
+type Found = { ref: string; control: AgentControl; opened?: string[] };
+type NotFound = { error: string; missing?: boolean };
 
 /**
  * Finds the step's control, waiting for it to mount: the previous step may have opened a
- * screen or a sheet that React has not finished rendering.
+ * screen or a sheet that React has not finished rendering. Once the screen has stayed still
+ * a moment, a step named by label looks behind the screen's closed places too.
  */
 async function findMounted(
   step: AgentStep,
   signal: AbortSignal | undefined
-): Promise<ReturnType<typeof find>> {
+): Promise<Found | NotFound> {
   const deadline = Date.now() + MOUNT_TIMEOUT_MS;
-  let found = find(step);
+  let found: Found | NotFound = find(step);
+  let looked: number | undefined;
   while ('error' in found && found.missing && Date.now() < deadline && !signal?.aborted) {
+    if (looked === undefined && step.label !== undefined && Date.now() - changedAt >= QUIET_MS) {
+      const outcome = await lookBehind(step.label, signal);
+      if ('error' in outcome) return outcome;
+      looked = outcome.looked;
+      if (outcome.opened) {
+        found = find(step);
+        if (!('error' in found)) return { ...found, opened: outcome.opened };
+      }
+      continue;
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
     found = find(step);
   }
+  if ('error' in found && found.missing && looked) {
+    const places = looked === 1 ? 'closed place' : 'closed places';
+    return { ...found, error: `${found.error} Looked behind ${looked} ${places}.` };
+  }
   return found;
+}
+
+/** Runs a move as a step would, while `isAgentActing` says so. A refused one is skipped. */
+function perform(control: AgentControl, move: AgentMove): boolean {
+  const run = control.actions[move.action];
+  if (!run) return false;
+  acting = true;
+  try {
+    run(...move.args);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    acting = false;
+  }
+}
+
+/** One closed place a step opened, and how to find its control again once it remounts. */
+interface Look {
+  ref: string;
+  kind: string;
+  owner: string;
+  id: string;
+  name: string;
+}
+
+/**
+ * Looks for a control named `label` behind the screen's closed places, opening each in
+ * turn and putting it back, as find in page does. When exactly one place holds it, that
+ * place is opened again and stays open. Each opening is a move the guard decides on, as
+ * any step is; a place it refuses, a disabled one, or one whose control waits for a person
+ * to approve it, stays closed.
+ */
+async function lookBehind(
+  label: string,
+  signal: AbortSignal | undefined
+): Promise<{ looked: number; opened?: string[] } | NotFound> {
+  const hits: Look[][] = [];
+  let looked = 0;
+  const here = () => byName(label).some(([, control]) => reachable(control));
+
+  async function search(path: Look[], seen: ReadonlySet<string>): Promise<void> {
+    const owners = [...controls].filter(
+      ([ref, control]) => control.places && reachable(control) && !seen.has(ref)
+    );
+    const within = new Set([...seen, ...owners.map(([ref]) => ref)]);
+    for (const [ref, owner] of owners) {
+      for (const place of owner.places?.closed() ?? []) {
+        if (looked >= MAX_LOOKS || signal?.aborted) return;
+        const control = controls.get(ref);
+        if (!control?.places || control.confirm) break;
+        const move = control.places.opening(place.id);
+        if (!(await allowed(ref, control, move, signal))) continue;
+        const before = control.read();
+        if (!perform(control, move)) continue;
+        looked += 1;
+        await settle();
+        const name = qualified(control);
+        const look: Look = {
+          ref,
+          kind: control.kind,
+          owner: name,
+          id: place.id,
+          name: [name, place.label].filter(Boolean).join(IN_SECTION) || place.id,
+        };
+        if (here()) hits.push([...path, look]);
+        else if (path.length + 1 < MAX_DEPTH) await search([...path, look], within);
+        await putBack(ref, before);
+      }
+    }
+  }
+
+  looking = true;
+  try {
+    await search([], new Set());
+  } finally {
+    looking = false;
+    if (missed) {
+      missed = false;
+      noteAgentChange();
+    }
+  }
+  if (signal?.aborted) return { error: CANCELLED };
+  if (hits.length > 1) {
+    const places = hits.map((path) => `"${path.map((look) => look.name).join(IN_SECTION)}"`);
+    return {
+      error: `"${label}" is behind ${hits.length} closed places: ${places.join(', ')}. Open one first.`,
+    };
+  }
+  const [path] = hits;
+  if (!path) return { looked };
+  // Open the place again, the way it was found; a section inside a tab remounted with it.
+  for (const look of path) {
+    const control = locate(look);
+    if (!control?.places) return { looked };
+    perform(control, control.places.opening(look.id));
+    await settle();
+  }
+  return { looked, opened: path.map((look) => look.name) };
+}
+
+/** A place's owner again: the same one, or the one that remounted when its outer place opened. */
+function locate(look: Look): AgentControl | undefined {
+  const same = controls.get(look.ref);
+  if (same) return same;
+  return [...controls].find(
+    ([, control]) =>
+      control.kind === look.kind &&
+      reachable(control) &&
+      qualified(control) === look.owner &&
+      control.places?.closed().some((place) => place.id === look.id)
+  )?.[1];
+}
+
+/** Moves the control back to `before`, one move a frame, as a person would. */
+async function putBack(ref: string, before: Record<string, unknown>): Promise<void> {
+  for (let move = 0; move < 4; move += 1) {
+    const control = controls.get(ref);
+    const next = control?.places?.putBack(before);
+    if (!control || !next || !perform(control, next)) return;
+    await settle();
+  }
+}
+
+/** Whether the guard lets a step open a place; without a guard, it may. */
+async function allowed(
+  ref: string,
+  control: AgentControl,
+  move: AgentMove,
+  signal: AbortSignal | undefined
+): Promise<boolean> {
+  if (!guard) return true;
+  try {
+    const verdict = await unlessAborted(
+      Promise.resolve(
+        guard({
+          ref,
+          kind: control.kind,
+          label: control.label,
+          action: move.action,
+          args: move.args,
+          state: control.read(),
+        })
+      ),
+      signal,
+      false
+    );
+    return verdict === true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -554,6 +866,7 @@ async function runSteps(
     if (signal?.aborted) return failed(CANCELLED);
     if ('error' in found) return failed(found.error);
     const { ref, control } = found;
+    const opened = found.opened ? { opened: found.opened } : null;
     const name = control.label ?? ref;
     if (action === 'expect') {
       // Read-only, so no guard: it checks what a person would see, waiting a moment for a
@@ -572,7 +885,7 @@ async function runSteps(
             : `${name} unmounted before it held ${JSON.stringify(wanted)}.`
         );
       }
-      record({ ref, action, ok: true, state: live() ?? {} });
+      record({ ref, action, ok: true, state: live() ?? {}, ...opened });
       continue;
     }
     const run = control.actions[action];
@@ -645,7 +958,7 @@ async function runSteps(
     }
     // The action may have unmounted its own control, for example by navigating away.
     const after = controls.get(ref);
-    record({ ref, action, ok: true, state: after ? after.read() : {} });
+    record({ ref, action, ok: true, state: after ? after.read() : {}, ...opened });
   }
   return { ok: true, results };
 }
