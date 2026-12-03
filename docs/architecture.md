@@ -150,14 +150,18 @@ tools, and the money rules (`currencyDecimals`, `amountToMinor`, `acceptAmountTe
 lets a tool that draws nothing, or a future renderer, reuse the design system without a
 second copy. It adds no renderer, port or second package.
 
-| Gate                                        | Fails when                                                                                                                                            |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint on `src/core/**` (tests excepted)    | A file imports a package or a path outside `src/core/`, or reads `requestAnimationFrame`, `cancelAnimationFrame`, `window`, `document` or `navigator` |
-| `packages/ui/scripts/entry-weight.test.mjs` | The import graph from a core file reaches a package or a `.web` file                                                                                  |
-| `scripts/verify-package.mjs`                | The packed `./core` cannot build a theme and press a registered control under Bun, or the export map gains `./lib`                                    |
+| Gate                                        | Fails when                                                                                                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint on `src/core/**` (tests excepted)    | A file imports a package or a path outside `src/core/`, or reads `requestAnimationFrame`, `cancelAnimationFrame`, `window`, `document` or `navigator`               |
+| `packages/ui/scripts/entry-weight.test.mjs` | The import graph from a core file reaches a package or a `.web` file; from a listed renderer-free `lib/` module, a package other than React and the class libraries |
+| `scripts/verify-package.mjs`                | The packed `./core` cannot build a theme and press a registered control under Bun, or the export map gains `./lib`                                                  |
 
 - **Outside the core:** the class helpers (`cn`, `tv`, `class-overrides`, `focus-ring`)
   and the hooks. A hook is split only where pure logic exists, which today is `amount`.
+  The private `lib/` modules that draw nothing, these helpers among them, reach only React
+  and the class libraries, and `entry-weight.test.mjs` holds the ones it lists to that, so
+  a second renderer could take them as they are. They are not exported for one until a
+  spike shows which it needs.
 - **`./agent`** is the bridge inside a React Native app. A renderer that is not React
   Native uses the registry from `./core` and installs its own bridge. **`lib`** is private.
 - **Where it runs:** anywhere JavaScript runs once bundled, and under Bun as built. Not in
