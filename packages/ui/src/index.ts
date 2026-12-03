@@ -86,9 +86,11 @@ export {
 } from './behavior/disclosure';
 export {
   AgentHidden,
+  AgentSection,
   useAgentControl,
   type AgentControlOptions,
   type AgentHiddenProps,
+  type AgentSectionProps,
 } from './lib/agent-control';
 export { tv, type VariantProps } from './lib/tv';
 export {

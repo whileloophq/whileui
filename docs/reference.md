@@ -1053,9 +1053,28 @@ placeholder.
 - A group without a name has none; find it with `query` by an item's label.
 - A `DrawerMenu` without a `label` is `Menu`.
 
+Two controls often share a label: an `Email` field in a sign-in form and in a sign-up form,
+a `Mute` button on every row. Each control carries its `section`, the named parts of the
+screen it sits in, outermost first, and a step names it with its section in front:
+`Sign in > Email`. The nearest section is enough; the whole path also works. A label that
+names several controls fails with each one's full name, so the agent can retry with one.
+
+```tsx
+import { AgentSection } from '@thewhileloop/whileui';
+
+<AgentSection label="Sign in">
+  <SignInForm />
+</AgentSection>;
+```
+
+Name a section after the heading a person sees over it. `SectionedList` names each run of
+rows after its heading, and `ListItem` names the control in its `action` slot after the
+row's `title`, so `Ama Mensah > Mute` reaches one row's button. An overlay starts its
+sections afresh: it is a window of its own.
+
 It answers three calls. `snapshot()` lists every reachable control with a `ref`, its
-`label`, its `state` and the `actions` it accepts. `query(text)` returns the controls whose
-label or item labels contain `text`. `act(steps)` runs `{ ref | label, action, args }`
+`label`, its `section`, its `state` and the `actions` it accepts. `query(text)` returns the
+controls whose label, section or item labels contain `text`. `act(steps)` runs `{ ref | label, action, args }`
 steps in order, each after the previous one has rendered, so one call can open a screen,
 fill the fields it mounts and save:
 
@@ -1112,8 +1131,16 @@ An agent reaches what a person can. While a modal overlay (a sheet, a dialog, an
 drawer, a select, a menu) is open, only its controls are in the snapshot, and a step aimed
 at the screen behind it is refused as "behind an open overlay". An overlay's controls
 leave the moment it starts closing, though its exit animation still shows them. Menus
-and selects are operated as a person does: press the trigger, then the item. A toast is
-an announcement, readable on every layer, so an agent can see a save confirmed.
+and selects are operated as a person does: press the trigger, then the item; a select's
+options are listed only while it is open. A toast is an announcement, readable on every
+layer, so an agent can see a save confirmed.
+
+The open overlay is itself the first control listed, of kind `dialog`: its `label` is its
+title and its `state` holds its `description`, so an agent reads what a confirmation asks
+before it answers. Where a person can dismiss the overlay, with Android back or Escape, it
+takes `dismiss`, which closes it the same way: a sheet asking about unsaved changes still
+asks. A `Dialog`, `AlertDialog`, `Sheet` or `FormModalScreen` reports the text of its
+title and description parts; give an overlay without a title a `label`.
 
 Each step's result lists the toasts it raised, in order, as `statuses`: each a `kind`,
 `label` and `state`, as a snapshot shows it, without a `ref`. The list is absent when the
@@ -1160,13 +1187,27 @@ installAgentBridge({
 A handler can tell an agent's change from a person's with `isAgentActing()`, true while a
 step runs: log it, or offer an undo. Read it before the handler's first `await`.
 
-- **Web:** the calls are on `window.__agent`; `act` returns a promise.
+`act` calls run one at a time, in the order they were made, so a second call's steps never
+run between a first call's. Each takes an `AbortSignal` as `{ signal }`: a cancelled call
+that has not started never runs, and one running stops before its next step, or at once
+while its guard waits for a person, whose answer then changes nothing.
+
+`subscribe(listener)` calls `listener` after each frame that changed the snapshot, with
+`added` (controls that came within reach), `changed` (a label, state or actions that
+changed) and `removed` (refs that left), and returns the function that stops it. An agent
+waits for a save to land, or follows a person's edits, without polling. A control that
+changes while out of reach is not reported; reaching it or leaving reach is. Nothing is
+watched while nothing subscribes.
+
+- **Web:** the calls are on `window.__agent`, with `subscribe`; `act` returns a promise.
 - **iOS and Android:** the app joins the Expo dev server's plugin channel, found from the
   bundle URL, so an agent on the computer reaches a simulator, an emulator or a device
   through the server it already runs. The repository's
   [`scripts/agent.mjs`](../scripts/agent.mjs) is a client for that channel: `snapshot`,
-  `query`, `act`, and `audit`, which lists unnamed controls, labels several controls share
-  and a screen with no usable way out, and exits non-zero on any of them.
+  `query`, `act` (Ctrl-C cancels it in the app), `watch`, which prints each change for a
+  minute or `--timeout` milliseconds, and `audit`, which lists unnamed controls, names
+  several controls share once their sections are counted, and a screen with no usable way
+  out, and exits non-zero on any of them.
 
 An app's own assistant drives its screens the same way, in the app and with no dev server.
 `agentTools` describes the three calls as model tools, each a `name`, a `description` and a
@@ -2455,7 +2496,10 @@ import { Carousel } from '@thewhileloop/whileui';
 ```
 
 Pass `index` and `onIndexChange` to control it. A jump from a dot scrolls past the slides
-between without stopping on them. `useCarousel` gives the paging for a carousel drawn your
+between without stopping on them. `renderSlide` runs for the current slide, the ones
+beside it and every slide already shown. The rest are empty pages until the carousel comes
+near them, so a long carousel of photos loads only those it has reached, and it takes the
+height of its tallest drawn slide. `useCarousel` gives the paging for a carousel drawn your
 own way; draw its dots with `useSingleSelection` and `role: 'tab'`.
 
 <!-- api:Carousel -->
@@ -5428,7 +5472,7 @@ import { ListItem } from '@thewhileloop/whileui';
 | description      | `string`            | —        |                                                                                                                                                                                                                                        |
 | rightIcon        | `React.ReactNode`   | —        |                                                                                                                                                                                                                                        |
 | rightText        | `string`            | —        |                                                                                                                                                                                                                                        |
-| action           | `React.ReactNode`   | —        |                                                                                                                                                                                                                                        |
+| action           | `React.ReactNode`   | —        | A control at the row's end, such as a `Switch`. Agents find it under the row's title.                                                                                                                                                  |
 | showBorder       | `boolean`           | `true`   |                                                                                                                                                                                                                                        |
 | compact          | `boolean`           | `false`  |                                                                                                                                                                                                                                        |
 | loading          | `boolean`           | `false`  | Show a skeleton placeholder instead of content.                                                                                                                                                                                        |

@@ -26,6 +26,16 @@ test('a screen every control of which has its own name passes', () => {
   assert.deepEqual([audit.unnamed, audit.shared], [[], []]);
 });
 
+test('a label two controls share passes when their sections tell them apart', () => {
+  const audit = auditSnapshot([
+    { ref: 'c1', kind: 'text-field', label: 'Email', section: 'Sign in' },
+    { ref: 'c2', kind: 'text-field', label: 'Email', section: 'Create an account' },
+    { ref: 'c3', kind: 'button', label: 'Mute', section: 'Ama Mensah' },
+    { ref: 'c4', kind: 'button', label: 'Mute', section: 'Ama Mensah' },
+  ]);
+  assert.deepEqual(audit.shared, [{ label: 'Mute', refs: ['c3', 'c4'] }]);
+});
+
 test('a screen where nothing can be used is trapped', () => {
   // A failed screen whose only way on was disabled, with no back, link or tab bar: a
   // person and an agent are both stuck on it.
@@ -34,6 +44,12 @@ test('a screen where nothing can be used is trapped', () => {
     { ref: 'c2', kind: 'status', label: 'Could not load', state: {} },
   ]);
   assert.equal(stuck.trapped, true);
+  // A dialog a person cannot dismiss takes no action, so it is no way out.
+  const asked = auditSnapshot([
+    { ref: 'c1', kind: 'dialog', label: 'Saving', actions: [], state: {} },
+    { ref: 'c2', kind: 'button', label: 'Save', actions: ['press'], state: { disabled: true } },
+  ]);
+  assert.equal(asked.trapped, true);
 
   // Waiting is not stuck, and one usable control is a way out.
   const saving = auditSnapshot([

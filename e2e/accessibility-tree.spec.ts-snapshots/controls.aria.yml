@@ -34,11 +34,11 @@
   - radio "Miles"
 - heading "Language and country" [level=2]
 - text: A long list opens as a sheet on a phone, with search past twelve options Language
-- combobox "Choose a language"
+- combobox "Language Choose a language"
 - text: Country
-- combobox "Choose a country"
+- combobox "Country Choose a country"
 - text: Time zone
-- combobox "Lisbon"
+- combobox "Time zone Lisbon"
 - heading "Plan" [level=2]
 - text: "One of several, each with a line of detail: a radio group"
 - radiogroup "Plan":

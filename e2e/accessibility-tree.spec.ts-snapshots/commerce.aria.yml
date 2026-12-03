@@ -27,9 +27,7 @@
   - 'group "2 of 3: Glaze chemistry evening"':
     - text: /Glaze chemistry evening Wed · \d+:\d+ – \d+:\d+ Mix three celadons and fire test tiles\. \$\d+/
     - button "Book Glaze chemistry evening"
-  - 'group "3 of 3: Raku firing day"':
-    - text: /Raku firing day Sun · \d+:\d+ – \d+:\d+ Outdoor kiln, reduction cans, lunch on us\. \$\d+/
-    - button "Book Raku firing day"
+  - 'group "3 of 3: Raku firing day"'
   - tablist "Featured classes, choose a slide":
     - tab "Slide 1, Saturday wheel workshop" [selected]
     - tab "Slide 2, Glaze chemistry evening"

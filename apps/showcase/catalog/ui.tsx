@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { cn } from '@thewhileloop/whileui';
+import { AgentSection, cn } from '@thewhileloop/whileui';
 import { DisplayText } from './shell/display-text';
 import { useLookShell } from './shell/shells';
 import { useLayout } from './shell/layout';
@@ -48,9 +48,14 @@ export interface SectionProps {
 }
 
 /** A demo with its heading, framed the way the current look frames things. */
+/** A titled demo. Its title is also its agent section, so `Sign in > Email` reaches one form's field. */
 export function Section(props: SectionProps) {
   const { Section: Frame } = useLookShell();
-  return <Frame {...props} />;
+  return (
+    <AgentSection label={props.title}>
+      <Frame {...props} />
+    </AgentSection>
+  );
 }
 
 /** Children with fragments opened up, so a helper can return several sections at once. */

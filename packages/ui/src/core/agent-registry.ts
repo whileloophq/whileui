@@ -10,6 +10,12 @@ export interface AgentControlSnapshot {
   kind: string;
   /** The control's name, as a screen reader would announce it. */
   label?: string;
+  /**
+   * The named parts of the screen the control sits in, outermost first, joined by ` > `:
+   * `Sign in` or `Settings > Email`. A step names a control that shares its label with
+   * another as `Sign in > Email`.
+   */
+  section?: string;
   /** The actions `act` accepts for this control. Anything else is refused. */
   actions: string[];
   /** The control's current state; its shape depends on `kind`. */
@@ -24,7 +30,10 @@ export interface AgentControlSnapshot {
  */
 export interface AgentStep {
   ref?: string;
-  /** The control's label, ignoring case. Refused when it names more than one control. */
+  /**
+   * The control's label, ignoring case, with its section in front when the label alone
+   * names more than one control: `Sign in > Email`. The section may leave out outer parts.
+   */
   label?: string;
   action: string;
   args?: unknown[];
@@ -70,6 +79,8 @@ export interface AgentControl {
   kind: string;
   /** Read at every snapshot, so it may be a getter. */
   label?: string;
+  /** See `AgentControlSnapshot.section`. */
+  section?: string;
   /** What a person must approve before any action runs. Read like `label`. */
   confirm?: string;
   read: () => Record<string, unknown>;
@@ -166,9 +177,11 @@ const layers: string[] = [];
 /** Marks an overlay layer open until the returned function runs. */
 export function openAgentLayer(layer: string): () => void {
   layers.push(layer);
+  noteAgentChange();
   return () => {
     const index = layers.lastIndexOf(layer);
     if (index >= 0) layers.splice(index, 1);
+    noteAgentChange();
   };
 }
 
@@ -193,17 +206,20 @@ export function registerAgentControl(control: AgentControl): () => void {
   if (!enabled) return () => {};
   const ref = `c${nextRef++}`;
   controls.set(ref, control);
+  noteAgentChange();
   return () => {
     controls.delete(ref);
+    noteAgentChange();
   };
 }
 
 function describe(ref: string, control: AgentControl): AgentControlSnapshot {
-  const confirm = control.confirm;
+  const { confirm, section } = control;
   return {
     ref,
     kind: control.kind,
     label: control.label,
+    ...(section ? { section } : null),
     actions: Object.keys(control.actions),
     state: control.read(),
     ...(confirm ? { confirm } : null),
@@ -218,14 +234,80 @@ export function agentSnapshot(): AgentControlSnapshot[] {
 }
 
 /**
- * The controls whose label, or any of whose items' labels, contains `text`, ignoring
- * case. Cheaper for an agent than a full snapshot on a busy screen.
+ * The controls whose label, section, or any of whose items' labels, contains `text`,
+ * ignoring case. Cheaper for an agent than a full snapshot on a busy screen.
  */
 export function agentQuery(text: string): AgentControlSnapshot[] {
   const needle = text.toLowerCase();
   return agentSnapshot().filter((control) =>
-    JSON.stringify([control.label, control.state.items]).toLowerCase().includes(needle)
+    JSON.stringify([control.section, control.label, control.state.items])
+      .toLowerCase()
+      .includes(needle)
   );
+}
+
+/** What changed in the snapshot since the last report: controls by ref. */
+export interface AgentChange {
+  /** Controls that came within reach: mounted, or uncovered as an overlay closed. */
+  added: AgentControlSnapshot[];
+  /** Controls whose label, state or actions changed. */
+  changed: AgentControlSnapshot[];
+  /** Refs that left the snapshot: unmounted, hidden, or covered by an overlay. */
+  removed: string[];
+}
+
+const watchers = new Set<(change: AgentChange) => void>();
+let reported = new Map<string, string>();
+let pending = false;
+
+function current(): Map<string, AgentControlSnapshot> {
+  return new Map(agentSnapshot().map((control) => [control.ref, control]));
+}
+
+function report(): void {
+  pending = false;
+  if (watchers.size === 0) return;
+  const now = current();
+  const change: AgentChange = { added: [], changed: [], removed: [] };
+  const next = new Map<string, string>();
+  for (const [ref, control] of now) {
+    const seen = JSON.stringify(control);
+    next.set(ref, seen);
+    const before = reported.get(ref);
+    if (before === undefined) change.added.push(control);
+    else if (before !== seen) change.changed.push(control);
+  }
+  for (const ref of reported.keys()) if (!now.has(ref)) change.removed.push(ref);
+  reported = next;
+  if (change.added.length || change.changed.length || change.removed.length) {
+    watchers.forEach((watcher) => watcher(change));
+  }
+}
+
+/**
+ * Marks the snapshot as possibly changed: a control rendered, mounted or unmounted, or a
+ * layer opened or shut. The check runs once after the frame, and only while something
+ * subscribes, so an app no one watches pays nothing.
+ */
+export function noteAgentChange(): void {
+  if (watchers.size === 0 || pending) return;
+  pending = true;
+  void settle().then(report);
+}
+
+/**
+ * Calls `listener` with what changed in the snapshot after each frame that changed it,
+ * until the returned function runs. A control changing while out of reach is not
+ * reported; coming within reach or leaving it is.
+ */
+export function agentSubscribe(listener: (change: AgentChange) => void): () => void {
+  if (watchers.size === 0) {
+    reported = new Map([...current()].map(([ref, control]) => [ref, JSON.stringify(control)]));
+  }
+  watchers.add(listener);
+  return () => {
+    watchers.delete(listener);
+  };
 }
 
 function find(
@@ -243,8 +325,7 @@ function find(
     return reachable(control) ? { ref: step.ref, control } : { error: covered(step.ref) };
   }
   if (step.label === undefined) return { error: 'A step names a control by ref or by label.' };
-  const wanted = step.label.toLowerCase();
-  const named = [...controls].filter(([, control]) => control.label?.toLowerCase() === wanted);
+  const named = byName(step.label);
   const reached = named.filter(([, control]) => reachable(control));
   // One control can register twice, as a disclosure whose trigger is a Button does: the
   // one that takes the action is the one meant.
@@ -259,8 +340,42 @@ function find(
     if (behind) return { error: covered(`"${step.label}"`) };
     return { error: `No control is labelled "${step.label}".`, missing: true };
   }
-  const refs = matches.map(([ref]) => ref).join(', ');
-  return { error: `"${step.label}" names ${matches.length} controls (${refs}); use a ref.` };
+  const names = matches.map(([ref, control]) => `"${qualified(control)}" (${ref})`);
+  const distinct = new Set(matches.map(([, control]) => qualified(control).toLowerCase()));
+  const hint =
+    distinct.size === matches.length ? 'Name one as written here, or use its ref.' : 'Use a ref.';
+  return {
+    error: `"${step.label}" names ${matches.length} controls: ${names.join(', ')}. ${hint}`,
+  };
+}
+
+const IN_SECTION = ' > ';
+
+/** A control's label with its section in front, as a step can name it. */
+function qualified(control: AgentControl): string {
+  const label = control.label ?? '';
+  return control.section ? `${control.section}${IN_SECTION}${label}` : label;
+}
+
+/**
+ * The controls a step's label names: by the label alone, or, when none has it, by
+ * `Section > Label`, where the sections given end the control's own.
+ */
+function byName(label: string): [string, AgentControl][] {
+  const wanted = label.toLowerCase();
+  const all = [...controls];
+  const exact = all.filter(([, control]) => control.label?.toLowerCase() === wanted);
+  if (exact.length > 0 || !wanted.includes(IN_SECTION)) return exact;
+  const parts = wanted.split(IN_SECTION);
+  const name = parts.pop();
+  return all.filter(([, control]) => {
+    if (control.label?.toLowerCase() !== name) return false;
+    const path = control.section?.toLowerCase().split(IN_SECTION) ?? [];
+    return (
+      parts.length <= path.length &&
+      parts.every((part, at) => path[path.length - parts.length + at] === part)
+    );
+  });
 }
 
 /** How long a step waits for its control to mount, as a slow screen may take that long. */
@@ -270,10 +385,13 @@ const MOUNT_TIMEOUT_MS = 1500;
  * Finds the step's control, waiting for it to mount: the previous step may have opened a
  * screen or a sheet that React has not finished rendering.
  */
-async function findMounted(step: AgentStep): Promise<ReturnType<typeof find>> {
+async function findMounted(
+  step: AgentStep,
+  signal: AbortSignal | undefined
+): Promise<ReturnType<typeof find>> {
   const deadline = Date.now() + MOUNT_TIMEOUT_MS;
   let found = find(step);
-  while ('error' in found && found.missing && Date.now() < deadline) {
+  while ('error' in found && found.missing && Date.now() < deadline && !signal?.aborted) {
     await new Promise((resolve) => setTimeout(resolve, 50));
     found = find(step);
   }
@@ -303,11 +421,14 @@ function holds(actual: unknown, expected: unknown): boolean {
   return Object.is(actual, expected);
 }
 
-/** Checks `ready` until it is true or the mount timeout passes, letting React render between. */
-async function within(ready: () => boolean): Promise<boolean> {
+/**
+ * Checks `ready` until it is true, the mount timeout passes or the call is cancelled,
+ * letting React render between.
+ */
+async function within(ready: () => boolean, signal: AbortSignal | undefined): Promise<boolean> {
   const deadline = Date.now() + MOUNT_TIMEOUT_MS;
   while (!ready()) {
-    if (Date.now() >= deadline) return false;
+    if (Date.now() >= deadline || signal?.aborted) return false;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   return true;
@@ -331,19 +452,89 @@ function settle(): Promise<void> {
   });
 }
 
-/** Runs the steps in order, each after the previous one has rendered, and stops at the
- * first one that fails. */
-export async function agentAct(steps: readonly AgentStep[]): Promise<AgentActResult> {
+export interface AgentActOptions {
+  /**
+   * Cancels the call: one still waiting for an earlier call to finish never runs, and one
+   * running stops before its next step, or at once while its guard waits for a person.
+   */
+  signal?: AbortSignal;
+}
+
+const CANCELLED = 'Cancelled before it ran.';
+
+/** Resolves when `ahead` settles or `signal` aborts, whichever is first. */
+function turnOrAbort(ahead: Promise<unknown>, signal: AbortSignal | undefined): Promise<void> {
+  if (!signal) return ahead.then(() => undefined);
+  return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve(), { once: true });
+    void ahead.then(() => resolve());
+  });
+}
+
+// The calls waiting to run, each after the one before: a second call's steps never run
+// between a first call's, nor take its statuses.
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs the steps in order, each after the previous one has rendered, and stops at the
+ * first one that fails. Calls run one at a time, in the order they were made.
+ */
+export async function agentAct(
+  steps: readonly AgentStep[],
+  { signal }: AgentActOptions = {}
+): Promise<AgentActResult> {
+  let done!: () => void;
+  const mine = new Promise<void>((resolve) => (done = resolve));
+  const ahead = queue;
+  queue = ahead.then(() => mine);
+  // Running from the call to its answer, the wait for its turn included.
   setRunning(1);
   try {
-    return await runSteps(steps);
+    await turnOrAbort(ahead, signal);
+    if (signal?.aborted) {
+      const [first] = steps;
+      return {
+        ok: false,
+        results: first
+          ? [
+              {
+                ref: first.ref,
+                label: first.label,
+                action: first.action,
+                ok: false,
+                error: CANCELLED,
+              },
+            ]
+          : [],
+      };
+    }
+    try {
+      return await runSteps(steps, signal);
+    } finally {
+      raised = undefined;
+    }
   } finally {
-    raised = undefined;
     setRunning(-1);
+    done();
   }
 }
 
-async function runSteps(steps: readonly AgentStep[]): Promise<AgentActResult> {
+/** Waits for `answer`, or settles at once with `cancelled` when `signal` aborts. */
+function unlessAborted<T>(answer: Promise<T>, signal: AbortSignal | undefined, cancelled: T) {
+  if (!signal) return answer;
+  return Promise.race([
+    answer,
+    new Promise<T>((resolve) => {
+      if (signal.aborted) resolve(cancelled);
+      signal.addEventListener('abort', () => resolve(cancelled), { once: true });
+    }),
+  ]);
+}
+
+async function runSteps(
+  steps: readonly AgentStep[],
+  signal: AbortSignal | undefined
+): Promise<AgentActResult> {
   const results: AgentStepResult[] = [];
   // Each result takes the statuses raised since its step began.
   const record = (result: AgentStepResult) => {
@@ -358,7 +549,9 @@ async function runSteps(steps: readonly AgentStep[]): Promise<AgentActResult> {
       record({ ref: step.ref, label: step.label, action, ok: false, error });
       return { ok: false, results };
     };
-    const found = await findMounted(step);
+    if (signal?.aborted) return failed(CANCELLED);
+    const found = await findMounted(step, signal);
+    if (signal?.aborted) return failed(CANCELLED);
     if ('error' in found) return failed(found.error);
     const { ref, control } = found;
     const name = control.label ?? ref;
@@ -370,7 +563,8 @@ async function runSteps(steps: readonly AgentStep[]): Promise<AgentActResult> {
         return failed('"expect" takes the state to check, such as { "value": 3 }.');
       }
       const live = () => controls.get(ref)?.read();
-      if (!(await within(() => holds(live(), wanted)))) {
+      if (!(await within(() => holds(live(), wanted), signal))) {
+        if (signal?.aborted) return failed(CANCELLED);
         const now = live();
         return failed(
           now
@@ -393,20 +587,28 @@ async function runSteps(steps: readonly AgentStep[]): Promise<AgentActResult> {
     if (guard) {
       // A guard that fails has approved nothing: the step fails with its reason, and the
       // agent still gets an answer.
-      let verdict: Awaited<ReturnType<AgentGuard>>;
+      let verdict: Awaited<ReturnType<AgentGuard>> | typeof CANCELLED;
       try {
-        verdict = await guard({
-          ref,
-          kind: control.kind,
-          label: control.label,
-          action,
-          args,
-          state: control.read(),
-          ...(confirm ? { confirm } : null),
-        });
+        verdict = await unlessAborted(
+          Promise.resolve(
+            guard({
+              ref,
+              kind: control.kind,
+              label: control.label,
+              action,
+              args,
+              state: control.read(),
+              ...(confirm ? { confirm } : null),
+            })
+          ),
+          signal,
+          CANCELLED
+        );
       } catch (error) {
         return failed(error instanceof Error ? error.message : String(error));
       }
+      // The person had not answered; their answer, when it comes, changes nothing.
+      if (verdict === CANCELLED && signal?.aborted) return failed(CANCELLED);
       if (verdict !== true) {
         return failed(
           typeof verdict === 'string' ? verdict : `"${action}" on ${name} is not allowed.`
@@ -434,7 +636,8 @@ async function runSteps(steps: readonly AgentStep[]): Promise<AgentActResult> {
         const current = controls.get(ref);
         return current !== undefined && JSON.stringify(current.read()) === before;
       };
-      if (unchanged() && !(await within(() => !unchanged()))) {
+      // Not cut short by a cancel: the action has run, and its answer is still owed.
+      if (unchanged() && !(await within(() => !unchanged(), undefined))) {
         return failed(
           `"${action}" left ${name} as it was (${before}): it was already so, or the app did not take the change.`
         );

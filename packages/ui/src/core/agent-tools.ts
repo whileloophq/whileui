@@ -15,12 +15,12 @@ export interface AgentTool {
 export const agentTools: readonly AgentTool[] = [
   {
     name: 'snapshot',
-    description: `Lists every control a person can reach on screen now, with its ref, label, state, the actions it accepts, and confirm when a person must approve acting on it. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Lists every control a person can reach on screen now, with its ref, label, the section of the screen it is in, state, the actions it accepts, and confirm when a person must approve acting on it. An open overlay comes first, as a dialog whose label is its title and whose state holds its description. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'query',
-    description: `Lists the controls whose label, or any of whose items' labels, contains the text, ignoring case. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Lists the controls whose label, section, or any of whose items' labels, contains the text, ignoring case. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: {
       type: 'object',
       properties: { text: { type: 'string' } },
@@ -31,7 +31,7 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'act',
     description:
-      'Runs steps in order, each after the previous one has rendered, and stops at the first that fails. A step names its control by ref, or by label when an earlier step mounts it. Every control also takes `expect` with one argument, the state to check, such as {"value": 3}: it passes when the state holds those values, waiting briefly, so end with it to confirm the result. A step that sets a control to the state it already has fails. A step refused because it waits for the person to approve it is theirs to do: tell them and stop.',
+      'Runs steps in order, each after the previous one has rendered, and stops at the first that fails. A step names its control by ref, or by label when an earlier step mounts it; when a label names several controls, put the section in front, as in "Sign in > Email". Every control also takes `expect` with one argument, the state to check, such as {"value": 3}: it passes when the state holds those values, waiting briefly, so end with it to confirm the result. A step that sets a control to the state it already has fails. A step refused because it waits for the person to approve it is theirs to do: tell them and stop.',
     inputSchema: {
       type: 'object',
       properties: {

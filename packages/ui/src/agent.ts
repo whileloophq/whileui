@@ -1,9 +1,10 @@
 // Experimental agent bridge. An app installs it in development; the library's behaviors
 // register themselves whether or not it is installed, and nothing reads them until it is.
 //
-// - Web: `window.__agent` exposes `snapshot`, `query` and `act` to a browser agent.
+// - Web: `window.__agent` exposes `snapshot`, `query`, `act` and `subscribe` to a browser
+//   agent.
 // - iOS and Android: the app joins the Expo dev server's plugin channel
-//   (`/expo-dev-plugins/broadcast`) and answers the same three calls, so an agent on the
+//   (`/expo-dev-plugins/broadcast`) and answers the same calls, so an agent on the
 //   computer reaches a simulator, an emulator or a device through the server it already
 //   runs. `scripts/agent.mjs` in the repository is that agent-side client.
 //
@@ -14,6 +15,7 @@ import {
   agentAct,
   agentQuery,
   agentSnapshot,
+  agentSubscribe,
   enableAgentControls,
   setAgentGuard,
   type AgentGuard,
@@ -24,10 +26,13 @@ export {
   agentAct,
   agentQuery,
   agentSnapshot,
+  agentSubscribe,
   enableAgentControls,
   isAgentActing,
   setAgentGuard,
+  type AgentActOptions,
   type AgentActResult,
+  type AgentChange,
   type AgentControlSnapshot,
   type AgentGuard,
   type AgentGuardRequest,
@@ -55,33 +60,88 @@ export interface AgentBridgeOptions {
 
 interface AgentRequest {
   id: string;
-  op: 'snapshot' | 'query' | 'act';
+  op: 'snapshot' | 'query' | 'act' | 'cancel' | 'subscribe' | 'unsubscribe';
   platform?: string;
   text?: string;
   steps?: AgentStep[];
+  /** For `cancel` and `unsubscribe`: the id of the `act` or `subscribe` request. */
+  target?: string;
+  /** For `subscribe`: how long to report changes, at most ten minutes. @default 60000 */
+  duration?: number;
 }
 
 const agent = {
   snapshot: agentSnapshot,
   query: agentQuery,
   act: agentAct,
+  subscribe: agentSubscribe,
 };
 
-async function answer(request: AgentRequest) {
-  switch (request.op) {
-    case 'snapshot':
-      return agentSnapshot();
-    case 'query':
-      return agentQuery(request.text ?? '');
-    case 'act':
-      return agentAct(request.steps ?? []);
-  }
-}
+/** The longest a subscription lasts, so a client that vanished stops costing the app. */
+const MAX_SUBSCRIPTION_MS = 10 * 60 * 1000;
 
 function connect(devServer: string) {
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  // By request id: the `act` calls a `cancel` can stop, the subscriptions an
+  // `unsubscribe` can end.
+  const running = new Map<string, AbortController>();
+  const subscriptions = new Map<string, () => void>();
+
+  const send = (method: 'response' | 'event', payload: Record<string, unknown>) =>
+    socket?.send(
+      JSON.stringify({
+        messageKey: { pluginName: AGENT_PLUGIN_NAME, method },
+        payload: { ...payload, platform: Platform.OS },
+      })
+    );
+
+  const end = (id: string) => {
+    subscriptions.get(id)?.();
+    subscriptions.delete(id);
+  };
+
+  async function answer(request: AgentRequest) {
+    switch (request.op) {
+      case 'snapshot':
+        return agentSnapshot();
+      case 'query':
+        return agentQuery(request.text ?? '');
+      case 'act': {
+        const controller = new AbortController();
+        running.set(request.id, controller);
+        try {
+          return await agentAct(request.steps ?? [], { signal: controller.signal });
+        } finally {
+          running.delete(request.id);
+        }
+      }
+      case 'cancel': {
+        const controller = running.get(request.target ?? '');
+        controller?.abort();
+        return { cancelled: controller !== undefined };
+      }
+      case 'subscribe': {
+        const { id } = request;
+        const unsubscribe = agentSubscribe((change) => send('event', { id, change }));
+        const lease = setTimeout(
+          () => end(id),
+          Math.min(request.duration ?? 60000, MAX_SUBSCRIPTION_MS)
+        );
+        subscriptions.set(id, () => {
+          clearTimeout(lease);
+          unsubscribe();
+        });
+        return { subscribed: true };
+      }
+      case 'unsubscribe': {
+        const had = subscriptions.has(request.target ?? '');
+        end(request.target ?? '');
+        return { unsubscribed: had };
+      }
+    }
+  }
 
   const open = () => {
     socket = new WebSocket(`ws://${devServer}/expo-dev-plugins/broadcast`);
@@ -104,14 +164,7 @@ function connect(devServer: string) {
           ok: false,
           error: error instanceof Error ? error.message : String(error),
         }))
-        .then((result) =>
-          socket?.send(
-            JSON.stringify({
-              messageKey: { pluginName: AGENT_PLUGIN_NAME, method: 'response' },
-              payload: { id: request.id, platform: Platform.OS, result },
-            })
-          )
-        );
+        .then((result) => send('response', { id: request.id, result }));
     };
     socket.onclose = () => {
       if (!closed) retry = setTimeout(open, 2000);
@@ -122,6 +175,8 @@ function connect(devServer: string) {
   return () => {
     closed = true;
     clearTimeout(retry);
+    [...subscriptions.keys()].forEach(end);
+    running.forEach((controller) => controller.abort());
     socket?.close();
   };
 }

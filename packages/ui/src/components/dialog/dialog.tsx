@@ -8,7 +8,13 @@ import { composeEventHandlers, type AsChildElement } from '../../lib/compose-eve
 import { useThemeColors } from '../../lib/theme-colors';
 import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
-import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
+import {
+  OverlayHost,
+  useOverlayDescription,
+  useOverlayTitleId,
+  type OverlayFocusProps,
+} from '../../parts/overlay-host';
+import { textOfNode } from '../../lib/node-text';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { shadowStyle, typographyStyle } from '../../lib/recipes';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -185,7 +191,7 @@ function DialogFooter({ className, ...props }: DialogFooterProps) {
 
 function DialogTitle({ className, style, ...props }: DialogTitleProps) {
   const visual = useVisualTokens();
-  const titleId = useOverlayTitleId();
+  const titleId = useOverlayTitleId(textOfNode(props.children) || undefined);
   return (
     <Text
       nativeID={titleId}
@@ -199,6 +205,7 @@ function DialogTitle({ className, style, ...props }: DialogTitleProps) {
 
 function DialogDescription({ className, style, ...props }: DialogDescriptionProps) {
   const visual = useVisualTokens();
+  useOverlayDescription(textOfNode(props.children) || undefined);
   return (
     <Text
       className={cn('text-muted-foreground', className)}

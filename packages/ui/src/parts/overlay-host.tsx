@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
-import { AgentLayerContext } from '../lib/agent-control';
+import { AgentLayerContext, AgentSectionRoot, useAgentControl } from '../lib/agent-control';
 import { openAgentLayer } from '../core/agent-registry';
 import { focusedField } from '../lib/keyboard-lift';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
@@ -30,12 +31,20 @@ interface NestedOverlay {
   close: () => void;
 }
 
+/** What the overlay says, as its title and description show it, for agents to read. */
+interface OverlayWords {
+  title?: string;
+  description?: string;
+}
+
 interface OverlayHostValue {
   hostName: string;
   container: PortalContainer;
   register: (overlay: NestedOverlay) => () => void;
   titleId: string;
   registerTitle: () => () => void;
+  /** Records what the title or description says until the returned function runs. */
+  tellWords: (part: keyof OverlayWords, text: string) => () => void;
 }
 
 const OverlayHostContext = createContext<OverlayHostValue | null>(null);
@@ -146,6 +155,14 @@ export function OverlayHost({
     setTitled((count) => count + 1);
     return () => setTitled((count) => count - 1);
   }, []);
+  // Written by the title and description as they mount; read when an agent asks.
+  const words = useRef<OverlayWords>({});
+  const tellWords = useCallback((part: keyof OverlayWords, text: string) => {
+    words.current[part] = text;
+    return () => {
+      if (words.current[part] === text) delete words.current[part];
+    };
+  }, []);
   const nested = useRef<NestedOverlay[]>([]);
   const consumedByNested = useRef(false);
   const [container, setContainer] = useState<PortalContainer>(undefined);
@@ -187,8 +204,8 @@ export function OverlayHost({
   }, []);
 
   const value = useMemo(
-    () => ({ hostName, container, register, titleId, registerTitle }),
-    [hostName, container, register, titleId, registerTitle]
+    () => ({ hostName, container, register, titleId, registerTitle, tellWords }),
+    [hostName, container, register, titleId, registerTitle, tellWords]
   );
 
   // The web Modal is the element assistive technology lands on (`role="dialog"`), and it
@@ -220,11 +237,46 @@ export function OverlayHost({
       {...(name as Partial<ModalProps> | undefined)}
     >
       <OverlayHostContext.Provider value={value}>
-        <AgentLayerContext.Provider value={layer}>{children}</AgentLayerContext.Provider>
+        <AgentLayerContext.Provider value={layer}>
+          <AgentSectionRoot>
+            <OverlayAgentControl
+              words={words}
+              label={label}
+              dismiss={onRequestClose ? requestClose : undefined}
+            />
+            {children}
+          </AgentSectionRoot>
+        </AgentLayerContext.Provider>
         {Platform.OS === 'web' ? <View ref={attachContainer} /> : <PortalHost name={hostName} />}
       </OverlayHostContext.Provider>
     </Modal>
   );
+}
+
+/**
+ * The overlay itself, as agents see it: what it says, and `dismiss` where a person can
+ * dismiss it too, with Android back or Escape. It sits in the overlay's own layer, so it
+ * is listed while the overlay is the one a person can reach.
+ */
+function OverlayAgentControl({
+  words,
+  label,
+  dismiss,
+}: {
+  words: React.RefObject<OverlayWords>;
+  label?: string;
+  dismiss?: () => void;
+}) {
+  useAgentControl({
+    kind: 'dialog',
+    label: () => words.current.title ?? label,
+    read: () => {
+      const { description } = words.current;
+      return description ? { description } : {};
+    },
+    actions: dismiss ? { dismiss } : {},
+  });
+  return null;
 }
 
 /**
@@ -275,13 +327,22 @@ export function useOverlayPortalTarget(portalHost?: string): {
 
 /**
  * For an overlay's title: the id to render it with (`nativeID`), which also makes it the
- * overlay's accessible name. Outside a host it returns undefined and does nothing.
+ * overlay's accessible name. `text` is what the title says, which agents read as the
+ * overlay's name. Outside a host it returns undefined and does nothing.
  */
-export function useOverlayTitleId(): string | undefined {
+export function useOverlayTitleId(text: string | undefined): string | undefined {
   const host = useContext(OverlayHostContext);
   const registerTitle = host?.registerTitle;
   useEffect(() => registerTitle?.(), [registerTitle]);
+  const tellWords = host?.tellWords;
+  useLayoutEffect(() => (text ? tellWords?.('title', text) : undefined), [tellWords, text]);
   return host?.titleId;
+}
+
+/** For an overlay's description: tells agents what it says, as the title does. */
+export function useOverlayDescription(text: string | undefined): void {
+  const tellWords = useContext(OverlayHostContext)?.tellWords;
+  useLayoutEffect(() => (text ? tellWords?.('description', text) : undefined), [tellWords, text]);
 }
 
 /** Lets the nearest host close this overlay before itself while `open` is true. */

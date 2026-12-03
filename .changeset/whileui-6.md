@@ -187,6 +187,16 @@ type error, so read the whole list before upgrading.
     assistant in a release build.
   - `useAgentControl` registers a control the library does not have, with the same guard
     and label lookup.
+  - Every control carries its `section`, the named parts of the screen it sits in, and a
+    label two controls share takes its section in front: `Sign in > Email`. `AgentSection`
+    names a part; `SectionedList` headings and `ListItem` rows name theirs already. A label
+    that names several controls fails with each one's full name.
+  - An open overlay is a `dialog` control: its title, its description, and `dismiss`
+    wherever a person can dismiss it. A select's options are listed only while it is open.
+  - `subscribe` reports what changed in the snapshot after each frame that changed it:
+    `window.__agent.subscribe`, `agentSubscribe`, and `bun run agent watch` on a phone.
+  - `act` calls run one at a time, in the order made, and take an `AbortSignal`: a
+    cancelled call that has not started never runs.
 
 - **Behaviour hooks (experimental)** for controls drawn your own way, each supplying roles,
   state, activation and agent access while you draw every pixel: `useSingleSelection`,

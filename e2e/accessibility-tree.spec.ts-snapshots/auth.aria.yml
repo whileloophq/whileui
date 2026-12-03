@@ -22,10 +22,12 @@
 - text: Email and password, with a link to recover it
 - heading "Welcome back" [level=1]
 - text: Sign in to your account to continue. Email
-- textbox "you@example.com"
+- textbox "Email":
+  - /placeholder: you@example.com
 - text: Password
 - button "Forgot?"
-- textbox "••••••••"
+- textbox "Password":
+  - /placeholder: ••••••••
 - button "Sign In"
 - text: or
 - button "Google"
@@ -35,13 +37,17 @@
 - text: Name, email and a password with its rules
 - heading "Create an account" [level=1]
 - text: Enter your details to get started. First name
-- textbox "Jane"
+- textbox "First name":
+  - /placeholder: Jane
 - text: Last name
-- textbox "Doe"
+- textbox "Last name":
+  - /placeholder: Doe
 - text: Email
-- textbox "you@example.com"
+- textbox "Email":
+  - /placeholder: you@example.com
 - text: Password
-- textbox "••••••••"
+- textbox "Password":
+  - /placeholder: ••••••••
 - button "Create Account"
 - text: or
 - button "Google"
@@ -51,23 +57,27 @@
 - text: Ask for a reset link by email
 - heading "Forgot Password" [level=1]
 - text: Enter your email to reset your password. Email
-- textbox "you@example.com"
+- textbox "Email":
+  - /placeholder: you@example.com
 - button "Send Reset Link"
 - button "Remember your password? Back to Sign In"
 - heading "Verify email" [level=2]
 - text: A six-digit code from the inbox
 - heading "Verify Email" [level=1]
 - text: We sent a verification code to your email. Enter it below to continue. Verification Code
-- textbox /\d+/
+- textbox "Verification Code":
+  - /placeholder: "123456"
 - button "Verify Email"
 - button "Didn't receive code? Resend"
 - heading "Set a new password" [level=2]
 - text: Twice, so a typo cannot lock you out
 - heading "Reset Password" [level=1]
 - text: Enter your new password below. New Password
-- textbox "********"
+- textbox "New Password":
+  - /placeholder: "********"
 - text: Confirm Password
-- textbox "********"
+- textbox "Confirm Password":
+  - /placeholder: "********"
 - button "Reset Password"
 - heading "Continue with" [level=2]
 - text: Sign in with another account

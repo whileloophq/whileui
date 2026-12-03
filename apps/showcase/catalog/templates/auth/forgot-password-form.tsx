@@ -3,7 +3,6 @@
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
 import {
   Button,
   ButtonText,
@@ -13,8 +12,10 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  FormControl,
+  FormField,
+  FormLabel,
   Input,
-  Label,
   Pressable,
   Text,
 } from '@thewhileloop/whileui';
@@ -38,15 +39,17 @@ export function ForgotPasswordForm({ onSubmit, onBackToSignIn }: ForgotPasswordF
         <CardDescription>Enter your email to reset your password.</CardDescription>
       </CardHeader>
       <CardContent className="gap-4">
-        <View className="gap-2">
-          <Label nativeID="forgot-email">Email</Label>
-          <Input
-            placeholder="you@example.com"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-        </View>
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+            />
+          </FormControl>
+        </FormField>
       </CardContent>
       <CardFooter className="flex-col gap-4">
         <Button className="w-full" onPress={handleSubmit}>

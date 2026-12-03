@@ -20,7 +20,7 @@
 - text: Tab bars, headers and the page header a screen leads with.
 - heading "Tab bar" [level=2]
 - text: An app's main places, and its one main action between them
-- tablist:
+- tablist "Studio sections":
   - tab "Home, 3" [selected]
   - tab "Explore"
   - tab /Inbox, \d+/
@@ -36,7 +36,7 @@
   - tab "Profile"
 - heading "Floating tab bar" [level=2]
 - text: The same places on a pill that floats over content
-- tablist:
+- tablist "Studio sections":
   - tab "Home" [selected]
   - tab "Explore"
   - tab "Inbox"
@@ -56,14 +56,14 @@
 - button "Share"
 - heading "Filters" [level=2]
 - text: Tabs that narrow what a list shows
-- tablist:
+- tablist "Show posts":
   - tab "All" [selected]
   - tab "Following"
   - tab "Trending"
   - tab "New"
 - heading "Filters as pills" [level=2]
 - text: The same tabs, as pills
-- tablist:
+- tablist "Show posts":
   - tab "All" [selected]
   - tab "Following"
   - tab "Trending"

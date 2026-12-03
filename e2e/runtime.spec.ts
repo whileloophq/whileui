@@ -107,12 +107,12 @@ test.describe('Select', () => {
 
   // The primitive forced `role="button"` on a trigger Radix gives combobox attributes,
   // and axe failed every Select on `aria-allowed-attr`. As a combobox it names itself
-  // from its text, and the listbox takes the trigger's name.
+  // from its FormLabel and its text, and the listbox takes the trigger's name.
   test('is a named combobox, and its listbox works from the keyboard', async ({ page }) => {
     // Radix hides everything outside an open list from assistive technology, the trigger
     // included, so the locator has to reach hidden elements to read its state.
     const trigger = page.getByRole('combobox', {
-      name: 'Choose a language',
+      name: 'Language Choose a language',
       exact: true,
       includeHidden: true,
     });
@@ -120,7 +120,7 @@ test.describe('Select', () => {
 
     await trigger.focus();
     await page.keyboard.press('Enter');
-    const listbox = page.getByRole('listbox', { name: 'Choose a language' });
+    const listbox = page.getByRole('listbox', { name: 'Language Choose a language' });
     await expect(listbox).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('option', { name: 'English' })).toBeFocused();
@@ -138,7 +138,9 @@ test.describe('Select', () => {
     await expect(page.getByRole('option', { name: 'Français' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Français', exact: true })).toBeFocused();
+    await expect(
+      page.getByRole('combobox', { name: 'Language Français', exact: true })
+    ).toBeFocused();
   });
 
   test('its panel is opaque, not see-through', async ({ page }) => {

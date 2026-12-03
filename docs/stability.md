@@ -113,8 +113,8 @@ source; the browser specs run in Chromium and WebKit; the Maestro flows are unde
   Browser: `e2e/reorderable-list.spec.ts`, a mouse drag, the arrow keys with focus
   following, an agent.
 - **`Carousel`, `useCarousel`.** Jest: slide announcements, the dot tabs, a swipe
-  settling, agent refusals. Browser: `e2e/carousel.spec.ts`, a dot, the keys, a trackpad
-  swipe, an agent.
+  settling, agent refusals, which slides are drawn. Browser: `e2e/carousel.spec.ts`, a
+  dot, the keys, a trackpad swipe, an agent.
 - **`Rating`, `useRating`.** Jest: taps, swipes, bounds, the read-only image, agent
   refusals. Browser: `e2e/rating.spec.ts`, the keys, a click, an agent.
 - **`TokenInput`.** Jest: Return, a comma, Backspace, the remove buttons, suggestions, the
@@ -146,14 +146,18 @@ source; the browser specs run in Chromium and WebKit; the Maestro flows are unde
   provides; `doctor` accepts it as the root. The showcase apps use it.
 - **`FormModalRoute`.** Jest, against a mocked navigator: the question before leaving
   with unsaved input, Discard dispatching the leave, a save leaving without asking.
-- **`AgentHidden` and the agent bridge.** `@thewhileloop/whileui/agent`, the registration
-  it adds to every control, `agentConfirm`, `isAgentActing` and `agentTools` are
-  experimental. Jest covers each family of control, refusals, secret fields, overlay
-  layers, the guard, a control that needs a person, telling an agent's change from a
-  person's, and navigating then filling a field in one call. Browser:
-  `e2e/agent-bridge.spec.ts` drives the catalog through `window.__agent`. Native:
-  `bun run test:agent-native` drives a phone through the dev server and has Maestro
-  confirm the screen; it needs a running debug build, so it is not part of `verify`.
+- **`AgentHidden`, `AgentSection` and the agent bridge.** `@thewhileloop/whileui/agent`,
+  the registration it adds to every control, `agentConfirm`, `isAgentActing`,
+  `agentSubscribe` and `agentTools` are experimental. Jest covers each family of control,
+  refusals, secret fields, overlay layers and the overlay as a control, sections, the
+  guard, a control that needs a person, telling an agent's change from a person's,
+  navigating then filling a field in one call, subscriptions, the order of calls and
+  cancelling. Browser: `e2e/agent-bridge.spec.ts` drives the catalog through
+  `window.__agent`, and `e2e/agent-reach.spec.ts` holds every catalog screen to a name for
+  each control that no other control shares. Native: `bun run test:agent-native` drives a
+  phone through the dev server, including a subscription and a cancel from the computer,
+  and has Maestro confirm the screen; it needs a running debug build, so it is not part of
+  `verify`.
 
 `@thewhileloop/whileui/core` holds what needs no renderer, each export named in
 `src/core/index.ts`. The theme and visual contracts, the presets, `themeFromSeeds`,

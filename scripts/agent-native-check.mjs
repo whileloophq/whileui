@@ -106,6 +106,77 @@ try {
   });
   check(true, 'Maestro sees the saved profile and the email on screen');
 
+  // An open overlay is a control: an agent reads what it says, and dismisses it as Android
+  // back or a swipe down does.
+  const opened = await call('act', {
+    timeout: 60000,
+    steps: [{ label: 'Edit profile', action: 'press' }],
+  });
+  check(opened.ok, 'opens the profile sheet');
+  const [sheet] = await call('snapshot');
+  check(
+    sheet?.kind === 'dialog' &&
+      sheet.label === 'Edit profile' &&
+      sheet.state?.description === 'What people see next to your name' &&
+      sheet.actions.includes('dismiss'),
+    `reads the open sheet's title and description ${JSON.stringify(sheet)}`
+  );
+  check(
+    (await call('act', { steps: [{ label: 'Edit profile', action: 'dismiss' }] })).ok,
+    'dismisses the sheet'
+  );
+  await until(
+    async () => (await call('query', { text: 'Work email' })).length > 0,
+    'the screen behind is in reach again'
+  );
+
+  // A step names a control by its section, and a subscriber on the computer hears it.
+  const [email] = await call('query', { text: 'Work email' });
+  check(Boolean(email?.section), `the field carries its section: ${email?.section}`);
+  const heard = [];
+  const watching = ask({
+    server,
+    platform,
+    op: 'subscribe',
+    id: `w${Date.now()}`,
+    duration: 6000,
+    timeout: 6000,
+    onEvent: (event) => heard.push(event.change),
+  });
+  await sleep(1000);
+  const named = await call('act', {
+    steps: [
+      { label: `${email.section} > Work email`, action: 'set', args: ['kenji@studio.example'] },
+    ],
+  });
+  check(named.ok, 'sets the field by Section > Label');
+  await watching;
+  check(
+    heard.some((change) =>
+      change.changed.some(
+        (control) => control.label === 'Work email' && control.state.value === 'kenji@studio.example'
+      )
+    ),
+    'a subscriber on the computer hears the change'
+  );
+
+  // A cancel from the computer stops an act still waiting for its control to mount.
+  const waitingId = `a${Date.now()}`;
+  const waiting = ask({
+    server,
+    platform,
+    op: 'act',
+    id: waitingId,
+    steps: [{ label: 'Nothing has this name', action: 'press' }],
+  });
+  await sleep(300);
+  await ask({ server, platform, op: 'cancel', target: waitingId });
+  const [stopped] = await waiting;
+  check(
+    stopped?.result.results[0]?.error === 'Cancelled before it ran.',
+    'a cancel stops an act still waiting'
+  );
+
   await call('act', { steps: [{ label: 'Menu', action: 'select', args: ['primitives'] }] });
 } catch (error) {
   console.error(`FAIL ${error.message}`);

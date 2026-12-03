@@ -9,7 +9,16 @@ import { DrawerMenu } from '../blocks/navigation/drawer-menu';
 import { TabBar } from '../blocks/navigation/tab-bar';
 import { Text } from '../components/text';
 import { Button, ButtonText } from '../components/button';
-import { Sheet, SheetContent } from '../blocks/layout/sheet';
+import { Sheet, SheetContent, SheetHeader } from '../blocks/layout/sheet';
+import { SectionedList } from '../blocks/lists/sectioned-list';
+import { ListItem } from '../blocks/lists/list-item';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '../components/alert-dialog';
 import { MotionProvider } from './motion-policy';
 import { setAgentGuard } from '../core/agent-registry';
 import { Checkbox } from '../components/checkbox';
@@ -40,7 +49,7 @@ import { NumericInput } from '../components/numeric-input';
 import { OTPInput } from '../components/otp-input';
 import { SelectField } from '../components/select-field';
 import { Pressable } from '../components/pressable';
-import { AgentHidden } from './agent-control';
+import { AgentHidden, AgentSection } from './agent-control';
 import { LineChart } from '../charts/line-chart';
 import { Sparkline } from '../charts/sparkline';
 import { DatePickerModal } from '../blocks/datepicker/datepicker-modal';
@@ -202,7 +211,9 @@ describe('navigation', () => {
     expect(outcome.results[0]).toMatchObject({ ok: false });
     expect(outcome.results[0]).toHaveProperty(
       'error',
-      expect.stringMatching(/^"Tabs" names 2 controls \(c\d+, c\d+\); use a ref\.$/)
+      expect.stringMatching(
+        /^"Tabs" names 2 controls: "Tabs" \(c\d+\), "Tabs" \(c\d+\)\. Use a ref\.$/
+      )
     );
   });
 });
@@ -330,7 +341,8 @@ describe('overlays', () => {
       </ToastProvider>
     );
     await run([{ label: 'Edit profile', action: 'press' }]);
-    expect(agentSnapshot().map(({ label }) => label)).toEqual(['Save']);
+    // The sheet itself, which an agent can dismiss as a person can, then what it holds.
+    expect(agentSnapshot().map(({ kind, label }) => label ?? kind)).toEqual(['dialog', 'Save']);
     const behind = await run([{ label: 'Work email', action: 'set', args: ['x'] }]);
     expect(behind.results[0]).toMatchObject({
       ok: false,
@@ -343,6 +355,131 @@ describe('overlays', () => {
       { kind: 'status', label: 'Profile updated', state: { variant: 'success' } },
     ]);
     expect((await run([{ label: 'Work email', action: 'set', args: ['x'] }])).ok).toBe(true);
+  });
+});
+
+describe('an open overlay', () => {
+  // An agent reads what the overlay asks before it acts in it, and closes it the way a
+  // person can: Android back or Escape.
+  it('lists the sheet by its title and description, and dismisses it', async () => {
+    const onOpenChange = jest.fn();
+    function Screen() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Sheet
+          open={open}
+          onOpenChange={(next) => {
+            onOpenChange(next);
+            setOpen(next);
+          }}
+        >
+          <SheetContent>
+            <SheetHeader title="Edit profile" description="What people see next to your name" />
+            <Input aria-label="Display name" defaultValue="" />
+          </SheetContent>
+        </Sheet>
+      );
+    }
+    await render(<Screen />);
+    expect(agentSnapshot()[0]).toMatchObject({
+      kind: 'dialog',
+      label: 'Edit profile',
+      actions: ['dismiss'],
+      state: { description: 'What people see next to your name' },
+    });
+    expect((await run([{ label: 'Edit profile', action: 'dismiss' }])).ok).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(agentQuery('edit profile')).toEqual([]);
+  });
+
+  it('reads an alert dialog’s question; back and Escape close it, so dismiss does too', async () => {
+    const onDelete = jest.fn();
+    await render(
+      <AlertDialog open onOpenChange={() => {}}>
+        <AlertDialogContent>
+          <AlertDialogTitle>Delete this firing log?</AlertDialogTitle>
+          <AlertDialogDescription>The kiln notes go with it.</AlertDialogDescription>
+          <AlertDialogAction onPress={onDelete} agentConfirm={false}>
+            <ButtonText>Delete</ButtonText>
+          </AlertDialogAction>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+    expect(agentQuery('firing log')).toMatchObject([
+      {
+        kind: 'dialog',
+        label: 'Delete this firing log?',
+        actions: ['dismiss'],
+        state: { description: 'The kiln notes go with it.' },
+      },
+    ]);
+  });
+
+  // Overlays open in a window of their own, so the section they were opened from is not
+  // part of their controls' names.
+  it('starts its controls’ sections afresh', async () => {
+    await render(
+      <AgentSection label="Profile">
+        <Sheet open onOpenChange={() => {}}>
+          <SheetContent>
+            <Button onPress={() => {}}>
+              <ButtonText>Save</ButtonText>
+            </Button>
+          </SheetContent>
+        </Sheet>
+      </AgentSection>
+    );
+    expect(agentQuery('save')).toEqual([
+      expect.not.objectContaining({ section: expect.anything() }),
+    ]);
+  });
+});
+
+describe('sections', () => {
+  it('names nested sections outermost first, and skips one without a label', async () => {
+    await render(
+      <AgentSection label="Settings">
+        <AgentSection label={undefined}>
+          <AgentSection label="Email">
+            <Switch aria-label="Weekly summary" checked onCheckedChange={() => {}} />
+          </AgentSection>
+        </AgentSection>
+      </AgentSection>
+    );
+    expect(agentSnapshot()).toMatchObject([
+      { label: 'Weekly summary', section: 'Settings > Email' },
+    ]);
+  });
+
+  it('takes a sectioned list’s headings and a row’s title as sections', async () => {
+    const onMute = jest.fn();
+    const people = [
+      { id: 'a', month: 'November', name: 'Ama Mensah' },
+      { id: 'b', month: 'October', name: 'Kenji Mori' },
+    ];
+    await render(
+      <SectionedList
+        items={people}
+        sectionOf={(person) => person.month}
+        keyOf={(person) => person.id}
+        renderItem={(person) => (
+          <ListItem
+            title={person.name}
+            action={
+              <Button onPress={() => onMute(person.id)}>
+                <ButtonText>Mute</ButtonText>
+              </Button>
+            }
+          />
+        )}
+      />
+    );
+    expect(agentSnapshot().map(({ section, label }) => `${section} > ${label}`)).toEqual([
+      'November > Ama Mensah > Mute',
+      'October > Kenji Mori > Mute',
+    ]);
+    expect((await run([{ label: 'Kenji Mori > Mute', action: 'press' }])).ok).toBe(true);
+    expect(onMute).toHaveBeenCalledWith('b');
   });
 });
 

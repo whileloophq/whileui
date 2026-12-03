@@ -6,16 +6,15 @@ import { dirname, join } from 'node:path';
  * the wrong colours with no error, so this loads the patched files the showcase apps run
  * and checks every way a kept read is let go. Delete it with the patch.
  */
-const module = (path: string) =>
-  join(dirname(require.resolve('uniwind/package.json')), 'dist/module', path);
+/** Loads one of Uniwind's built files by path. */
+const load = (path: string) =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the patched files sit behind Uniwind's export map, so they load by path
+  require(join(dirname(require.resolve('uniwind/package.json')), 'dist/module', path));
 
-/* eslint-disable @typescript-eslint/no-require-imports -- the patched files sit behind
-   Uniwind's export map, so they load by path rather than through an import. */
-const { getVariableValue } = require(module('hooks/useCSSVariable/getVariableValue.js'));
-const { UniwindListener } = require(module('core/listener.js'));
-const { CSSListener } = require(module('core/web/cssListener.js'));
-const { StyleDependency } = require(module('common/consts.js'));
-/* eslint-enable @typescript-eslint/no-require-imports */
+const { getVariableValue } = load('hooks/useCSSVariable/getVariableValue.js');
+const { UniwindListener } = load('core/listener.js');
+const { CSSListener } = load('core/web/cssListener.js');
+const { StyleDependency } = load('common/consts.js');
 
 const ROOT = { scopedTheme: null, rtl: null, variables: null };
 const DARK = { scopedTheme: 'dark', rtl: null, variables: null };

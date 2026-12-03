@@ -27,7 +27,12 @@ import { Pressable, type PressableProps } from '../pressable';
 import { useThemeColors } from '../../lib/theme-colors';
 import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
-import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
+import {
+  OverlayHost,
+  useOverlayDescription,
+  useOverlayTitleId,
+  type OverlayFocusProps,
+} from '../../parts/overlay-host';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { KeyboardAvoiderContext, useKeyboardAvoidingSurface } from '../../lib/keyboard-lift';
 import { useVisualTokens } from '../../lib/visual-tokens';
@@ -433,7 +438,7 @@ function AlertDialogFooter({ className, ...props }: AlertDialogFooterProps) {
 function AlertDialogTitle({ className, children, style, ...props }: AlertDialogTitleProps) {
   const nativeCopyRef = useAlertDialogNativeCopy();
   const visual = useVisualTokens();
-  const titleId = useOverlayTitleId();
+  const titleId = useOverlayTitleId(textOfNode(children) || undefined);
 
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;
@@ -466,6 +471,7 @@ function AlertDialogDescription({
 }: AlertDialogDescriptionProps) {
   const nativeCopyRef = useAlertDialogNativeCopy();
   const visual = useVisualTokens();
+  useOverlayDescription(textOfNode(children) || undefined);
 
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;

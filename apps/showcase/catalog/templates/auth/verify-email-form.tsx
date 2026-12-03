@@ -3,7 +3,6 @@
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
 import {
   Button,
   ButtonText,
@@ -13,8 +12,10 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  FormControl,
+  FormField,
+  FormLabel,
   Input,
-  Label,
   Pressable,
   Text,
 } from '@thewhileloop/whileui';
@@ -40,17 +41,19 @@ export function VerifyEmailForm({ onSubmit, onResend }: VerifyEmailFormProps = {
         </CardDescription>
       </CardHeader>
       <CardContent className="gap-4">
-        <View className="gap-2">
-          <Label nativeID="code">Verification Code</Label>
-          <Input
-            placeholder="123456"
-            keyboardType="number-pad"
-            maxLength={6}
-            className="text-center text-lg tracking-widest"
-            value={code}
-            onChangeText={setCode}
-          />
-        </View>
+        <FormField>
+          <FormLabel>Verification Code</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="123456"
+              keyboardType="number-pad"
+              maxLength={6}
+              className="text-center text-lg tracking-widest"
+              value={code}
+              onChangeText={setCode}
+            />
+          </FormControl>
+        </FormField>
       </CardContent>
       <CardFooter className="flex-col gap-4">
         <Button className="w-full" onPress={handleSubmit}>

@@ -20,7 +20,12 @@ import { composeEventHandlers, type AsChildElement } from '../../lib/compose-eve
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
-import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
+import {
+  OverlayHost,
+  useOverlayDescription,
+  useOverlayTitleId,
+  type OverlayFocusProps,
+} from '../../parts/overlay-host';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import {
   SheetDragArea,
@@ -274,7 +279,8 @@ export function SheetHeader({
   style,
   ...props
 }: SheetHeaderProps) {
-  const titleId = useOverlayTitleId();
+  const titleId = useOverlayTitleId(title);
+  useOverlayDescription(description);
   const { onClose } = useContext(SheetContext);
   const visual = useVisualTokens();
 

@@ -65,6 +65,7 @@ export function NavigationBlocksTab() {
       >
         <View className="rounded-xl overflow-hidden border border-border">
           <BottomNav
+            aria-label="Studio sections"
             items={navItems}
             value={activeNav}
             onValueChange={setActiveNav}
@@ -102,6 +103,7 @@ export function NavigationBlocksTab() {
         subtitle="The same places on a pill that floats over content"
       >
         <FloatingBottomNav
+          aria-label="Studio sections"
           items={navItems.slice(0, 4)}
           value={activeNav}
           onValueChange={setActiveNav}
@@ -155,11 +157,17 @@ export function NavigationBlocksTab() {
       </Section>
 
       <Section title="Filters" subtitle="Tabs that narrow what a list shows">
-        <TabBar items={TAB_BAR_ITEMS} value={activeTabBar} onValueChange={setActiveTabBar} />
+        <TabBar
+          aria-label="Show posts"
+          items={TAB_BAR_ITEMS}
+          value={activeTabBar}
+          onValueChange={setActiveTabBar}
+        />
       </Section>
 
       <Section title="Filters as pills" subtitle="The same tabs, as pills">
         <TabBar
+          aria-label="Show posts"
           items={TAB_BAR_ITEMS}
           value={activeTabBar}
           onValueChange={setActiveTabBar}

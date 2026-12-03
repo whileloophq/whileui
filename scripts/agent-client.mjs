@@ -9,38 +9,56 @@ export const NO_WEBSOCKET =
 const PLUGIN = 'whileui-agent';
 
 /**
- * Sends one request and resolves with the answers: the first one, or with `all`, every
- * app's that answered within 750 ms of the last. Rejects when the server cannot be
- * reached; resolves with none when no app answered within `timeout`.
- */
-/**
  * What makes a screen hard to operate by name: controls with no label, which a screen
- * reader also announces without one, and labels several controls share, which a step can
- * only reach by ref. Takes the controls a snapshot lists.
+ * reader also announces without one, and names several controls share, which a step can
+ * only reach by ref. A label two controls share is fine when their sections tell them
+ * apart, as `Sign in > Email` does. Takes the controls a snapshot lists.
  */
 export function auditSnapshot(controls) {
   const unnamed = controls
     .filter((control) => !control.label?.trim())
     .map(({ ref, kind }) => ({ ref, kind }));
   const byLabel = new Map();
-  for (const { ref, label } of controls) {
-    const key = label?.trim().toLowerCase();
+  for (const { ref, label, section } of controls) {
+    const name = label?.trim();
+    const key = name && [section, name].filter(Boolean).join(' > ').toLowerCase();
     if (key) byLabel.set(key, [...(byLabel.get(key) ?? []), { ref, label }]);
   }
   const shared = [...byLabel.values()]
     .filter((named) => named.length > 1)
     .map((named) => ({ label: named[0].label, refs: named.map(({ ref }) => ref) }));
   // Trapped: there are controls and a person can use none of them, not even a way back.
-  // Busy is waiting, not stuck; a status such as a toast is not a way out.
-  const actionable = controls.filter((control) => control.kind !== 'status');
+  // Busy is waiting, not stuck; a status such as a toast, or anything that takes no
+  // action, such as a dialog a person cannot dismiss, is not a way out.
+  const actionable = controls.filter(
+    (control) => control.kind !== 'status' && control.actions?.length !== 0
+  );
   const trapped =
     actionable.length > 0 &&
     actionable.every((control) => control.state?.disabled && !control.state?.busy);
   return { controls: controls.length, unnamed, shared, trapped };
 }
 
-export function ask({ server, platform, all = false, timeout, op, text, steps }) {
-  const request = { id: `r${Date.now()}`, op, platform, text, steps };
+/**
+ * Sends one request and resolves with the answers: the first one, or with `all`, every
+ * app's that answered within 750 ms of the last. Rejects when the server cannot be
+ * reached; resolves with none when no app answered within `timeout`. `onEvent` hears the
+ * changes a `subscribe` request reports, until `timeout`; then the subscription ends.
+ */
+export function ask({
+  server,
+  platform,
+  all = false,
+  timeout,
+  op,
+  text,
+  steps,
+  id = `r${Date.now()}`,
+  target,
+  duration,
+  onEvent,
+}) {
+  const request = { id, op, platform, text, steps, target, duration };
   const wait = timeout ?? (op === 'act' ? 30000 : 5000);
   // Read at each call, not at load: a test swaps it, and a missing one is a setup problem
   // to report at once, not an app that never answered.
@@ -71,9 +89,15 @@ export function ask({ server, platform, all = false, timeout, op, text, steps })
       } catch {
         return;
       }
-      if (frame.messageKey?.pluginName !== PLUGIN || frame.messageKey.method !== 'response') return;
-      if (frame.payload?.id !== request.id) return;
+      if (frame.messageKey?.pluginName !== PLUGIN || frame.payload?.id !== request.id) return;
+      if (frame.messageKey.method === 'event') {
+        onEvent?.({ platform: frame.payload.platform, change: frame.payload.change });
+        return;
+      }
+      if (frame.messageKey.method !== 'response') return;
       answers.push({ platform: frame.payload.platform, result: frame.payload.result });
+      // A subscription listens on until its time is up.
+      if (onEvent) return;
       if (!all) finish();
       else {
         clearTimeout(settle);

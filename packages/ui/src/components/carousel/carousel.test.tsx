@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '../../test/render';
+import { fireEvent, render, screen, waitFor } from '../../test/render';
 import { runAgent } from '../../test/agent';
 import { agentQuery } from '../../core/agent-registry';
 import { Text } from '../text';
@@ -67,5 +67,28 @@ describe('Carousel', () => {
     ).toMatchObject({ ok: false, error: '"Featured classes" takes an index from 0 to 2.' });
     await runAgent([{ label: 'Featured classes', action: 'go', args: [1] }]);
     expect(onIndexChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('draws the slides beside the current one, and keeps each it has drawn', async () => {
+    const studio = [
+      ...SLIDES,
+      { id: 'kiln', label: 'Kiln loading basics' },
+      { id: 'trim', label: 'Trimming and feet' },
+    ];
+    await render(
+      <Carousel
+        label="Featured classes"
+        slides={studio}
+        renderSlide={(slide) => <Text>{slide.label}</Text>}
+      />
+    );
+    const drawn = () => studio.filter((slide) => screen.queryByText(slide.label)).map((s) => s.id);
+    expect(drawn()).toEqual(['wheel', 'glaze']);
+    // Every slide is still a page in the scroll view, announced by its place.
+    expect(screen.getByLabelText('5 of 5: Trimming and feet')).toBeOnTheScreen();
+    // The slide a dot jumps to is drawn at once; those beside it once the view rests.
+    await fireEvent.press(dot(4, 'Kiln loading basics'));
+    expect(drawn()).toEqual(['wheel', 'glaze', 'kiln']);
+    await waitFor(() => expect(drawn()).toEqual(['wheel', 'glaze', 'raku', 'kiln', 'trim']));
   });
 });

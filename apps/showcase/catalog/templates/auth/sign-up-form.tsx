@@ -10,8 +10,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  FormControl,
+  FormField,
+  FormLabel,
   Input,
-  Label,
 } from '@thewhileloop/whileui';
 import { AuthFormFooter } from './auth-form-footer';
 
@@ -50,33 +52,41 @@ export function SignUpForm({
       </CardHeader>
       <CardContent className="gap-4">
         <View className="flex-row gap-3">
-          <View className="flex-1 gap-2">
-            <Label nativeID="first-name">First name</Label>
-            <Input placeholder="Jane" value={firstName} onChangeText={setFirstName} />
-          </View>
-          <View className="flex-1 gap-2">
-            <Label nativeID="last-name">Last name</Label>
-            <Input placeholder="Doe" value={lastName} onChangeText={setLastName} />
-          </View>
+          <FormField className="flex-1">
+            <FormLabel>First name</FormLabel>
+            <FormControl>
+              <Input placeholder="Jane" value={firstName} onChangeText={setFirstName} />
+            </FormControl>
+          </FormField>
+          <FormField className="flex-1">
+            <FormLabel>Last name</FormLabel>
+            <FormControl>
+              <Input placeholder="Doe" value={lastName} onChangeText={setLastName} />
+            </FormControl>
+          </FormField>
         </View>
-        <View className="gap-2">
-          <Label nativeID="signup-email">Email</Label>
-          <Input
-            placeholder="you@example.com"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-        </View>
-        <View className="gap-2">
-          <Label nativeID="signup-password">Password</Label>
-          <Input
-            placeholder="••••••••"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-        </View>
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+            />
+          </FormControl>
+        </FormField>
+        <FormField>
+          <FormLabel>Password</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="••••••••"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+          </FormControl>
+        </FormField>
       </CardContent>
       <AuthFormFooter
         primaryLabel="Create Account"

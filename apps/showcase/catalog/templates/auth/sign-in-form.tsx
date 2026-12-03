@@ -10,8 +10,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  FormControl,
+  FormField,
+  FormLabel,
   Input,
-  Label,
   Pressable,
   Text,
 } from '@thewhileloop/whileui';
@@ -46,20 +48,22 @@ export function SignInForm({
         <CardDescription>Sign in to your account to continue.</CardDescription>
       </CardHeader>
       <CardContent className="gap-4">
-        <View className="gap-2">
-          <Label nativeID="email">Email</Label>
-          <Input
-            testID="autofill-email"
-            placeholder="you@example.com"
-            keyboardType="email-address"
-            autoComplete="email"
-            value={email}
-            onChangeText={setEmail}
-          />
-        </View>
-        <View className="gap-2">
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <FormControl>
+            <Input
+              testID="autofill-email"
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoComplete="email"
+              value={email}
+              onChangeText={setEmail}
+            />
+          </FormControl>
+        </FormField>
+        <FormField>
           <View className="flex-row items-center justify-between">
-            <Label nativeID="password">Password</Label>
+            <FormLabel>Password</FormLabel>
             <Pressable
               onPress={onForgotPassword}
               accessibilityRole="button"
@@ -68,15 +72,17 @@ export function SignInForm({
               <Text className="text-sm text-primary font-medium">Forgot?</Text>
             </Pressable>
           </View>
-          <Input
-            testID="autofill-password"
-            placeholder="••••••••"
-            secureTextEntry
-            autoComplete="current-password"
-            value={password}
-            onChangeText={setPassword}
-          />
-        </View>
+          <FormControl>
+            <Input
+              testID="autofill-password"
+              placeholder="••••••••"
+              secureTextEntry
+              autoComplete="current-password"
+              value={password}
+              onChangeText={setPassword}
+            />
+          </FormControl>
+        </FormField>
       </CardContent>
       <AuthFormFooter
         primaryLabel="Sign In"

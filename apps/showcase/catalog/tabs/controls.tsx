@@ -17,6 +17,8 @@ import {
   DataRowLeft,
   DataRowRight,
   DataRowValue,
+  FormField,
+  FormLabel,
   OTPInput,
   RadioGroup,
   RadioGroupItem,
@@ -28,17 +30,17 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
-  type SelectOption,
   SelectSeparator,
   SelectTrigger,
   SelectValue,
+  Spinner,
   Text,
   Toggle,
-  ToggleText,
-  Spinner,
   ToggleGroup,
   ToggleGroupItem,
   ToggleGroupItemText,
+  ToggleText,
+  type SelectOption,
   useIconColors,
 } from '@thewhileloop/whileui';
 import { Section, Sections, triggerHaptic } from '../ui';
@@ -197,7 +199,8 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
       >
         <Card>
           <CardContent className="gap-5">
-            <Labelled label="Language">
+            <FormField>
+              <FormLabel>Language</FormLabel>
               <Select
                 value={language}
                 onValueChange={(option) => {
@@ -214,8 +217,9 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
                   ))}
                 </SelectContent>
               </Select>
-            </Labelled>
-            <Labelled label="Country">
+            </FormField>
+            <FormField>
+              <FormLabel>Country</FormLabel>
               <Select
                 value={country}
                 onValueChange={(option) => {
@@ -232,8 +236,9 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
                   ))}
                 </SelectContent>
               </Select>
-            </Labelled>
-            <Labelled label="Time zone">
+            </FormField>
+            <FormField>
+              <FormLabel>Time zone</FormLabel>
               <Select value={zone} onValueChange={setZone}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose a time zone" />
@@ -252,7 +257,7 @@ export function ControlsTab({ onOpenFabScreen }: { onOpenFabScreen: () => void }
                   ))}
                 </SelectContent>
               </Select>
-            </Labelled>
+            </FormField>
           </CardContent>
         </Card>
       </Section>

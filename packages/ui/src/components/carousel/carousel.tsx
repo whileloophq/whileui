@@ -1,5 +1,12 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { ScrollView, View, type ViewProps } from 'react-native';
+import {
+  ScrollView,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ViewProps,
+} from 'react-native';
 import { AgentHidden } from '../../lib/agent-control';
 import { useCarousel, type CarouselSlide, type UseCarouselProps } from '../../behavior/carousel';
 import { cn } from '../../lib/cn';
@@ -61,6 +68,49 @@ function CarouselDots({
   );
 }
 
+/** How long the scroll view rests on a page before the slides beside it are drawn. */
+const REST_MS = 150;
+
+/**
+ * Which slides' content is drawn: the current one at once, so a jump lands on a drawn
+ * page; those beside it once the scroll view rests on a page, so the next swipe does too;
+ * and every slide drawn before, so going back neither redraws nor reloads it. The rest
+ * stay empty boxes a page wide, so a long carousel of photos costs only the few it has
+ * shown. Drawing a slide mid-swipe changed the scroll view under a snap still landing, and
+ * WebKit stopped short of the slide, so nothing is drawn while it is between pages.
+ */
+function useDrawnSlides(index: number) {
+  const [drawn, setDrawn] = useState(() => new Set([index - 1, index, index + 1]));
+  const latest = useRef(index);
+  const onPage = useRef(true);
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const drawBesideOnRest = useCallback(() => {
+    clearTimeout(rest.current);
+    rest.current = setTimeout(() => {
+      // Between pages: the scroll that lands it will ask again.
+      if (!onPage.current) return;
+      const at = latest.current;
+      const beside = [at - 1, at, at + 1];
+      setDrawn((now) => (beside.every((b) => now.has(b)) ? now : new Set([...now, ...beside])));
+    }, REST_MS);
+  }, []);
+  useEffect(() => {
+    latest.current = index;
+    drawBesideOnRest();
+  }, [index, drawBesideOnRest]);
+  useEffect(() => () => clearTimeout(rest.current), []);
+  return {
+    isDrawn: (at: number) => at === index || drawn.has(at),
+    /** Call from the scroll view's `onScroll`: drawing waits until it rests on a page. */
+    onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const width = nativeEvent.layoutMeasurement.width;
+      const pages = width > 0 ? nativeEvent.contentOffset.x / width : 0;
+      onPage.current = Math.abs(pages - Math.round(pages)) < 0.01;
+      drawBesideOnRest();
+    },
+  };
+}
+
 /**
  * Slides a page wide that a person swipes between, with a dot for each below: featured
  * classes, a product's photos, onboarding. The dots are tabs, so a keyboard moves between
@@ -74,6 +124,8 @@ export function Carousel<T extends CarouselSlide>({
   ...behavior
 }: CarouselProps<T>) {
   const carousel = useCarousel({ slides, ...behavior });
+  const drawn = useDrawnSlides(carousel.index);
+  const scroll = carousel.getScrollProps();
   return (
     <View
       // A carousel, as the WAI-ARIA pattern names it; React Native's types lack the attribute.
@@ -81,10 +133,16 @@ export function Carousel<T extends CarouselSlide>({
       aria-label={behavior.label}
       className={cn('gap-2', className)}
     >
-      <ScrollView {...carousel.getScrollProps()}>
+      <ScrollView
+        {...scroll}
+        onScroll={(event) => {
+          scroll.onScroll(event);
+          drawn.onScroll(event);
+        }}
+      >
         {slides.map((slide, index) => (
           <View key={slide.id} {...(carousel.getSlideProps(index) as unknown as ViewProps)}>
-            {renderSlide(slide, index)}
+            {drawn.isDrawn(index) ? renderSlide(slide, index) : null}
           </View>
         ))}
       </ScrollView>

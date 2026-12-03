@@ -7,7 +7,7 @@ import { Spinner } from '../../components/spinner';
 import { cn } from '../../lib/cn';
 import { KeyboardAwareScrollView } from './keyboard-aware-scroll-view';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { useOverlayTitleId } from '../../parts/overlay-host';
+import { useOverlayDescription, useOverlayTitleId } from '../../parts/overlay-host';
 import { ConfirmActionSheet } from './confirm-action-sheet';
 import { usePendingAction } from '../../lib/pending-action';
 
@@ -71,7 +71,8 @@ function FormModalScreen({
   const { height: screenHeight } = useWindowDimensions();
   const visual = useVisualTokens();
   // Inside a WhileUI overlay the title names it; outside one this is undefined.
-  const titleId = useOverlayTitleId();
+  const titleId = useOverlayTitleId(title);
+  useOverlayDescription(subtitle);
   const [asking, setAsking] = useState(false);
   const close = onClose ? () => (dirty ? setAsking(true) : onClose()) : undefined;
   // A save the screen runs itself counts as the caller's `saving`.

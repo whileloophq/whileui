@@ -1,6 +1,11 @@
 import {
   agentAct,
+  agentQuery,
+  agentSnapshot,
+  agentSubscribe,
   isAgentRunning,
+  noteAgentChange,
+  openAgentLayer,
   registerAgentControl,
   reportAgentStatus,
   setAgentGuard,
@@ -194,6 +199,209 @@ describe('agentAct', () => {
       expect(seen).toEqual([true, false]);
     } finally {
       unsubscribe();
+      control.unregister();
+    }
+  });
+});
+
+/** A text field in a named part of the screen, as two sign-in forms on one page are. */
+function field(label: string, section?: string) {
+  let value = '';
+  return registerAgentControl({
+    kind: 'text-field',
+    label,
+    section,
+    read: () => ({ value }),
+    actions: {
+      set: (next) => {
+        value = String(next);
+      },
+    },
+  });
+}
+
+describe('sections', () => {
+  it('names a control by its section where its label alone names two', async () => {
+    const off = [
+      field('Email', 'Auth > Sign in'),
+      field('Email', 'Auth > Create an account'),
+      field('Phone'),
+    ];
+    try {
+      expect(agentSnapshot().map(({ label, section }) => [section, label])).toEqual([
+        ['Auth > Sign in', 'Email'],
+        ['Auth > Create an account', 'Email'],
+        [undefined, 'Phone'],
+      ]);
+      const unclear = await agentAct([{ label: 'Email', action: 'set', args: ['a@b.co'] }]);
+      expect(unclear.results[0]).toHaveProperty(
+        'error',
+        expect.stringMatching(
+          /^"Email" names 2 controls: "Auth > Sign in > Email" \(c\d+\), "Auth > Create an account > Email" \(c\d+\)\. Name one as written here, or use its ref\.$/
+        )
+      );
+      // The nearest section is enough, ignoring case; so is the whole path.
+      const done = await agentAct([
+        { label: 'sign in > email', action: 'set', args: ['a@b.co'] },
+        { label: 'Auth > Create an account > Email', action: 'set', args: ['c@d.co'] },
+        { label: 'Sign in > Email', action: 'expect', args: [{ value: 'a@b.co' }] },
+      ]);
+      expect(done.ok).toBe(true);
+      // A section that is not the end of the control's own does not name it.
+      const wrong = await agentAct([{ label: 'Auth > Email', action: 'set', args: ['x'] }]);
+      expect(wrong.results[0]).toMatchObject({
+        ok: false,
+        error: 'No control is labelled "Auth > Email".',
+      });
+      expect(agentQuery('create an').map(({ section }) => section)).toEqual([
+        'Auth > Create an account',
+      ]);
+    } finally {
+      off.forEach((unregister) => unregister());
+    }
+  });
+
+  it('prefers a label that has the separator in it to a section', async () => {
+    const off = [field('Size > Width'), field('Width', 'Size')];
+    try {
+      const done = await agentAct([{ label: 'Size > Width', action: 'set', args: ['4'] }]);
+      expect(done.results[0]).toMatchObject({ ok: true });
+      expect(agentSnapshot()[0]!.state).toEqual({ value: '4' });
+    } finally {
+      off.forEach((unregister) => unregister());
+    }
+  });
+});
+
+describe('agentSubscribe', () => {
+  const frame = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('reports what came within reach, what changed and what left, once per frame', async () => {
+    const changes: { added: string[]; changed: string[]; removed: string[] }[] = [];
+    const stop = agentSubscribe((change) =>
+      changes.push({
+        added: change.added.map(({ label }) => label ?? ''),
+        changed: change.changed.map(({ label, state }) => `${label}=${state.value}`),
+        removed: change.removed,
+      })
+    );
+    const control = volume();
+    try {
+      await frame();
+      expect(changes).toEqual([{ added: ['Volume'], changed: [], removed: [] }]);
+      const ref = agentSnapshot()[0]!.ref;
+
+      // Two changes in one frame are one report.
+      await agentAct([{ label: 'Volume', action: 'set', args: [5] }]);
+      noteAgentChange();
+      noteAgentChange();
+      await frame();
+      expect(changes.at(-1)).toEqual({ added: [], changed: ['Volume=5'], removed: [] });
+      const reports = changes.length;
+
+      // A render that changed nothing is not reported.
+      noteAgentChange();
+      await frame();
+      expect(changes).toHaveLength(reports);
+
+      // Covered by an overlay, the control leaves the snapshot; it comes back with it.
+      const close = openAgentLayer('sheet');
+      await frame();
+      expect(changes.at(-1)).toEqual({ added: [], changed: [], removed: [ref] });
+      close();
+      await frame();
+      expect(changes.at(-1)).toEqual({ added: ['Volume'], changed: [], removed: [] });
+    } finally {
+      control.unregister();
+      stop();
+    }
+    await frame();
+    // Nothing is reported once unsubscribed.
+    expect(changes.at(-1)!.removed).toEqual([]);
+  });
+});
+
+describe('one act call at a time', () => {
+  afterEach(() => setAgentGuard(undefined));
+
+  /** A guard that holds every step until `approve` runs, as a person deciding does. */
+  function holdingGuard() {
+    let approve!: () => void;
+    const asked = new Promise<void>((resolveAsked) => {
+      setAgentGuard(
+        () =>
+          new Promise<boolean>((resolve) => {
+            approve = () => resolve(true);
+            resolveAsked();
+          })
+      );
+    });
+    return { asked, approve: () => approve() };
+  }
+
+  it('runs a second call after the first, not between its steps', async () => {
+    const order: number[] = [];
+    let level = 0;
+    const unregister = registerAgentControl({
+      kind: 'slider',
+      label: 'Volume',
+      read: () => ({ value: level }),
+      actions: {
+        set: (next) => {
+          level = Number(next);
+          order.push(level);
+        },
+      },
+    });
+    const person = holdingGuard();
+    try {
+      const first = agentAct([{ label: 'Volume', action: 'set', args: [1] }]);
+      const second = agentAct([{ label: 'Volume', action: 'set', args: [2] }]);
+      await person.asked;
+      person.approve();
+      await first;
+      // The second call's guard asks only once the first call has answered.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      person.approve();
+      expect((await second).ok).toBe(true);
+      expect(order).toEqual([1, 2]);
+    } finally {
+      unregister();
+    }
+  });
+
+  it('cancels a waiting call at once, and a running one while its guard waits', async () => {
+    const control = volume();
+    const person = holdingGuard();
+    try {
+      const running = new AbortController();
+      const queued = new AbortController();
+      const first = agentAct([{ label: 'Volume', action: 'set', args: [7] }], {
+        signal: running.signal,
+      });
+      const second = agentAct([{ label: 'Volume', action: 'set', args: [8] }], {
+        signal: queued.signal,
+      });
+      await person.asked;
+
+      queued.abort();
+      expect(await second).toEqual({
+        ok: false,
+        results: [{ label: 'Volume', action: 'set', ok: false, error: 'Cancelled before it ran.' }],
+      });
+      expect(isAgentRunning()).toBe(true);
+
+      running.abort();
+      expect((await first).results[0]).toMatchObject({
+        ok: false,
+        error: 'Cancelled before it ran.',
+      });
+      // The person's late answer runs nothing.
+      person.approve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(agentSnapshot()[0]!.state).toMatchObject({ value: 3 });
+      expect(isAgentRunning()).toBe(false);
+    } finally {
       control.unregister();
     }
   });

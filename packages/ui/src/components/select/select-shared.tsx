@@ -158,16 +158,21 @@ export function useAgentSelectTrigger({
   });
 }
 
-/** An open list's row as an agent sees it: an `option` whose `press` chooses it. */
+/**
+ * An open list's row as an agent sees it: an `option` whose `press` chooses it. Only while
+ * the list is open, as a person reaches it: the web draws a closed list's rows too.
+ */
 export function useAgentSelectOption({ value, label, disabled }: SelectItemProps) {
   const root = SelectPrimitive.useRootContext();
   useAgentButton({
     kind: 'option',
     label: () => label,
-    onPress: () => {
-      root.onValueChange({ value, label });
-      root.onOpenChange(false);
-    },
+    onPress: root.open
+      ? () => {
+          root.onValueChange({ value, label });
+          root.onOpenChange(false);
+        }
+      : undefined,
     disabled,
     read: () => (root.value?.value === value ? { selected: true } : {}),
   });

@@ -55,7 +55,7 @@ const OVERLAYS: {
   // On web a Select is a Radix listbox in a portal, not a modal window.
   {
     category: 'Controls',
-    trigger: 'Choose a language',
+    trigger: 'Language Choose a language',
     triggerRole: 'combobox',
     root: '[role="listbox"]',
   },

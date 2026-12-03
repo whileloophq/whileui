@@ -3,7 +3,6 @@
  * Copy this file into your app and customize. Uses @thewhileloop/whileui primitives.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
 import {
   Button,
   ButtonText,
@@ -13,8 +12,10 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  FormControl,
+  FormField,
+  FormLabel,
   Input,
-  Label,
 } from '@thewhileloop/whileui';
 
 export interface ResetPasswordFormProps {
@@ -36,24 +37,28 @@ export function ResetPasswordForm({ onSubmit }: ResetPasswordFormProps = {}) {
         <CardDescription>Enter your new password below.</CardDescription>
       </CardHeader>
       <CardContent className="gap-4">
-        <View className="gap-2">
-          <Label nativeID="new-password">New Password</Label>
-          <Input
-            placeholder="********"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-        </View>
-        <View className="gap-2">
-          <Label nativeID="confirm-password">Confirm Password</Label>
-          <Input
-            placeholder="********"
-            secureTextEntry
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-          />
-        </View>
+        <FormField>
+          <FormLabel>New Password</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="********"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+          </FormControl>
+        </FormField>
+        <FormField>
+          <FormLabel>Confirm Password</FormLabel>
+          <FormControl>
+            <Input
+              placeholder="********"
+              secureTextEntry
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
+          </FormControl>
+        </FormField>
       </CardContent>
       <CardFooter>
         <Button className="w-full" onPress={handleSubmit}>

@@ -4,6 +4,7 @@ import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
+import { AgentSection } from '../../lib/agent-control';
 import { useVisualTokens, type VisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
@@ -15,6 +16,7 @@ export interface ListItemProps extends Omit<PressableProps, 'children'> {
   description?: string;
   rightIcon?: React.ReactNode;
   rightText?: string;
+  /** A control at the row's end, such as a `Switch`. Agents find it under the row's title. */
   action?: React.ReactNode;
   showBorder?: boolean;
   compact?: boolean;
@@ -130,7 +132,8 @@ export function ListItem({
           {rightIcon}
         </View>
       )}
-      {action}
+      {/* A row's control is the row's: an agent tells two rows' `Mute` apart by title. */}
+      {action ? <AgentSection label={title}>{action}</AgentSection> : null}
       {/* The chevron promises a tap, so only a pressable item draws one, and it is hidden
           from screen readers: inside a pressable its glyph joined the spoken label. */}
       {!action && !rightIcon && pressable && (

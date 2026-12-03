@@ -13,7 +13,7 @@ import {
   useState,
 } from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { registerAgentControl } from '../core/agent-registry';
+import { noteAgentChange, registerAgentControl } from '../core/agent-registry';
 
 /** What a behavior tells the agent bridge about its control. */
 export interface AgentControlOptions {
@@ -78,6 +78,30 @@ export function AgentHidden({ children, hidden = true }: AgentHiddenProps) {
   return createElement(AgentHiddenContext.Provider, { value: outer || hidden }, children);
 }
 
+const AgentSectionContext = createContext<string | undefined>(undefined);
+
+/** Starts a new section path, as an overlay does: its controls are in a window of their own. */
+export const AgentSectionRoot = ({ children }: { children: React.ReactNode }) =>
+  createElement(AgentSectionContext.Provider, { value: undefined }, children);
+
+export interface AgentSectionProps {
+  /** The part's name, as its heading shows it: `Sign in`, `Notifications`. */
+  label: string | undefined;
+  children: React.ReactNode;
+}
+
+/**
+ * Names a part of the screen for agents, as a heading names it for a reader. The controls
+ * inside carry it as their `section`, so a step tells two `Email` fields apart as
+ * `Sign in > Email` and `Create an account > Email`. Sections nest; one without a label
+ * adds nothing. `SectionedList` headings and `ListItem` rows name theirs already.
+ */
+export function AgentSection({ label, children }: AgentSectionProps) {
+  const outer = useContext(AgentSectionContext);
+  const path = label ? (outer ? `${outer} > ${label}` : label) : outer;
+  return createElement(AgentSectionContext.Provider, { value: path }, children);
+}
+
 /**
  * Makes a behavior's control readable and operable by agents through
  * `@thewhileloop/whileui/agent`, while mounted. It reads the latest render, keeps to the
@@ -88,10 +112,13 @@ export function AgentHidden({ children, hidden = true }: AgentHiddenProps) {
  */
 export function useAgentControl(option: AgentControlOptions | null): void {
   const layer = useContext(AgentLayerContext);
+  const section = useContext(AgentSectionContext);
   const control = useContext(AgentHiddenContext) ? null : option;
   const latest = useRef(control);
   useLayoutEffect(() => {
     latest.current = control;
+    // A render may have changed what the control reads; a subscriber hears of it.
+    noteAgentChange();
   });
 
   const kind = control?.kind;
@@ -108,6 +135,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
     return registerAgentControl({
       kind,
       layer,
+      section,
       ambient,
       reselect,
       get label() {
@@ -126,7 +154,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
           .map((name) => [name, (...args: unknown[]) => current().actions[name]?.(...args)])
       ),
     });
-  }, [ambient, kind, layer, names, reselect]);
+  }, [ambient, kind, layer, names, reselect, section]);
 }
 
 /** `"Label"`, or `fallback` for a control with no name, for refusal messages. */
@@ -438,6 +466,8 @@ export function useAgentTextField({
 
   const handleChangeText = (next: string) => {
     text.current = next;
+    // An uncontrolled field may not render for a keystroke.
+    noteAgentChange();
     if (!controlled && agentText !== undefined) setAgentText(next);
     onChangeText?.(next);
   };

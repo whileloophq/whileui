@@ -511,7 +511,7 @@ export function OverlaysTab() {
 function disclosureSection() {
   return (
     <Section title="Disclosure" subtitle="Questions that open, a list that expands, and tabs">
-      <Accordion type="single" collapsible>
+      <Accordion type="single" collapsible aria-label="Common questions">
         <AccordionItem value="item-1">
           <AccordionTrigger>
             <Text className="text-foreground font-medium">Do bookings reach my calendar?</Text>
@@ -566,7 +566,7 @@ function disclosureSection() {
           </View>
         </CollapsibleContent>
       </Collapsible>
-      <Tabs defaultValue="preview" className="mt-4">
+      <Tabs defaultValue="preview" className="mt-4" aria-label="Preview or code">
         <TabsList className="w-full">
           <TabsTrigger value="preview">
             <Text className="text-foreground">Preview</Text>

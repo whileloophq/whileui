@@ -82,6 +82,7 @@ evidence behind it.
 | **useAmountInput**     | Experimental money entry: decimals and keyboard by currency, exact minor units, an agent's `set` held to the same rules            |
 | **useFocusChain**      | Experimental Return-moves-to-next for a form: Next on each field, the submit key on the last, a multiline field skipped            |
 | **AgentHidden**        | Experimental: keeps the controls inside it out of the agent bridge's reach                                                         |
+| **AgentSection**       | Experimental: names a part of the screen, so a step tells two controls of one label apart: `Sign in > Email`                       |
 | **useAgentControl**    | Experimental: makes a new behavior's control readable and operable by agents                                                       |
 | **installAgentBridge** | Experimental, from `@thewhileloop/whileui/agent`: agents read and operate every control, behind an optional guard                  |
 | **agentTools**         | Experimental, from `@thewhileloop/whileui/agent`: the bridge's calls as model tools, for an app's own assistant                    |
