@@ -1,0 +1,8 @@
+appId: ${APP}
+name: Hold the shot for MS milliseconds (used by the README clips)
+---
+# Maestro has no sleep: wait for text that never appears, and let the wait time out.
+- extendedWaitUntil:
+    visible: 'a-pause-nothing-on-screen-matches'
+    timeout: ${MS}
+    optional: true

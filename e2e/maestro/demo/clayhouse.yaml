@@ -1,0 +1,48 @@
+appId: dev.whileloop.clayhouse
+name: README clip — book studio time, then search the glaze library
+---
+# Records the README's Clayhouse clip; not a test. Build a release app, then record:
+#   bunx expo run:ios --configuration Release   (in the app)
+#   node scripts/demo/record-ios.mjs e2e/maestro/demo/clayhouse.yaml docs/assets/clayhouse
+# Waits are for the viewer, not the app.
+- stopApp
+# The argument has the app draw each touch (apps/showcase/modules/touch-overlay).
+- launchApp:
+    arguments:
+      ShowTouches: 'YES'
+- extendedWaitUntil:
+    visible: 'Clayhouse'
+    timeout: 60000
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- startRecording: clayhouse
+
+# Book a wheel for the 27th; the sheet closes and the booking is confirmed.
+- tapOn:
+    text: 'Book'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Book studio time'
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    text: '.*27.*'
+    index: 0
+- waitForAnimationToEnd
+- tapOn:
+    text: 'Book'
+    index: 1
+- extendedWaitUntil:
+    visible: 'Booked'
+    timeout: 10000
+- waitForAnimationToEnd
+
+# The glaze library, narrowed as you type.
+- tapOn: 'Glazes'
+- waitForAnimationToEnd
+- tapOn: 'Search glazes.*'
+- inputText: 'shino'
+- waitForAnimationToEnd
+- hideKeyboard
+- waitForAnimationToEnd
+- stopRecording

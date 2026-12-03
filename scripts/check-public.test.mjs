@@ -36,6 +36,15 @@ test('flags another project by name, however it is written', () => {
   assert.deepEqual(findings('read acme/ui first'), ['other project "acme/ui"']);
 });
 
+// A credit is not a comparison: the README's Credits section may name what WhileUI follows.
+test('allows another project only in the README credits, and never a consumer', () => {
+  const readme = '# X\n## Usage\nlike Acme Kit\n## Credits\nfollows Acme Kit, demo-app\n## License';
+  const found = scan('README.md', readme, rules).map((f) => f.split('  ')[0]);
+  assert.deepEqual(found, ['README.md:3', 'README.md:5']);
+  assert.equal(scan('README.md', readme, rules)[1].split('  ')[1], 'consumer "demo-app"');
+  assert.deepEqual(findings('## Credits\nfollows Acme Kit'), ['other project "Acme Kit"']);
+});
+
 test('reads consumers from their own section only', () => {
   assert.deepEqual(findings('the Auth templates'), []);
 });

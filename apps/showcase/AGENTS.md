@@ -25,7 +25,11 @@ in `e2e/apps/`.
   which may only fall: lower the number in the change that fixes one.
 - **Each app stands alone**, as a consumer's app would: its own `package.json`,
   `app.json`, `metro.config.js`, `global.css` and assets. The apps are not linked through
-  a launcher, and the catalog's own UI is not touched to reach them.
+  a launcher, and the catalog's own UI is not touched to reach them. The one shared
+  folder is `modules/`: local Expo modules the apps link through
+  `expo.autolinking.nativeModulesDir`. `touch-overlay` draws each touch for README
+  recordings, only when the app is launched with `-ShowTouches YES`
+  (`scripts/demo/record-ios.mjs`); the apps carry no code for it.
 - **Demos are product scenes.** A card with real copy and a job, not a specimen grid. The
   catalog talks about a product, never about itself.
 - **The four made-up apps route with expo-router**, so Android back, browser history and

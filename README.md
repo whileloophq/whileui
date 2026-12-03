@@ -11,26 +11,31 @@ Expo SDK at a time; bare React Native is not supported.
 
 ## See it in action
 
-The same app code on an iPhone simulator, an Android emulator and the web, side by side.
-
 **The catalog**: every component and block, in seven looks switched at runtime from one
-token contract ([`apps/showcase/catalog`](apps/showcase/catalog)):
+token contract ([`apps/showcase/catalog`](apps/showcase/catalog)). Light and dark, the
+controls and sheets, then the Dusk, Mono and Bloom looks, on an iPhone 17 Pro:
 
-<p align="center">
-  <img src="./docs/assets/whileui-catalog.gif" width="760" alt="The WhileUI component catalog running side by side on iPhone, Android and web: scrolling the components, switching from light to dark theme, and opening the Controls tab" />
-</p>
+https://github.com/user-attachments/assets/6ff88d97-5457-435e-ac0f-1b255b39378f
 
-**Clayhouse**: a made-up ceramics studio app built only from WhileUI, with its own theme
-and fonts ([`apps/showcase/clayhouse`](apps/showcase/clayhouse)):
+Four made-up apps, built only from WhileUI, each with its own theme and fonts:
 
-<p align="center">
-  <img src="./docs/assets/whileui-clayhouse.gif" width="760" alt="Clayhouse, a made-up ceramics studio app, running side by side on iPhone, Android and web: a live kiln temperature and firing curve, the glaze library, switching to night mode, and the member screen" />
-</p>
+**[OFFGRID](apps/showcase/offgrid)**, a streetwear shop with a working checkout.
 
-Three more made-up apps, each with its own design:
-[Ledgerline](apps/showcase/ledgerline), a personal finance app on the chart set;
-[Meridian](apps/showcase/meridian), a travel planner whose assistant edits the plan on
-screen; and [OFFGRID](apps/showcase/offgrid), a streetwear shop with a working checkout.
+<img src="./docs/assets/screens-offgrid.webp" width="100%" alt="Five OFFGRID screens: the drop's poster hero, the product grid, a product page, the bag, and the delivery options with a receipt-style total" />
+
+**[Clayhouse](apps/showcase/clayhouse)**, a ceramics studio: a live kiln firing, the
+glaze library and a member card.
+
+<img src="./docs/assets/screens-clayhouse.webp" width="100%" alt="Five Clayhouse screens: the studio home with a live kiln temperature and firing curve, the pieces in this firing and the week's sessions, the firing history, the glaze library, and the member screen" />
+
+**[Meridian](apps/showcase/meridian)**, a travel planner whose assistant edits the plan on
+screen.
+
+<img src="./docs/assets/screens-meridian.webp" width="100%" alt="Five Meridian screens: a Lisbon trip cover with the assistant's suggestion, the Saturday timeline, the Monday timeline after rain, tickets and stays, and the conversation with the assistant" />
+
+**[Ledgerline](apps/showcase/ledgerline)**, a personal finance app on the chart set.
+
+<img src="./docs/assets/screens-ledgerline.webp" width="100%" alt="Five Ledgerline screens: net worth with a line chart, accounts and recent spending, the activity list, budgets on a ring chart, and monthly insights on a bar chart" />
 
 ## Get started
 
@@ -140,6 +145,17 @@ access.
 Bug reports, fixes and questions are welcome; see [CONTRIBUTING.md](./CONTRIBUTING.md).
 The rules the code follows are in [AGENTS.md](./AGENTS.md), and how the library is built
 is in [docs/architecture.md](./docs/architecture.md).
+
+## Credits
+
+WhileUI is built on [Expo](https://expo.dev), [Uniwind](https://uniwind.dev),
+[Tailwind CSS](https://tailwindcss.com),
+[tailwind-variants](https://www.tailwind-variants.org) and
+[`@rn-primitives`](https://www.npmjs.com/org/rn-primitives).
+
+The agent bridge is modelled on [UI SDK](https://github.com/vercel-labs/ui) from Vercel
+Labs: `snapshot`, `query` and `act`, agent tools, and a person's confirmation before a
+destructive action follow its design, written anew for React Native.
 
 ## License
 

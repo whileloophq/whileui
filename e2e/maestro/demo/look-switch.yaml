@@ -1,0 +1,15 @@
+appId: dev.whileloop.showcase
+name: Switch to LOOK and hold it (used by catalog.yaml)
+---
+- tapOn: 'Choose a look'
+- extendedWaitUntil:
+    visible: 'Seven looks from one token contract.*'
+    timeout: 10000
+- waitForAnimationToEnd
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 400 } }
+- tapOn: '${LOOK}.*'
+- extendedWaitUntil:
+    notVisible: 'Seven looks from one token contract.*'
+    timeout: 10000
+- waitForAnimationToEnd
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 1400 } }

@@ -1,59 +1,44 @@
 appId: dev.whileloop.showcase
-name: README demo — a Select sheet is pulled closed, then the same controls change looks
+name: README clip — controls in use, then the same screen in three more looks
 ---
-# Records the README's catalog clip; not a test. Run it per platform, then encode:
-#   maestro --platform ios test e2e/maestro/demo/catalog.yaml
-#   node scripts/demo/encode.mjs <recording.mp4> docs/assets/demo-catalog-ios.webp
-# Waits are for the viewer, not the app. Every swipe is followed by a settle: a tap
-# while the page still coasts only stops the scroll.
+# Records the README's catalog clip; not a test. Build a release app, then record:
+#   bunx expo run:ios --configuration Release   (in the app)
+#   node scripts/demo/record-ios.mjs e2e/maestro/demo/catalog.yaml docs/assets/catalog
+# Pauses are for the viewer: each result stays on screen long enough to read.
 - stopApp
-- launchApp
+# The argument has the app draw each touch (apps/showcase/modules/touch-overlay).
+- launchApp:
+    arguments:
+      ShowTouches: 'YES'
 - extendedWaitUntil:
     visible: 'Typography'
     timeout: 60000
-- tapOn:
-    text: '.*Open menu.*'
-- tapOn:
-    text: '.*Controls.*'
-- scrollUntilVisible:
-    element:
-      text: 'Choose a language'
-    direction: DOWN
-    centerElement: true
 - waitForAnimationToEnd
-- startRecording: demo-catalog
+- startRecording: catalog
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 1600 } }
 
-# A Select opens as a sheet, and a pull from its grabber closes it.
-- tapOn: 'Choose a language'
-- extendedWaitUntil:
-    visible: 'Español'
-    timeout: 10000
+# Segmented controls, one choice each.
+- tapOn: 'Controls'
 - waitForAnimationToEnd
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 600 } }
+- tapOn: 'lbs'
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 500 } }
+- tapOn: 'in'
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 500 } }
+- tapOn: 'Miles'
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 700 } }
+
+# A radio group, one choice with a line of detail.
 - swipe:
-    start: '50%, 62%'
-    end: '50%, 92%'
-    duration: 1100
-- extendedWaitUntil:
-    notVisible: 'Español'
-    timeout: 10000
+    start: '50%, 88%'
+    end: '50%, 12%'
+    duration: 1600
+- waitForAnimationToEnd
+- tapOn: 'Team.*'
+- runFlow: { file: pause.yaml, env: { APP: dev.whileloop.showcase, MS: 900 } }
 
-# The same controls in three more looks. The first four cards need no scrolling.
-- tapOn: 'Choose a look'
-- tapOn: 'Dusk.*'
-- extendedWaitUntil:
-    notVisible: 'Seven looks from one token contract.*'
-    timeout: 10000
-- waitForAnimationToEnd
-- tapOn: 'Choose a look'
-- tapOn: 'Atelier.*'
-- extendedWaitUntil:
-    notVisible: 'Seven looks from one token contract.*'
-    timeout: 10000
-- waitForAnimationToEnd
-- tapOn: 'Choose a look'
-- tapOn: 'Tungsten.*'
-- extendedWaitUntil:
-    notVisible: 'Seven looks from one token contract.*'
-    timeout: 10000
-- waitForAnimationToEnd
+# The same screen in three more looks: nothing in the components changes.
+- runFlow: { file: look-switch.yaml, env: { LOOK: Dusk } }
+- runFlow: { file: look-switch.yaml, env: { LOOK: Atelier } }
+- runFlow: { file: look-switch.yaml, env: { LOOK: Mono } }
 - stopRecording

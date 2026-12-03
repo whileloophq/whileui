@@ -1,0 +1,34 @@
+appId: dev.whileloop.meridian
+name: README clip — the assistant fills a booking, and the person holds it
+---
+# Records the README's Meridian clip; not a test. Build a release app, then record:
+#   bunx expo run:ios --configuration Release   (in the app)
+#   node scripts/demo/record-ios.mjs e2e/maestro/demo/meridian.yaml docs/assets/meridian
+# The assistant presses O Pátio and sets the sheet through the agent bridge with no touch
+# on screen; holding the table is left to the person, so the only touch there is theirs.
+- stopApp
+# The argument has the app draw each touch (apps/showcase/modules/touch-overlay).
+- launchApp:
+    arguments:
+      ShowTouches: 'YES'
+- extendedWaitUntil:
+    visible: 'Ask Meridian'
+    timeout: 60000
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- startRecording: meridian
+- tapOn: 'Ask Meridian'
+- waitForAnimationToEnd
+- tapOn: 'Suggestion: Hold O Pátio for three at 20:30'
+- extendedWaitUntil:
+    visible: 'Meridian filled this in'
+    timeout: 20000
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- tapOn: 'Hold the table'
+- extendedWaitUntil:
+    visible: 'Held by you.*'
+    timeout: 10000
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- stopRecording

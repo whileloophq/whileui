@@ -39,17 +39,41 @@ export function buildRules({ email, consumers }) {
   // One bullet per project; "Acme Kit" also matches "acme-kit" and "acmekit".
   const others = (consumers ?? '').split('## Other projects')[1]?.split(/^## /m)[0] ?? '';
   for (const [, name] of others.matchAll(/^-\s+(.+?)\s*$/gm)) {
-    const loose = name.split(/[\s_-]+/).map(escape).join('[-_ ]?');
-    rules.push({ name: `other project "${name}"`, pattern: new RegExp(`\\b${loose}\\b`, 'i') });
+    const loose = name
+      .split(/[\s_-]+/)
+      .map(escape)
+      .join('[-_ ]?');
+    rules.push({
+      name: `other project "${name}"`,
+      pattern: new RegExp(`\\b${loose}\\b`, 'i'),
+      credit: true,
+    });
   }
   return rules;
+}
+
+/**
+ * The lines of the README's `## Credits` section. Another project may be named there to
+ * credit what WhileUI builds on or follows; a comparison anywhere else still fails.
+ */
+export function creditLines(where, text) {
+  const lines = new Set();
+  if (where !== 'README.md') return lines;
+  let inside = false;
+  text.split('\n').forEach((line, index) => {
+    if (line.startsWith('## ')) inside = line.trim() === '## Credits';
+    else if (inside) lines.add(index);
+  });
+  return lines;
 }
 
 /** Every line of `text` that matches a rule, as "where:line  rule". */
 export function scan(where, text, rules) {
   const findings = [];
+  const credits = creditLines(where, text);
   text.split('\n').forEach((line, index) => {
     for (const rule of rules) {
+      if (rule.credit && credits.has(index)) continue;
       if (rule.pattern.test(line)) findings.push(`${where}:${index + 1}  ${rule.name}`);
     }
   });
