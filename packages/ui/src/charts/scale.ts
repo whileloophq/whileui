@@ -28,6 +28,16 @@ export function linearScale(domain: Extent, range: readonly [number, number]) {
   return (value: number) => range[0] + ((value - domain.min) / span) * (range[1] - range[0]);
 }
 
+/**
+ * A bar from the `baseline` to `end`, both in pixels, grown by `progress` from 0 to 1. It
+ * rises for a value above zero and hangs below the baseline for one under it.
+ */
+export function barSpan(baseline: number, end: number, progress: number) {
+  'worklet';
+  const length = (end - baseline) * progress;
+  return { y: Math.min(baseline, baseline + length), height: Math.abs(length) };
+}
+
 /** The x positions of `count` evenly spaced points across `width`, ends included. */
 export function spread(count: number, width: number): number[] {
   if (count <= 1) return [width / 2];
@@ -110,6 +120,11 @@ function round(value: number) {
   return Math.round(value * 100) / 100;
 }
 
+/** A part's share of a whole: a value that is not above zero has none. */
+export function share(value: number): number {
+  return value > 0 ? value : 0;
+}
+
 /** One donut segment along the ring: where its stroke starts, how long, and its ends. */
 export interface DonutArc {
   /** Distance from twelve o'clock, along the ring, in points. */
@@ -125,7 +140,7 @@ export interface DonutArc {
  * stroke is shortened by the thickness. One shorter than the thickness cannot hold two
  * round ends: drawn round, it became a dot wider than its share that crowded its
  * neighbours. It gets square ends at its true length instead, and a sliver smaller than the
- * gap still shows as a hairline.
+ * gap still shows as a hairline. A part of zero or less is not drawn.
  */
 export function donutArcs(
   values: readonly number[],
@@ -133,12 +148,14 @@ export function donutArcs(
   thickness: number,
   gap: number
 ): DonutArc[] {
-  const total = values.reduce((sum, value) => sum + Math.max(0, value), 0) || 1;
+  const total = values.reduce((sum, value) => sum + share(value), 0) || 1;
   let before = 0;
   return values.map((value) => {
-    const full = (Math.max(0, value) / total) * circumference;
+    const full = (share(value) / total) * circumference;
     const at = before;
     before += full;
+    // Nothing of the whole: no stroke at all, where a hairline would claim a share.
+    if (full === 0) return { start: at, length: 0, round: false };
     if (full - gap - thickness >= 1) {
       return { start: at + (gap + thickness) / 2, length: full - gap - thickness, round: true };
     }

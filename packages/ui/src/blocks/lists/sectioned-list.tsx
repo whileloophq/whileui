@@ -37,19 +37,27 @@ export function SectionedList<T>({
   ...props
 }: SectionedListProps<T>) {
   // Consecutive runs, not a group-by: a section that recurs later is a new run, in order.
-  const runs: { title: string; items: T[] }[] = [];
+  // Each run is keyed by its title and how many runs of that title came before it, not by
+  // its position, so a section added above does not remount the rows below it.
+  const runs: { key: string; title: string; items: T[] }[] = [];
+  const seen = new Map<string, number>();
   for (const item of items) {
     const title = sectionOf(item);
     const last = runs.at(-1);
-    if (last && last.title === title) last.items.push(item);
-    else runs.push({ title, items: [item] });
+    if (last && last.title === title) {
+      last.items.push(item);
+      continue;
+    }
+    const occurrence = seen.get(title) ?? 0;
+    seen.set(title, occurrence + 1);
+    runs.push({ key: `${occurrence}:${title}`, title, items: [item] });
   }
   const headed = new Set(runs.map((run) => run.title)).size > 1;
 
   return (
     <View className={cn('w-full', className)} {...props}>
-      {runs.map((run, runIndex) => (
-        <Fragment key={`${runIndex}:${run.title}`}>
+      {runs.map((run) => (
+        <Fragment key={run.key}>
           {headed ? (
             <Text
               variant="eyebrow"

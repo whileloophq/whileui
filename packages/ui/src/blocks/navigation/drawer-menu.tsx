@@ -73,6 +73,17 @@ interface DrawerItemRowProps {
   visual: ReturnType<typeof useVisualTokens>;
 }
 
+/**
+ * Which row is the screen showing. The web names it the current page; native has no such
+ * state, so the row is selected there, as a tab is. Every row carries the state, so none
+ * registers with agents as a loose button: the drawer's navigation control owns them all.
+ */
+function currentState(active: boolean) {
+  return Platform.OS === 'web'
+    ? { 'aria-current': active ? ('page' as const) : false }
+    : { 'aria-selected': active };
+}
+
 function DrawerItemRow({ item, active, onSelect, visual }: DrawerItemRowProps) {
   const handlePress = React.useCallback(() => onSelect(item.key), [item.key, onSelect]);
   const pressStyle = React.useMemo(
@@ -88,6 +99,7 @@ function DrawerItemRow({ item, active, onSelect, visual }: DrawerItemRowProps) {
   return (
     <Pressable
       onPress={handlePress}
+      {...currentState(active)}
       feedback="default"
       className={cn(
         'flex-row items-center gap-3 mx-1 transition-colors',

@@ -26,7 +26,12 @@ export type SelectTriggerRef = SelectPrimitive.TriggerRef;
 
 export interface SelectProps {
   defaultValue?: SelectOption;
-  value?: SelectOption;
+  /**
+   * The chosen option. `null` keeps the Select controlled with nothing chosen, so the
+   * placeholder shows again after a form reset; `undefined` leaves it uncontrolled.
+   */
+  value?: SelectOption | null;
+  /** Called with the chosen option, its `label` that of the item chosen. */
   onValueChange?: (option: SelectOption | undefined) => void;
   onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
@@ -120,6 +125,22 @@ export interface SelectSeparatorProps extends React.ComponentPropsWithoutRef<
  */
 export const SelectValueIdContext = React.createContext<string | undefined>(undefined);
 
+/**
+ * Every item's label by its value, filled by the items as they render. The web primitive
+ * reports a choice as `{ value, label: value }`, so the root looks the label up here.
+ */
+export const SelectLabelsContext = React.createContext<
+  React.RefObject<Map<string, string>> | undefined
+>(undefined);
+
+/** The label of the item whose value this is, or the option's own label. */
+export function labelFrom(
+  labels: Map<string, string> | undefined,
+  option: NonNullable<SelectOption>
+): string {
+  return labels?.get(option.value) ?? option.label;
+}
+
 /** Half a turn on open, on the motion curve; still when motion is reduced. */
 export function useTurn(open: boolean) {
   const motion = useMotionPolicy();
@@ -149,21 +170,35 @@ export function useAgentSelectTrigger({
   openList: () => void;
 }) {
   const { open, value } = SelectPrimitive.useRootContext();
+  const labels = React.useContext(SelectLabelsContext);
   useAgentButton({
     kind: 'select',
     label,
     onPress: openList,
     disabled,
-    read: () => ({ ...(value ? { value: value.label } : null), expanded: open }),
+    read: () => ({
+      ...(value?.value ? { value: labelFrom(labels?.current, value) } : null),
+      expanded: open,
+    }),
   });
 }
 
 /**
  * An open list's row as an agent sees it: an `option` whose `press` chooses it. Only while
- * the list is open, as a person reaches it: the web draws a closed list's rows too.
+ * the list is open, as a person reaches it: the web draws a closed list's rows too. The
+ * row also enters its label in `SelectLabelsContext`.
  */
 export function useAgentSelectOption({ value, label, disabled }: SelectItemProps) {
   const root = SelectPrimitive.useRootContext();
+  const labels = React.useContext(SelectLabelsContext);
+  React.useEffect(() => {
+    const map = labels?.current;
+    if (!map) return;
+    map.set(value, label);
+    return () => {
+      if (map.get(value) === label) map.delete(value);
+    };
+  }, [labels, value, label]);
   useAgentButton({
     kind: 'option',
     label: () => label,

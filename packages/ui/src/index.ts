@@ -69,6 +69,7 @@ export {
   type Combobox,
   type ComboboxInputProps,
   type ComboboxOption,
+  type ComboboxListProps,
   type ComboboxOptionProps,
   type UseComboboxProps,
 } from './behavior/combobox';
@@ -401,11 +402,14 @@ export {
   Tabs,
   TabsList,
   TabsTrigger,
+  TabsTriggerText,
   TabsContent,
   tabsTriggerVariants,
+  tabsTriggerTextVariants,
   type TabsProps,
   type TabsListProps,
   type TabsTriggerProps,
+  type TabsTriggerTextProps,
   type TabsContentProps,
 } from './components/tabs';
 

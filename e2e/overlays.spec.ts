@@ -136,4 +136,73 @@ test.describe('DrawerMenu', () => {
     await page.keyboard.press('Escape');
     await expect(footer).toHaveCount(0);
   });
+
+  // The row of the screen showing was only tinted; nothing told a screen reader which it was.
+  test('names the row of the screen showing as the current page', async ({ page }) => {
+    await openShowcase(page);
+    await page.getByRole('button', { name: /Open menu/ }).click();
+    const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await expect(
+      drawer.getByRole('button', { name: 'All Components', exact: true })
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
+  });
+});
+
+/**
+ * The date, range and time pickers' sheets. The trigger used to remount with the sheet's
+ * per-opening session, so the focused field left the page as the sheet opened and React
+ * Native Web's focus trap handed focus back to the body on close. And React Native Web's
+ * scroll view sends no end-of-drag or momentum event, so a scrolled wheel never selected.
+ */
+test.describe('Picker sheets', () => {
+  test.beforeEach(async ({ page }) => {
+    await openShowcase(page);
+    await openCategory(page, 'Forms');
+  });
+
+  for (const [name, title] of [
+    ['Pick a date', 'Choose a date'],
+    ['Pick a time', 'Choose a time'],
+    ['Pick date range', 'Choose your dates'],
+  ] as const) {
+    test(`${name}: focus returns to the trigger when the sheet closes`, async ({ page }) => {
+      const trigger = page.getByRole('button', { name, exact: true });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      await waitForAnimations(page);
+
+      await page.keyboard.press('Escape');
+
+      await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    });
+  }
+
+  test('a scrolled wheel selects the row under the band', async ({ page }) => {
+    await page.getByRole('button', { name: 'Pick a time', exact: true }).click();
+    const minute = page.getByRole('slider', { name: 'Minute' });
+    await expect(minute).toBeVisible();
+    await waitForAnimations(page);
+
+    const before = Number(await minute.getAttribute('aria-valuetext'));
+    // Three rows, toward whichever end has room for them.
+    const rows = before < 30 ? 3 : -3;
+    await minute.hover();
+    await page.mouse.wheel(0, rows * 44);
+
+    const expected = String(before + rows).padStart(2, '0');
+    await expect(minute).toHaveAttribute('aria-valuetext', expected);
+    // CSS snapping left the row centred under the band, not between two rows.
+    const wheel = minute.locator('[aria-hidden="true"]').first();
+    await expect
+      .poll(() =>
+        wheel.evaluate((node) => Math.abs(node.scrollTop - Math.round(node.scrollTop / 44) * 44))
+      )
+      .toBeLessThan(1);
+
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByText(new RegExp(`^\\d{2}:${expected}$`))).toBeVisible();
+  });
 });

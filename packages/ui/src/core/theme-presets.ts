@@ -292,10 +292,11 @@ export function themePresetToCssVariables(preset: ThemePreset): {
  * numbers for React Native styles, so no utility class could read them: an app's own
  * `rounded-md` was Tailwind's fixed 6px while the preset's controls used another radius.
  */
-function utilityVariables(preset: ThemePreset): Record<string, string> {
+function utilityVariables(preset: ThemePreset, scheme: 'light' | 'dark'): Record<string, string> {
+  const tokens = scheme === 'dark' ? { ...preset.visual, ...preset.darkVisual } : preset.visual;
   const value = (key: (typeof VISUAL_TOKEN_SPECS)[number]['key']) => {
     const spec = VISUAL_TOKEN_SPECS.find((candidate) => candidate.key === key);
-    return `${formatCssNumber(preset.visual[key] ?? spec?.fallback ?? 0)}px`;
+    return `${formatCssNumber(tokens[key] ?? spec?.fallback ?? 0)}px`;
   };
   return {
     '--radius-sm': value('radiusSm'),
@@ -342,11 +343,14 @@ export function themePresetsToCss(
       .join('\n');
   const variant = (name: string, preset: ThemePreset, scheme: 'light' | 'dark') => {
     const variables = themePresetToCssVariables(preset);
+    const colors = variables[scheme];
+    // `colors` carries the dark-only visual values. Written after the light visual values
+    // in one block, a dark value would lose, so the light ones fill only what it lacks.
+    const tokens = { ...colors, ...variables.visual, ...colors };
     return [
       `    @variant ${name} {`,
-      renderVars(variables[scheme], '      '),
-      renderVars(variables.visual, '      '),
-      renderVars(utilityVariables(preset), '      '),
+      renderVars(tokens, '      '),
+      renderVars(utilityVariables(preset, scheme), '      '),
       `    }`,
     ].join('\n');
   };
@@ -381,22 +385,31 @@ export function themePresetToCss(preset: ThemePreset): string {
     Object.entries(vars)
       .map(([name, value]) => `${indent}${name}: ${value};`)
       .join('\n');
+  // A utility variable that a dark-only token changes goes in both schemes, as the
+  // `--ui-*` ones do: Uniwind refuses themes whose variables differ.
+  const lightUtilities = utilityVariables(preset, 'light');
+  const darkUtilities = utilityVariables(preset, 'dark');
+  const differs = Object.keys(darkUtilities).filter(
+    (name) => darkUtilities[name] !== lightUtilities[name]
+  );
+  const pick = (vars: Record<string, string>) =>
+    Object.fromEntries(differs.map((name) => [name, vars[name]!]));
 
   return [
     `/* WhileUI preset: ${preset.name} — ${preset.description} */`,
     `@theme {`,
     renderVars(visual, '  '),
     `  /* Utility classes in app markup (rounded-md, h-control) follow the preset too. */`,
-    renderVars(utilityVariables(preset), '  '),
+    renderVars(lightUtilities, '  '),
     `}`,
     ``,
     `@layer theme {`,
     `  :root {`,
     `    @variant light {`,
-    renderVars(light, '      '),
+    renderVars({ ...light, ...pick(lightUtilities) }, '      '),
     `    }`,
     `    @variant dark {`,
-    renderVars(dark, '      '),
+    renderVars({ ...dark, ...pick(darkUtilities) }, '      '),
     `    }`,
     `  }`,
     `}`,

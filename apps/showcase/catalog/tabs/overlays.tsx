@@ -568,12 +568,8 @@ function disclosureSection() {
       </Collapsible>
       <Tabs defaultValue="preview" className="mt-4" aria-label="Preview or code">
         <TabsList className="w-full">
-          <TabsTrigger value="preview">
-            <Text className="text-foreground">Preview</Text>
-          </TabsTrigger>
-          <TabsTrigger value="code">
-            <Text className="text-foreground">Code</Text>
-          </TabsTrigger>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
+          <TabsTrigger value="code">Code</TabsTrigger>
         </TabsList>
         <TabsContent value="preview">
           <Card>

@@ -74,6 +74,28 @@ describe('TokenInput', () => {
     expect(tokens()).toEqual(['stoneware', 'wheel']);
   });
 
+  it('stops taking text at maxTokens, says so, and still takes Backspace', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    try {
+      await render(<Tags maxTokens={2} />);
+      await fireEvent.changeText(field(), 'wheel');
+      await fireEvent(field(), 'submitEditing');
+      expect(announce).toHaveBeenLastCalledWith('Added wheel. The limit of 2 is reached');
+
+      // Typing at the limit leaves the field empty: no text is held only to be dropped.
+      expect(field().props.maxLength).toBe(0);
+      await fireEvent.changeText(field(), 'g');
+      expect(field().props.value).toBe('');
+      expect(screen.queryByRole('option')).toBeNull();
+
+      await fireEvent(field(), 'keyPress', { nativeEvent: { key: 'Backspace' } });
+      expect(tokens()).toEqual(['stoneware']);
+      expect(field().props.maxLength).toBeUndefined();
+    } finally {
+      announce.mockRestore();
+    }
+  });
+
   it('is set whole by an agent, and refuses what a person could not add', async () => {
     await render(<Tags allowCustom={false} maxTokens={3} />);
     expect((await runAgent([{ label: 'Tags', action: 'set', args: ['celadon', 'Raku'] }])).ok).toBe(

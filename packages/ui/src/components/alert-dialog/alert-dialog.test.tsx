@@ -1,7 +1,9 @@
 import { Alert, Platform, StyleSheet } from 'react-native';
+import { Text } from '../text';
 import { FontProvider } from '../../lib/font-context';
 import React from 'react';
-import { render, screen, userEvent, waitFor } from '../../test/render';
+import { act, render, screen, userEvent, waitFor } from '../../test/render';
+import { Pressable } from '../pressable';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -135,6 +137,104 @@ describe('AlertDialog', () => {
       Platform.OS = original;
       nativeAlert.mockRestore();
     }
+  });
+
+  // The effect that shows the system alert re-ran whenever `setOpen` changed identity, and
+  // `setOpen` followed `onOpenChange`: an owner that re-rendered with a new inline handler
+  // while the alert was up showed it a second time.
+  it('shows the system alert once while its owner re-renders', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    const nativeAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const Owner = ({ tick }: { tick: number }) => (
+      <AlertDialog open onOpenChange={() => tick}>
+        <AlertDialogContent presentation="native">
+          <AlertDialogTitle>Apply these changes?</AlertDialogTitle>
+          <AlertDialogAction>Apply</AlertDialogAction>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+
+    try {
+      const view = await render(<Owner tick={0} />);
+      await waitFor(() => expect(nativeAlert).toHaveBeenCalledTimes(1));
+      await view.rerender(<Owner tick={1} />);
+      await view.rerender(<Owner tick={2} />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(nativeAlert).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = original;
+      nativeAlert.mockRestore();
+    }
+  });
+
+  // The system alert's confirm ran only the Action's own `onPress`; an `asChild` button's
+  // handler, which the themed panel runs, never fired there.
+  it("runs an asChild action's own handler from the system alert", async () => {
+    const original = Platform.OS;
+    Platform.OS = 'android';
+    const nativeAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const childPress = jest.fn();
+    const actionPress = jest.fn();
+
+    try {
+      await render(
+        <AlertDialog defaultOpen>
+          <AlertDialogContent presentation="native">
+            <AlertDialogTitle>Delete {3} photos?</AlertDialogTitle>
+            <AlertDialogAction asChild onPress={actionPress}>
+              <Pressable onPress={childPress}>
+                <Text>Delete</Text>
+              </Pressable>
+            </AlertDialogAction>
+          </AlertDialogContent>
+        </AlertDialog>
+      );
+
+      await waitFor(() => expect(nativeAlert).toHaveBeenCalledTimes(1));
+      // The title reaches the system alert as it reads on screen.
+      expect(nativeAlert.mock.calls[0]?.[0]).toBe('Delete 3 photos?');
+      await act(async () => nativeAlert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+      expect(childPress).toHaveBeenCalledTimes(1);
+      expect(actionPress).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = original;
+      nativeAlert.mockRestore();
+    }
+  });
+
+  // The buttons replaced the caller's `style` with their own literal one, and their token
+  // values beat the caller's classes.
+  it("lets a caller's class and style beat the buttons' theme values", async () => {
+    await render(
+      <AlertDialog defaultOpen>
+        <AlertDialogContent className="rounded-none p-2">
+          <AlertDialogTitle>Delete this item?</AlertDialogTitle>
+          <AlertDialogCancel className="rounded-full" style={{ marginTop: 7 }}>
+            Keep
+          </AlertDialogCancel>
+          <AlertDialogAction className="min-h-14" style={{ marginTop: 9 }}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+
+    const cancel = StyleSheet.flatten(screen.getByRole('button', { name: 'Keep' }).props.style);
+    expect(cancel.marginTop).toBe(7);
+    expect(cancel.borderRadius).toBeUndefined();
+    expect(cancel.minHeight).toBeGreaterThan(0);
+    const action = StyleSheet.flatten(screen.getByRole('button', { name: 'Delete' }).props.style);
+    expect(action.marginTop).toBe(9);
+    expect(action.minHeight).toBeUndefined();
+    expect(action.borderRadius).toBeGreaterThan(0);
+
+    let node = screen.getByText('Delete this item?').parent;
+    while (node && node.props.accessibilityRole !== 'alert') node = node.parent;
+    const panel = StyleSheet.flatten(node?.props.style);
+    expect(panel.borderRadius).toBeUndefined();
+    expect(panel.padding).toBeUndefined();
+    expect(panel.borderWidth).toBeGreaterThan(0);
   });
 
   // Regression: neither control set an `accessibilityRole`, so both buttons in a

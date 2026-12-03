@@ -26,7 +26,10 @@ export interface TokenInputProps {
   suggestions?: readonly string[];
   /** Whether typed text that is not a suggestion becomes a token. @default true */
   allowCustom?: boolean;
-  /** The most tokens it takes; the field stops taking text at the limit. */
+  /**
+   * The most tokens it takes. At the limit the field takes no more text and offers no
+   * suggestions, and reaching it is announced; Backspace still removes the last token.
+   */
   maxTokens?: number;
   /** Shown in the empty field. */
   placeholder?: string;
@@ -91,7 +94,14 @@ export function TokenInput({
     // A suggestion keeps its own spelling, as typed "celadon" becomes "Celadon".
     const match = suggestions.find((entry) => same(entry, token));
     if (!allowCustom && !match) return;
-    commit([...current, match ?? token], `Added ${match ?? token}`);
+    const next = [...current, match ?? token];
+    const limit = maxTokens !== undefined && next.length >= maxTokens;
+    commit(
+      next,
+      limit
+        ? `Added ${match ?? token}. The limit of ${maxTokens} is reached`
+        : `Added ${match ?? token}`
+    );
   }
 
   function remove(token: string) {
@@ -205,7 +215,10 @@ function TokenField({
   const visual = useVisualTokens();
   const interaction = useInteractionTokens();
   const [focused, setFocused] = useState(false);
-  const options: ComboboxOption[] = offered.map((entry) => ({ id: entry, label: entry }));
+  // At the limit nothing more can be added, so nothing is offered.
+  const options: ComboboxOption[] = full
+    ? []
+    : offered.map((entry) => ({ id: entry, label: entry }));
   const combobox = useCombobox({
     options,
     label,
@@ -215,11 +228,15 @@ function TokenField({
     },
     inputValue: text,
     onInputValueChange: (next) => {
+      // At the limit the field takes no more text, rather than holding text Return would
+      // drop; text already there can still be deleted.
+      if (full && next.length > text.length) return;
       // A comma ends a token, as in most mail and tag fields.
       if (next.endsWith(',')) onAdd(next.slice(0, -1));
       else onTextChange(next);
     },
-    // Still editable at the limit, so Backspace can remove the last token.
+    // Still editable at the limit, so Backspace can remove the last token; `maxLength`
+    // stops the typing itself.
     disabled,
   });
   const input = combobox.getInputProps();
@@ -273,6 +290,7 @@ function TokenField({
           variant="plain"
           className="w-auto min-w-28 flex-1"
           placeholder={full ? undefined : placeholder}
+          maxLength={full ? 0 : undefined}
           submitBehavior="submit"
           // React Native Web reads only the older `blurOnSubmit`, gone from React Native's
           // types; without it Return takes focus out of the field after each token.

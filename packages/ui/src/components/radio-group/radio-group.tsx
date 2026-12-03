@@ -9,7 +9,11 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { ControlLabel } from '../checkbox/control-label';
 import { Pressable, type PressableProps } from '../pressable';
 
-const RadioGroupValueContext = createContext<string | undefined>(undefined);
+/** The group's value and whether it is disabled, which each item reads. */
+const RadioGroupContext = createContext<{ value: string | undefined; disabled: boolean }>({
+  value: undefined,
+  disabled: false,
+});
 
 export interface RadioGroupProps extends ViewProps {
   /** Initial selection when uncontrolled. */
@@ -69,8 +73,10 @@ function RadioGroup({
     choose: handleValueChange,
   });
 
+  const group = useMemo(() => ({ value, disabled: Boolean(disabled) }), [value, disabled]);
+
   return (
-    <RadioGroupValueContext.Provider value={value}>
+    <RadioGroupContext.Provider value={group}>
       <RadioGroupPrimitive.Root
         value={value}
         onValueChange={handleValueChange}
@@ -83,7 +89,7 @@ function RadioGroup({
       >
         <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
       </RadioGroupPrimitive.Root>
-    </RadioGroupValueContext.Provider>
+    </RadioGroupContext.Provider>
   );
 }
 
@@ -91,15 +97,19 @@ function RadioGroupItem({
   value: itemValue,
   label,
   description,
-  disabled,
+  disabled: itemDisabled,
   className,
   ...props
 }: RadioGroupItemProps) {
-  const selected = useContext(RadioGroupValueContext) === itemValue;
+  const group = useContext(RadioGroupContext);
+  const selected = group.value === itemValue;
+  // The group's own, read here: the primitive's Slot lets the child's `disabled` win, so an
+  // item that passed only its own left a disabled group's items enabled.
+  const disabled = group.disabled || Boolean(itemDisabled);
   useAgentChoice({
     id: itemValue,
     label: props['aria-label'] ?? props.accessibilityLabel ?? label,
-    disabled: Boolean(disabled),
+    disabled,
   });
   const visual = useVisualTokens();
   const size = Math.max(18, Math.round(visual.controlHeightSm * 0.55));

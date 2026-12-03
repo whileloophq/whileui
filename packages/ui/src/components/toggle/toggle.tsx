@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { type TextProps } from 'react-native';
+import { type TextProps, type ViewStyle } from 'react-native';
 import { Text } from '../text';
 import { agentNameOf } from '../../lib/agent-control';
 import { useToggle } from '../../behavior/toggle';
@@ -18,13 +18,12 @@ import { useThemeColors } from '../../lib/theme-colors';
 
 interface ToggleContextValue {
   pressed: boolean;
-  variant: VariantProps<typeof toggleVariants>['variant'];
   size: VariantProps<typeof toggleVariants>['size'];
 }
 
-const ToggleContext = createContext<ToggleContextValue>({
+/** The state `ToggleText` draws from: a `Toggle`'s, or a `ToggleGroupItem`'s. */
+export const ToggleContext = createContext<ToggleContextValue>({
   pressed: false,
-  variant: 'default',
   size: 'default',
 });
 
@@ -68,6 +67,7 @@ const toggleTextVariants = tv({
   variants: {
     pressed: {
       true: 'text-accent-foreground',
+      // Full strength: the fill or border already says "off"; dim text on top said "disabled".
       false: 'text-foreground',
     },
     size: {
@@ -104,6 +104,22 @@ export type ToggleContent = React.ReactNode | ((state: ToggleContentState) => Re
 export function useToggleContentColor(pressed: boolean) {
   const colors = useThemeColors();
   return pressed ? colors.accentForeground : colors.foreground;
+}
+
+/** The control's size and, outlined, its border: a toggle's and a toggle group item's. */
+export function toggleTokenStyle(
+  visual: ReturnType<typeof useVisualTokens>,
+  size: ToggleProps['size'],
+  variant: ToggleProps['variant'],
+  className: string | undefined
+): ViewStyle {
+  return withoutClassOverrides(
+    {
+      ...controlRecipe(visual, size ?? 'default'),
+      ...(variant === 'outline' ? { borderWidth: visual.borderWidthControl } : null),
+    },
+    className
+  );
 }
 
 export function renderToggleContent(content: ToggleContent, state: ToggleContentState) {
@@ -149,14 +165,8 @@ function Toggle({
   const color = useToggleContentColor(pressed);
   const visual = useVisualTokens();
 
-  const tokenStyle = withoutClassOverrides(
-    {
-      ...controlRecipe(visual, size ?? 'default'),
-      ...(variant === 'outline' ? { borderWidth: visual.borderWidthControl } : null),
-    },
-    className
-  );
-  const contextValue = useMemo(() => ({ pressed, variant, size }), [pressed, size, variant]);
+  const tokenStyle = toggleTokenStyle(visual, size, variant, className);
+  const contextValue = useMemo(() => ({ pressed, size }), [pressed, size]);
 
   return (
     <ToggleContext.Provider value={contextValue}>
@@ -177,6 +187,7 @@ function Toggle({
   );
 }
 
+/** A toggle's label, in the colour of its state; a `ToggleGroupItem`'s too. */
 function ToggleText({ className, style, ...props }: ToggleTextProps) {
   const { pressed, size } = useContext(ToggleContext);
   const visual = useVisualTokens();

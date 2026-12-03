@@ -267,58 +267,6 @@ function FrostedOverlay({
   );
 }
 
-function FrostedBackdropOverlay({
-  intensity,
-  tintColor,
-  saturationPct,
-  androidExperimentalBlurEnabled,
-}: {
-  intensity: number;
-  tintColor: string;
-  saturationPct: number;
-  androidExperimentalBlurEnabled: boolean;
-}) {
-  const { theme } = useUniwind();
-  const BlurView = getBlurViewComponent();
-  const blurTint: BlurTint = theme === 'dark' ? 'dark' : 'light';
-  const blurProps =
-    Platform.OS === 'android' && androidExperimentalBlurEnabled
-      ? ({ experimentalBlurMethod: 'dimezisBlurView' } as const)
-      : undefined;
-  const blurFill = getInsetAbsoluteFillStyle();
-  const tintFill = StyleSheet.absoluteFill as ViewStyle;
-
-  if (!BlurView && Platform.OS === 'web') {
-    const webStyle = {
-      backdropFilter: `blur(${intensity}px) saturate(${saturationPct}%)`,
-      WebkitBackdropFilter: `blur(${intensity}px) saturate(${saturationPct}%)`,
-    } as ViewStyle;
-    return (
-      <View pointerEvents="none" style={[tintFill, webStyle, { backgroundColor: tintColor }]} />
-    );
-  }
-
-  if (!BlurView) {
-    return <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />;
-  }
-
-  return (
-    <>
-      {/* eslint-disable-next-line react-hooks/static-components -- `getBlurViewComponent`
-          returns a module-level cached component, so this identity is stable across
-          renders. The rule cannot see through the cache. */}
-      <BlurView
-        pointerEvents="none"
-        intensity={intensity}
-        tint={blurTint}
-        {...blurProps}
-        style={blurFill}
-      />
-      <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />
-    </>
-  );
-}
-
 /**
  * The glass a frosted surface draws, from the theme its component has already read: a
  * component reads its colours and visual tokens once and passes them to every recipe.
@@ -399,11 +347,15 @@ export function getFrostedBackdrop(
       : (tintColor ?? colors.overlay);
 
   return (
-    <FrostedBackdropOverlay
+    <FrostedOverlay
       intensity={intensity}
       tintColor={resolvedTintColor}
+      highlightColor="transparent"
+      highlightHeight={0}
       saturationPct={visualTokens.blurSaturationPct}
       androidExperimentalBlurEnabled={visualTokens.androidExperimentalBlurEnabled}
+      borderWidth={0}
+      lightAngle={visualTokens.lightAngle}
     />
   );
 }

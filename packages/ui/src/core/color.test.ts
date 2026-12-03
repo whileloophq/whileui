@@ -107,4 +107,17 @@ describe('the colour module, against culori', () => {
       );
     }
   });
+
+  it('measures a colour outside sRGB as it is drawn, clipped to the gamut', () => {
+    // Unclipped, this red reads 5.45:1 on white; the screen draws #f40000, which is 4.33.
+    const red = parseColor('oklch(0.56 0.3 30)')!;
+    const white = parseColor('#ffffff')!;
+    expect(formatHex(red)).toBe('#f40000');
+    expect(contrastRatio(red, white)).toBeCloseTo(contrastRatio(parseColor('#f40000')!, white), 1);
+    expect(contrastRatio(red, white)).toBeLessThan(4.5);
+    // Never past black on white, however far outside the gamut either colour sits.
+    const glare = parseColor('oklch(1 0.4 140)')!;
+    const ink = parseColor('oklch(0 0.4 300)')!;
+    expect(contrastRatio(glare, ink)).toBeLessThanOrEqual(21);
+  });
 });

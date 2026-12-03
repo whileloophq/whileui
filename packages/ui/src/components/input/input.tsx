@@ -107,12 +107,15 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
           className
         )}
         style={[
-          {
-            minHeight: visual.controlHeightDefault,
-            borderWidth: plain ? 0 : visual.borderWidthControl,
-            borderRadius: visual.radiusLg,
-            paddingHorizontal: plain ? 0 : visual.controlPaddingXDefault,
-          },
+          withoutClassOverrides(
+            {
+              minHeight: visual.controlHeightDefault,
+              borderWidth: plain ? 0 : visual.borderWidthControl,
+              borderRadius: visual.radiusLg,
+              paddingHorizontal: plain ? 0 : visual.controlPaddingXDefault,
+            },
+            className
+          ),
           !effectiveEditable ? { opacity: interaction.disabledOpacity } : undefined,
         ]}
       >

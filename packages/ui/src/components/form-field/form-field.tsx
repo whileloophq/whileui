@@ -184,6 +184,7 @@ const FormField: ForwardRefComponent<ViewInstance, FormFieldProps> = React.forwa
       invalid = false,
       disabled = false,
       required = false,
+      style,
       ...props
     },
     ref
@@ -209,8 +210,9 @@ const FormField: ForwardRefComponent<ViewInstance, FormFieldProps> = React.forwa
             <View
               ref={ref}
               className={cn(formFieldVariants({ density }), className)}
-              style={disabled ? { opacity: interaction.disabledOpacitySoft } : undefined}
               {...props}
+              // The caller's style joins the disabled dimming instead of replacing it.
+              style={[disabled ? { opacity: interaction.disabledOpacitySoft } : null, style]}
             />
           </FormLabelTargetContext.Provider>
         </FormLabelLinkContext.Provider>
@@ -284,10 +286,14 @@ const FormControl: ForwardRefComponent<ViewInstance, FormControlProps> = React.f
           className
         )}
         style={[
-          {
-            minHeight: density === 'compact' ? visual.controlHeightSm : visual.controlHeightDefault,
-          },
-          invalid ? { borderRadius: visual.radiusMd } : null,
+          withoutClassOverrides(
+            {
+              minHeight:
+                density === 'compact' ? visual.controlHeightSm : visual.controlHeightDefault,
+              ...(invalid ? { borderRadius: visual.radiusMd } : null),
+            },
+            className
+          ),
           disabled ? { opacity: interaction.disabledOpacitySoft } : null,
           style,
         ]}

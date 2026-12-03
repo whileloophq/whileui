@@ -21,7 +21,10 @@ export interface PopoverContentProps
   extends React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>, FrostedSurfaceProps {
   className?: string;
   portalHost?: string;
-  /** Collision padding. Defaults to safe area plus a margin so the panel never sits flush against an edge. */
+  /**
+   * Native only. Collision padding: the safe area plus a margin unless set, so the panel
+   * never sits flush against an edge. The web popover ignores it.
+   */
   insets?: Partial<OverlayInsets>;
 }
 

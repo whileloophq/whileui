@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { render, screen } from '../../test/render';
 import { SectionedList } from './sectioned-list';
@@ -52,5 +53,29 @@ describe('SectionedList', () => {
     };
     walk(screen.toJSON());
     expect(roles).toEqual(['list', 'listitem', 'listitem', 'list', 'listitem']);
+  });
+
+  // Runs were keyed by their position, so a section added above moved every key and
+  // remounted every row below it, losing its state.
+  it('keeps the rows it already drew when a section is added above them', async () => {
+    const mounts = jest.fn();
+    function Row({ name }: { name: string }) {
+      useEffect(() => mounts(name), [name]);
+      return <Text>{name}</Text>;
+    }
+    const list = (items: typeof ITEMS) => (
+      <SectionedList
+        items={items}
+        sectionOf={(item) => item.month}
+        keyOf={(item) => item.id}
+        renderItem={(item) => <Row name={item.name} />}
+      />
+    );
+    const result = await render(list(ITEMS));
+    expect(mounts).toHaveBeenCalledTimes(3);
+
+    await result.rerender(list([{ id: 'd', month: 'December 2026', name: 'Flight' }, ...ITEMS]));
+    expect(mounts).toHaveBeenCalledTimes(4);
+    expect(mounts).toHaveBeenLastCalledWith('Flight');
   });
 });

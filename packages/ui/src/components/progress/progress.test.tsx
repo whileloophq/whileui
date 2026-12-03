@@ -25,6 +25,19 @@ describe('Progress', () => {
     expect(parts().track.className).not.toContain('bg-secondary');
   });
 
+  it('draws an empty bar, and reports zero, for a value that is not a number', async () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const { unmount } = await render(<Progress value={value} />);
+      expect(parts().indicator.style.width).toBe('0%');
+      expect(screen.getByLabelText('Progress').props.accessibilityValue).toEqual({
+        min: 0,
+        max: 100,
+        now: 0,
+      });
+      await unmount();
+    }
+  });
+
   it('is a pill unless the theme squares its tracks', async () => {
     await render(<Progress value={40} />);
     expect(parts().track.style.borderRadius).toBeGreaterThan(100);

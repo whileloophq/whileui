@@ -17,6 +17,7 @@
   --ui-surface-padding-default: 24;
   --ui-surface-padding-lg: 32;
   --ui-badge-radius: 999;
+  --ui-track-radius: 999;
   --ui-badge-padding-x: 10;
   --ui-badge-padding-y: 4;
   --ui-font-size-xs: 12;
@@ -35,6 +36,7 @@
   --ui-border-width-control: 1;
   --ui-border-width-emphasis: 2;
   --ui-focus-ring-width: 2;
+  --ui-light-angle: 0;
   --ui-shadow-opacity-sm: 0.06;
   --ui-shadow-opacity-md: 0.08;
   --ui-shadow-opacity-lg: 0.12;

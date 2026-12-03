@@ -180,4 +180,76 @@ describe('NumericInput', () => {
     const style = StyleSheet.flatten(screen.getByLabelText('Amount').props.style);
     expect(style.lineHeight).toBeUndefined();
   });
+
+  it('keeps a typed figure finer than the step', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(<NumericInput accessibilityLabel="Price" onValueChange={onValueChange} />);
+
+    await user.type(screen.getByLabelText('Price'), '12.99');
+
+    expect(onValueChange).toHaveBeenLastCalledWith(12.99);
+    expect(screen.getByDisplayValue('12.99')).toBeOnTheScreen();
+  });
+
+  it("steps by a fractional step past one at the step's precision", async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(
+      <NumericInput
+        accessibilityLabel="Hours"
+        defaultValue={2.5}
+        step={2.5}
+        showSteppers
+        onValueChange={onValueChange}
+      />
+    );
+
+    await user.press(screen.getByRole('button', { name: 'Increase value' }));
+    expect(onValueChange).toHaveBeenLastCalledWith(5);
+    await user.clear(screen.getByLabelText('Hours'));
+    await user.type(screen.getByLabelText('Hours'), '3.5');
+    expect(onValueChange).toHaveBeenLastCalledWith(3.5);
+    await user.press(screen.getByRole('button', { name: 'Increase value' }));
+    expect(onValueChange).toHaveBeenLastCalledWith(6);
+  });
+
+  it('steps a decimal value without float noise', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(
+      <NumericInput
+        accessibilityLabel="Weight"
+        defaultValue={72.8}
+        step={0.1}
+        showSteppers
+        onValueChange={onValueChange}
+      />
+    );
+    await user.press(screen.getByRole('button', { name: 'Increase value' }));
+    expect(onValueChange).toHaveBeenLastCalledWith(72.9);
+  });
+
+  it('clamps a typed value into range before the submit handler runs', async () => {
+    const seen: (number | null)[] = [];
+    let latest: number | null = null;
+    const user = userEvent.setup();
+    await render(
+      <NumericInput
+        accessibilityLabel="Guests"
+        min={1}
+        max={12}
+        onValueChange={(next) => {
+          latest = next;
+        }}
+        onSubmitEditing={() => seen.push(latest)}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Guests'), '40', { submitEditing: true });
+
+    expect(seen).toEqual([12]);
+    expect(latest).toBe(12);
+    expect(screen.getByDisplayValue('12')).toBeOnTheScreen();
+  });
 });

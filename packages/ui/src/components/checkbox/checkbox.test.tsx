@@ -105,3 +105,36 @@ describe('Checkbox with something before its label and a name of its own', () =>
     );
   });
 });
+
+describe("Checkbox's touch slop", () => {
+  // The whole row is the pressable, but its slop was sized for the 18pt box, on every
+  // side, so in a list each row's slop reached into the rows beside it.
+  it('works out its slop from the row, above and below only', async () => {
+    const onLayout = jest.fn();
+    await render(<Checkbox label="Email me" description="Weekly, at most" onLayout={onLayout} />);
+    const row = screen.getByRole('checkbox', { name: /Email me/ });
+    expect(row.props.hitSlop?.left).toBeUndefined();
+    expect(row.props.hitSlop?.right).toBeUndefined();
+
+    await fireEvent(row, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 40 } },
+    });
+    expect(screen.getByRole('checkbox', { name: /Email me/ }).props.hitSlop).toEqual({
+      top: 4,
+      bottom: 4,
+    });
+    expect(onLayout).toHaveBeenCalledTimes(1);
+
+    await fireEvent(row, 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 52 } },
+    });
+    expect(screen.getByRole('checkbox', { name: /Email me/ }).props.hitSlop).toBeUndefined();
+  });
+
+  it('keeps slop on every side of a bare box', async () => {
+    await render(<Checkbox accessibilityLabel="Rin" />);
+    expect(screen.getByRole('checkbox', { name: 'Rin' }).props.hitSlop).toEqual(
+      expect.objectContaining({ left: expect.any(Number), top: expect.any(Number) })
+    );
+  });
+});

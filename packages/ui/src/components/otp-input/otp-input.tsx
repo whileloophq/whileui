@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Platform, TextInput, View, type ViewProps } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useSharedValue,
   useAnimatedStyle,
+  withRepeat,
   withSequence,
   withTiming,
   Easing,
@@ -13,6 +15,7 @@ import { cn } from '../../lib/cn';
 import { tv } from '../../lib/tv';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
+import { useMotionPolicy } from '../../lib/motion-policy';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
 import { settle } from '../../lib/pending-action';
@@ -69,6 +72,8 @@ function OTPInput({
   disabled = false,
   autoFocus = false,
   className,
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: OTPInputProps) {
   const [internalValue, setInternalValue] = useState('');
@@ -103,8 +108,10 @@ function OTPInput({
     onValueChange?.(cleaned);
     if (cleaned.length === length && onComplete) settle(() => onComplete(cleaned));
   };
-  const agentLabel = () =>
-    props['aria-label'] ?? props.accessibilityLabel ?? `${length}-digit verification code`;
+  // The caller's name goes to the field, which is what a screen reader reaches; on the
+  // wrapper it named nothing.
+  const fieldLabel = ariaLabel ?? accessibilityLabel ?? `Enter ${length}-digit verification code`;
+  const agentLabel = () => ariaLabel ?? accessibilityLabel ?? `${length}-digit verification code`;
   useAgentControl({
     kind: 'code-field',
     label: agentLabel,
@@ -202,26 +209,31 @@ function OTPInput({
           opacity: 0.011,
           color: 'transparent',
         }}
-        accessibilityLabel={`Enter ${length}-digit verification code`}
+        accessibilityLabel={fieldLabel}
+        aria-invalid={isError}
+        aria-disabled={disabled}
       />
     </View>
   );
 }
 
 function CursorBlink({ color }: { color: string }) {
+  const motion = useMotionPolicy();
+  const animate = motion.animationsEnabled && !motion.reduceMotion;
   const opacity = useSharedValue(1);
 
+  // On the animation clock, repeated without end: no JS timer restarts it.
   useEffect(() => {
-    const cycle = () => {
-      opacity.value = withSequence(
-        withTiming(0, { duration: 400 }),
-        withTiming(1, { duration: 400 })
-      );
+    if (!animate) return;
+    opacity.value = withRepeat(
+      withSequence(withTiming(0, { duration: 400 }), withTiming(1, { duration: 400 })),
+      -1
+    );
+    return () => {
+      cancelAnimation(opacity);
+      opacity.value = 1;
     };
-    cycle();
-    const id = setInterval(cycle, 800);
-    return () => clearInterval(id);
-  }, [opacity]);
+  }, [animate, opacity]);
 
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
 

@@ -20,6 +20,19 @@ describe('amounts', () => {
     ]);
   });
 
+  it('reads a trailing point as the whole amount, so a field mid-typing still has a value', () => {
+    expect(amountToMinor('12.', 2)).toBe(1200);
+    expect(amountToMinor('-12.', 2)).toBe(-1200);
+    expect(amountToMinor('.5', 2)).toBe(50);
+  });
+
+  it('refuses more decimals than the currency has, rather than shifting the amount', () => {
+    // Padded but never cut, these read as 125 yen and 12.34 euros.
+    expect(amountToMinor('12.5', 0)).toBeNull();
+    expect(amountToMinor('1.234', 2)).toBeNull();
+    expect(amountToMinor('12.', 0)).toBe(12);
+  });
+
   it('accepts text as a field keeps it, a comma read as the decimal point', () => {
     expect(acceptAmountText('12,5', 2)).toBe('12.5');
     expect(acceptAmountText('12.', 2)).toBe('12.');

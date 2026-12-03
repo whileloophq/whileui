@@ -89,13 +89,21 @@ function connect(devServer: string) {
   const running = new Map<string, AbortController>();
   const subscriptions = new Map<string, () => void>();
 
-  const send = (method: 'response' | 'event', payload: Record<string, unknown>) =>
-    socket?.send(
-      JSON.stringify({
-        messageKey: { pluginName: AGENT_PLUGIN_NAME, method },
-        payload: { ...payload, platform: Platform.OS },
-      })
-    );
+  // A socket that dropped while an answer was pending, a guard waiting on a person say,
+  // throws on send while it reconnects. The client has gone with it: drop the answer.
+  const send = (method: 'response' | 'event', payload: Record<string, unknown>) => {
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    try {
+      socket.send(
+        JSON.stringify({
+          messageKey: { pluginName: AGENT_PLUGIN_NAME, method },
+          payload: { ...payload, platform: Platform.OS },
+        })
+      );
+    } catch {
+      // Closed between the check and the send.
+    }
+  };
 
   const end = (id: string) => {
     subscriptions.get(id)?.();

@@ -66,7 +66,7 @@ export function SelectField({
     >
       <FormLabel>{label}</FormLabel>
       <Select
-        value={selected ? { value: toInner(selected.value), label: selected.label } : undefined}
+        value={selected ? { value: toInner(selected.value), label: selected.label } : null}
         onValueChange={(option) => option && onValueChange(fromInner(option.value))}
         disabled={disabled}
       >

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, type StyleProp, type TextStyle, type ViewProps } from 'react-native';
 import MarkdownIt from 'markdown-it';
 import { CodeBlock } from '../code-block';
-import { Text } from '../text';
+import { Text, type TextProps } from '../text';
 import { cn } from '../../lib/cn';
 import { linkInk } from '../../lib/link-ink';
 import { useThemeColors } from '../../lib/theme-colors';
@@ -24,6 +24,19 @@ export interface MarkdownProps extends Omit<ViewProps, 'children'> {
   textStyle?: StyleProp<TextStyle>;
   selectable?: boolean;
 }
+
+type TextVariant = NonNullable<TextProps['variant']>;
+
+/** The inline marks around a span of text. */
+interface Marks {
+  bold?: boolean;
+  italic?: boolean;
+  strike?: boolean;
+  link?: boolean;
+}
+
+const NO_MARKS: Marks = {};
+const ITALIC: TextStyle = { fontStyle: 'italic' };
 
 const parser = new MarkdownIt({ html: false, linkify: true, typographer: true });
 
@@ -61,7 +74,15 @@ function Markdown({
   const link = linkInk(useThemeColors());
   const nodes = useMemo(() => toTree(parser.parse(children, {})), [children]);
 
-  const renderInline = (node: TokenNode, key: string): React.ReactNode => {
+  // React Native's nested Text inherits, but WhileUI's Text sets its own colour and weight,
+  // so a span of it inside a heading fell back to the body's. Each marked span is drawn
+  // whole instead: the block's variant and `textStyle`, with every mark around it.
+  const renderInline = (
+    node: TokenNode,
+    key: string,
+    variant: TextVariant,
+    marks: Marks
+  ): React.ReactNode => {
     const { token } = node;
     if (token.type === 'text') return token.content;
     if (token.type === 'softbreak' || token.type === 'hardbreak') return '\n';
@@ -74,46 +95,56 @@ function Markdown({
     }
     if (token.type === 'image') return token.content;
 
-    const content = node.children.map((child, index) => renderInline(child, `${key}-${index}`));
-    if (token.type === 'strong_open')
-      return (
-        <Text key={key} className="font-bold">
-          {content}
-        </Text>
-      );
-    if (token.type === 'em_open')
-      return (
-        <Text key={key} style={{ fontStyle: 'italic' }}>
-          {content}
-        </Text>
-      );
-    if (token.type === 's_open')
-      return (
-        <Text key={key} style={{ textDecorationLine: 'line-through' }}>
-          {content}
-        </Text>
-      );
-    if (token.type === 'link_open') {
-      const href = getAttribute(token, 'href');
-      return (
-        <Text
-          key={key}
-          className={cn(link.className, 'underline')}
-          accessibilityRole={onLinkPress ? 'link' : undefined}
-          onPress={href && onLinkPress ? () => onLinkPress(href) : undefined}
-        >
-          {content}
-        </Text>
-      );
-    }
-    return content;
+    const next: Marks =
+      token.type === 'strong_open'
+        ? { ...marks, bold: true }
+        : token.type === 'em_open'
+          ? { ...marks, italic: true }
+          : token.type === 's_open'
+            ? { ...marks, strike: true }
+            : token.type === 'link_open'
+              ? { ...marks, link: true }
+              : marks;
+    const content = node.children.map((child, index) =>
+      renderInline(child, `${key}-${index}`, variant, next)
+    );
+    if (next === marks) return content;
+
+    const href = token.type === 'link_open' ? getAttribute(token, 'href') : undefined;
+    const pressable = token.type === 'link_open' && Boolean(onLinkPress);
+    const decoration = [next.link && 'underline', next.strike && 'line-through']
+      .filter(Boolean)
+      .join(' ') as TextStyle['textDecorationLine'];
+    return (
+      <Text
+        key={key}
+        variant={variant}
+        className={cn(next.bold && 'font-bold', next.link && cn(link.className, 'underline'))}
+        // A span is not a heading of its own; a link is a link.
+        accessibilityRole={pressable ? 'link' : variant === 'heading' ? 'none' : undefined}
+        onPress={href && onLinkPress ? () => onLinkPress(href) : undefined}
+        style={[
+          textStyle,
+          next.italic ? ITALIC : null,
+          decoration ? { textDecorationLine: decoration } : null,
+          next.link ? { color: link.color } : null,
+        ]}
+      >
+        {content}
+      </Text>
+    );
   };
 
-  const renderNode = (node: TokenNode, key: string, listIndex?: number): React.ReactNode => {
+  const renderNode = (
+    node: TokenNode,
+    key: string,
+    listIndex?: number,
+    variant: TextVariant = 'body'
+  ): React.ReactNode => {
     const { token } = node;
     if (token.type === 'inline') {
       return toTree(token.children ?? []).map((child, index) =>
-        renderInline(child, `${key}-${index}`)
+        renderInline(child, `${key}-${index}`, variant, NO_MARKS)
       );
     }
     if (token.type === 'paragraph_open') {
@@ -125,16 +156,18 @@ function Markdown({
     }
     if (token.type === 'heading_open') {
       const level = Number(token.tag.slice(1));
-      const variant = level === 1 ? 'heading' : level === 2 ? 'title' : 'subtitle';
+      const heading = level === 1 ? 'heading' : level === 2 ? 'title' : 'subtitle';
       return (
         <Text
           key={key}
-          variant={variant}
+          variant={heading}
           accessibilityRole="header"
           style={textStyle}
           selectable={selectable}
         >
-          {node.children.map((child, index) => renderNode(child, `${key}-${index}`))}
+          {node.children.map((child, index) =>
+            renderNode(child, `${key}-${index}`, undefined, heading)
+          )}
         </Text>
       );
     }

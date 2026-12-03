@@ -46,6 +46,14 @@ type SmartImagePhase = 'loading' | 'loaded' | 'fallback' | 'error';
 
 const FULL_RADIUS = 9999;
 
+/** What picture a source names, so a new object for the same picture is not a new source. */
+function sourceKey(source: ImageProps['source']): string {
+  if (source == null) return '';
+  if (typeof source === 'string' || typeof source === 'number') return String(source);
+  if (Array.isArray(source)) return source.map((entry) => sourceKey(entry)).join('|');
+  return 'uri' in source ? (source.uri ?? '') : '';
+}
+
 function resolveRadius(visual: VisualTokens, radius: SmartImageRadius): number {
   if (radius === 'none') return 0;
   if (radius === 'sm') return visual.radiusSm;
@@ -101,6 +109,14 @@ const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.for
     ref
   ) => {
     const [phase, setPhase] = useState<SmartImagePhase>('loading');
+    // A new source starts over, even after an earlier one fell back: the fallback is for
+    // the picture that failed, not every later one.
+    const key = sourceKey(source);
+    const [shownKey, setShownKey] = useState(key);
+    if (shownKey !== key) {
+      setShownKey(key);
+      setPhase('loading');
+    }
     const visual = useVisualTokens();
     const borderRadius = resolveRadius(visual, radius ?? 'md');
 

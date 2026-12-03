@@ -13,8 +13,10 @@ import { SelectTrigger } from './select-trigger';
 import {
   SelectItemIcon,
   SelectLabel,
+  SelectLabelsContext,
   SelectSeparator,
   SelectValueIdContext,
+  labelFrom,
   type SelectContentProps,
   type SelectGroupProps,
   type SelectItemIconProps,
@@ -35,12 +37,33 @@ import {
 // the native files, their `.web.tsx` siblings the browser ones. Metro and Vite pick the
 // web file; tsc, Jest and the agent docs read the base.
 
-function Select({ disabled, ...props }: SelectProps) {
+/**
+ * Controlled with nothing chosen. The primitive reads `undefined` as uncontrolled and would
+ * keep showing the last choice; Radix shows its placeholder for an empty value on the web,
+ * and the native value falls back to its placeholder without a label.
+ */
+const NOTHING_CHOSEN = { value: '' } as SelectOption;
+
+function Select({ disabled, value, onValueChange, ...props }: SelectProps) {
   const field = useFormFieldState();
   const valueId = React.useId();
+  const labels = React.useRef(new Map<string, string>());
   return (
     <SelectValueIdContext.Provider value={valueId}>
-      <SelectPrimitive.Root disabled={disabled ?? field.disabled} {...props} />
+      <SelectLabelsContext.Provider value={labels}>
+        <SelectPrimitive.Root
+          disabled={disabled ?? field.disabled}
+          value={value === null ? NOTHING_CHOSEN : value}
+          onValueChange={
+            onValueChange &&
+            ((option) =>
+              onValueChange(
+                option && { value: option.value, label: labelFrom(labels.current, option) }
+              ))
+          }
+          {...props}
+        />
+      </SelectLabelsContext.Provider>
     </SelectValueIdContext.Provider>
   );
 }
@@ -56,8 +79,8 @@ function SelectValue({ className, placeholder = 'Select...' }: SelectValueProps)
   // Its web build wraps a Radix span in a `Slot.Text` that drops React Native props, so
   // neither `className` nor `style` reached the DOM and the text fell back to the
   // user-agent default black — 1.2:1 on a dark surface. Rendering the label ourselves
-  // instead would fix the colour and lose the value: Radix owns the selection on web,
-  // and `useRootContext().value` is not populated there.
+  // instead would fix the colour and lose the label: on web an uncontrolled root holds the
+  // value as its own label, and only Radix draws the chosen item's text.
   // Radix renders the selected ItemText as a nested RNW div, which resets white-space.
   // The descendant utilities keep that generated node on the same truncated line.
   return (
@@ -66,7 +89,7 @@ function SelectValue({ className, placeholder = 'Select...' }: SelectValueProps)
       nativeID={valueId}
       className={cn(
         'min-w-0 flex-1 text-foreground web:overflow-hidden web:text-ellipsis web:whitespace-nowrap web:[&_*]:max-w-full web:[&_*]:overflow-hidden web:[&_*]:text-ellipsis web:[&_*]:whitespace-nowrap',
-        !value && 'text-muted-foreground',
+        !value?.value && 'text-muted-foreground',
         className
       )}
       style={withoutClassOverrides(typographyStyle(visual, 'body'), className)}

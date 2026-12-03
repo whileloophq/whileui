@@ -29,17 +29,15 @@ function CodeBlock({ code, language, actions, className, ...props }: CodeBlockPr
     >
       {language || actions ? (
         <View className="flex-row items-center justify-between border-b border-border px-3 py-2">
-          <Text variant="caption">{language ?? 'Code'}</Text>
+          {/* The code keeps its own words for screen readers; the header says what it is. */}
+          <Text variant="caption" accessibilityLabel={label}>
+            {language ?? 'Code'}
+          </Text>
           {actions}
         </View>
       ) : null}
       <ScrollFade contentContainerStyle={{ padding: visual.surfacePaddingSm }}>
-        <Text
-          variant="code"
-          className="bg-transparent px-0 py-0 text-foreground"
-          accessibilityLabel={label}
-          selectable
-        >
+        <Text variant="code" className="bg-transparent px-0 py-0 text-foreground" selectable>
           {code}
         </Text>
       </ScrollFade>

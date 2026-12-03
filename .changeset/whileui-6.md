@@ -79,13 +79,21 @@ type error, so read the whole list before upgrading.
     `'sm' | 'default' | 'lg'` (change `md` to `default`), `spinnerColor` is removed, and
     `message` also names the spinner for screen readers.
   - `DialogOverlayProps`, which no component took.
+  - `tabsTriggerVariants({ state })` moves to `tabsTriggerTextVariants({ state })`. Its
+    two values were text colours, set on the trigger's view, where no text could take
+    them, so an inactive tab looked active. They now colour the label, `TabsTriggerText`;
+    a string child is wrapped in it for you. The active tab's fill is unchanged.
   - `expo-blur` as an optional peer. Frosted surfaces blur through the BlurView you pass to
     `registerFrostedBlurView`, and keep a tint on iOS and Android without one.
 
 - **A class you pass beats the theme's value for the same property**, in every component
   and block, and your `style` applies last. A `rounded-full`, `h-20`, `p-6`, `bg-*` or
   `text-[17px]` that the theme's inline value used to override now applies, and
-  `rounded-*` and `border-*` beat the corners and sides a component sets one by one.
+  `rounded-*` and `border-*` beat the corners and sides a component sets one by one. A
+  side class (`pt-0`, `pl-2`, `pe-4`) beats the inline padding on that side and keeps the
+  others. `Input`, `Badge`, `DataRow`, `Alert`, `FormControl`, the dialog panels and the
+  alert dialog's buttons now take a class over their radius, height and padding, and the
+  buttons take your `style`.
   Classes for one platform or state (`web:`, `ios:`, `active:`) still lose; pass `style`
   for those. Safe-area insets stay. Look for classes that never had an effect: they will
   now apply.
@@ -197,6 +205,9 @@ type error, so read the whole list before upgrading.
     `window.__agent.subscribe`, `agentSubscribe`, and `bun run agent watch` on a phone.
   - `act` calls run one at a time, in the order made, and take an `AbortSignal`: a
     cancelled call that has not started never runs.
+  - A `set` on a controlled field whose owner refuses the text fails, and the field reads
+    what its owner rendered. On a phone, an answer the dropped socket cannot carry is
+    dropped rather than thrown.
 
 - **Behaviour hooks (experimental)** for controls drawn your own way, each supplying roles,
   state, activation and agent access while you draw every pixel: `useSingleSelection`,
@@ -258,7 +269,8 @@ type error, so read the whole list before upgrading.
   - Nav items take `testID`.
   - `metricCardVariants` is exported.
 
-- **Themes.** A preset takes `darkVisual`, visual tokens that apply only in dark mode.
+- **Themes.** A preset takes `darkVisual`, visual tokens that apply only in dark mode,
+  the utility radii and control spacing included.
   `ThemeBridge` and `useThemeBridge` take `themes={{ light, dark }}` to switch between
   named Uniwind themes; `colorSchemeOf(theme)` reads a theme name ending in `-dark` as
   dark. `colorWithOpacity(color, opacity)` puts a theme colour at an opacity.
@@ -343,6 +355,11 @@ type error, so read the whole list before upgrading.
   to read as text. A theme generated before this keeps its old ring until it is generated
   again.
 
+- **`checkThemeContrast` measures colours as they are drawn.** A vivid `oklch()` outside
+  sRGB is clipped before its ratio is taken, as the screen clips it, and `pass` compares
+  the exact ratio: 4.496 no longer passes 4.5. `ratio` is still rounded for display. Run
+  the check again on a palette written by hand; a pair that passed narrowly may now fail.
+
 - **A link stays readable on a pale brand colour.** A `Button variant="link"` and a link
   in `Markdown` take the brand colour where it reads on the page at 4.5:1, and the ink,
   still underlined, where it does not, as with yellow on cream. Nothing to change at the
@@ -384,9 +401,78 @@ type error, so read the whole list before upgrading.
   - `MenubarTrigger` takes a plain string.
   - Skeletons pulse in step from one clock and hold still under reduced motion.
   - A frosted surface without a registered BlurView tints instead of throwing on device.
+  - `Autocomplete` and `useCombobox` close their suggestions as the field loses focus, and
+    a slow press on a suggestion still chooses it. The list keeps focus in the field on
+    the web: spread `getListProps()` (now typed `ComboboxListProps`) on a list you draw.
+  - Overlays unmount when their exit animation ends rather than on a timer beside it, so
+    one that reopens mid-exit stays.
+  - `Carousel` opens on its `defaultIndex` or `index`, and keeps that slide in place when
+    its width changes.
+  - A frosted backdrop blurs with the dark tint in a named dark theme such as `paper-dark`.
+  - `AlertDialog presentation="native"` shows the system alert once per opening however
+    often its owner renders, and an `asChild` `AlertDialogAction` runs its child's
+    `onPress` from the system alert too.
+  - A title or description with a value in it, `Delete {n} photos?`, reaches the system
+    alert, screen readers and agents without doubled spaces.
+  - A caller's `onPress` on `AccordionTrigger` runs beside the toggle rather than replacing
+    it. A `style` on `AccordionContent`, `CollapsibleContent` or a disabled `FormField`
+    joins the component's fade or dimming rather than replacing it.
+  - `CollapsibleContent forceMount`, closed, takes no touches, is hidden from screen
+    readers, and leaves the layout once its fade ends. Code that measured closed content
+    sees it collapse.
+  - `Avatar` shows its fallback while the image loads, after it fails, and when the source
+    changes or `AvatarImage` goes. `AvatarImage` now sits absolutely inside the avatar.
+  - `CodeBlock` leaves the code its own words for screen readers; the header says which
+    language it is.
+  - A labelled `Checkbox` takes its touch slop from the row's height, above and below
+    only, so rows in a list no longer reach into each other.
+  - `DialogContent` keeps VoiceOver inside its panel, as `AlertDialogContent` does.
+  - `TimePickerModal` opens a `value` between two `minuteStep` rows on the earlier row, and
+    Done saves what the wheel shows: 10:07 on a 15-minute step showed 10:00 and saved
+    10:07. On the web a scrolled wheel now selects the row it stops on, and each wheel
+    tells a screen reader its value.
+  - The date, range and time pickers keep their trigger on the page while the sheet is
+    open, so focus returns to it on the web, and each sheet's title is a heading.
+  - `PullToRefreshScrollView` leaves keyboard avoidance to a `Sheet` or `Dialog` that lifts
+    itself, as `KeyboardAwareScrollView` does, so iOS no longer counts the keyboard twice
+    there. Pass `automaticallyAdjustKeyboardInsets` to choose.
+  - `DrawerMenu` marks the row for `value` as the current page on the web and selected on
+    native. Agents reach the rows through the drawer's navigation control.
+  - `SmartImage` shows a new `source` after an earlier one fell back.
+  - `HeroScrollView` stretches its picture from the top of the screen when pulled down,
+    with no gap above the sheet.
+  - `BarChart` hangs a negative value below zero. `DonutChart` neither draws nor reads a
+    part of zero or less, so all-zero data draws nothing.
+  - `SectionedList` keeps the rows it drew when a section is added above them.
+  - `SmartInput`'s rotating placeholder keeps `placeholderPrefix` still, types at the pace
+    set, and runs no timer through its pause.
+  - `Select` takes `value={null}`, controlled with nothing chosen, and its `onValueChange`
+    reports the item's label on the web too, where it repeated the value. `SelectField`
+    shows its placeholder again for a `value` that matches no option, so a form reset
+    clears it.
+  - A disabled `RadioGroup` disables, dims and announces every item.
+  - `NumericInput` keeps a typed figure finer than its `step`, steps at the finer of the
+    step's and the value's decimals, and clamps to `min` and `max` before
+    `onSubmitEditing` runs.
+  - Bold, italic, struck and linked `Markdown` keep their heading's or paragraph's face,
+    weight and `textStyle` colour.
+  - `TabsTrigger` takes a string label, which no longer throws on iOS and Android.
+  - Toasts past the third stay out of reach when the web stack opens, and dismissing the
+    focused toast lets the others time out again.
+  - `SegmentedControl` keeps its segments mounted while `wrap="auto"` measures, so focus
+    and agents keep them.
+  - `Progress` draws an empty bar, and reports 0, for a value that is not a number.
+  - `OTPInput` takes its name from your `aria-label` or `accessibilityLabel`, reports
+    invalid and disabled, and blinks its cursor on the animation clock, still under
+    reduced motion.
+  - `TokenInput` at `maxTokens` stops taking text and suggestions and says so, as its
+    docs said, rather than dropping text on Return.
+  - `PopoverContent`'s `insets` is native only, as the web popover ignores it.
 
 - **Vite.** `withWhileUIViteCompat` builds the app's own `.tsx` again, defines `__DEV__` and
-  `global`, and resolves the `.web` files of the published package. `./agent` and
+  `global`, and resolves the `.web` files of the published package. It keeps the app's
+  own `build.commonjsOptions.ignore` beside its own, and the app's other CommonJS and
+  esbuild options win. `./agent` and
   `./charts` build in Vite. `SelectContent`'s `position` and `Pressable`'s
   `focusIndicator` act on the web only.
 

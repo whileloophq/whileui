@@ -216,8 +216,21 @@ export function createWhileUIViteCompatConfig() {
   };
 }
 
+type IgnoreOption = string[] | ((id: string) => boolean) | undefined;
+
+/** `@rollup/plugin-commonjs`'s `ignore`, which takes a list of ids or a test, as one test. */
+function ignoreTest(value: unknown): ((id: string) => boolean) | undefined {
+  const ignore = value as IgnoreOption;
+  if (typeof ignore === 'function') return ignore;
+  if (Array.isArray(ignore)) return (id) => ignore.includes(id);
+  return undefined;
+}
+
 /**
- * Merges the WhileUI compatibility patch into an existing Vite config object.
+ * Merges the WhileUI compatibility patch into an existing Vite config object. Lists add
+ * up: plugins, aliases, extensions, prebundled packages and CommonJS `ignore`, which skips
+ * what either side names. Otherwise the app's own key wins, except
+ * `build.commonjsOptions.transformMixedEsModules`, which React Native packages need.
  */
 export function withWhileUIViteCompat(config?: AnyRecord): AnyRecord {
   const base = asRecord(config);
@@ -232,6 +245,9 @@ export function withWhileUIViteCompat(config?: AnyRecord): AnyRecord {
   const mergedCommonJs = asRecord(mergedBuild.commonjsOptions);
   const compatBuild = asRecord(compat.build);
   const compatCommonJs = asRecord(compatBuild.commonjsOptions);
+  const ignores = [ignoreTest(compatCommonJs.ignore), ignoreTest(mergedCommonJs.ignore)].filter(
+    (test) => test !== undefined
+  );
 
   return {
     ...base,
@@ -244,9 +260,11 @@ export function withWhileUIViteCompat(config?: AnyRecord): AnyRecord {
     optimizeDeps: {
       ...mergedOptimizeDeps,
       include: mergeUniqueStrings(mergedOptimizeDeps.include, compatOptimizeDeps.include),
+      // The app's `jsx` wins: the dependencies that ship JSX import React themselves, so
+      // either runtime reads them.
       esbuildOptions: {
-        ...mergedEsbuildOptions,
         ...compatEsbuildOptions,
+        ...mergedEsbuildOptions,
         plugins: [
           ...asArray(mergedEsbuildOptions.plugins),
           ...asArray(compatEsbuildOptions.plugins),
@@ -256,8 +274,10 @@ export function withWhileUIViteCompat(config?: AnyRecord): AnyRecord {
     build: {
       ...mergedBuild,
       commonjsOptions: {
-        ...mergedCommonJs,
         ...compatCommonJs,
+        ...mergedCommonJs,
+        transformMixedEsModules: compatCommonJs.transformMixedEsModules,
+        ignore: (id: string) => ignores.some((test) => test(id)),
       },
     },
   };

@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type RefObject,
 } from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
@@ -13,6 +14,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { agentNameOf } from '../../lib/agent-control';
 import { useDisclosure } from '../../behavior/disclosure';
 import { cn } from '../../lib/cn';
@@ -54,6 +56,11 @@ export interface CollapsibleTriggerProps extends PressableProps {
 
 export interface CollapsibleContentProps extends ViewProps {
   className?: string;
+  /**
+   * Keep the content mounted while closed, so its state survives closing. Closed, it takes
+   * no touches, is hidden from screen readers, and leaves the layout and the Tab order
+   * once its fade has finished. @default false
+   */
   forceMount?: boolean;
 }
 
@@ -134,20 +141,42 @@ function CollapsibleTrigger({
   );
 }
 
+const collapsedStyle = { display: 'none' } as const;
+
 function CollapsibleContent({
   className,
   children,
   forceMount,
+  style,
   ...props
 }: CollapsibleContentProps) {
   const { isOpen } = useContext(CollapsibleContext);
   const opacity = useSharedValue(isOpen ? 1 : 0);
+  // Mounted but closed content leaves the layout once its fade ends, and comes back in the
+  // render that opens it, so the fade in has something to show.
+  const [collapsed, setCollapsed] = useState(!isOpen);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  if (prevOpen !== isOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) setCollapsed(false);
+  }
+  const latest = useRef(0);
 
   React.useEffect(() => {
-    opacity.value = withTiming(isOpen ? 1 : 0, {
-      duration: 200,
-      easing: Easing.inOut(Easing.ease),
-    });
+    latest.current += 1;
+    const run = latest.current;
+    // Only the latest fade may collapse it, so a close that an open interrupted never does.
+    const collapseIfLatest = () => {
+      if (latest.current === run) setCollapsed(true);
+    };
+    opacity.value = withTiming(
+      isOpen ? 1 : 0,
+      { duration: 200, easing: Easing.inOut(Easing.ease) },
+      (finished) => {
+        'worklet';
+        if (finished && !isOpen) scheduleOnRN(collapseIfLatest);
+      }
+    );
   }, [isOpen, opacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -157,7 +186,16 @@ function CollapsibleContent({
   if (!isOpen && !forceMount) return null;
 
   return (
-    <Animated.View style={animatedStyle} className={cn(className)} {...props}>
+    <Animated.View
+      className={cn(className)}
+      {...props}
+      // Closed, a mounted panel is invisible, so it must not take touches or be read out.
+      pointerEvents={isOpen ? props.pointerEvents : 'none'}
+      aria-hidden={isOpen ? props['aria-hidden'] : true}
+      importantForAccessibility={isOpen ? props.importantForAccessibility : 'no-hide-descendants'}
+      // The collapse goes after the caller's style: a closed panel must not show again.
+      style={[animatedStyle, style, !isOpen && collapsed ? collapsedStyle : null]}
+    >
       {children}
     </Animated.View>
   );

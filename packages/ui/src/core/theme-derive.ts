@@ -36,9 +36,14 @@ export const THEME_BASE_TOKEN_KEYS = [
 
 export type ThemeBaseColors = Pick<ThemeColors, (typeof THEME_BASE_TOKEN_KEYS)[number]>;
 
-function alpha(color: string, value: number): string {
+/**
+ * A theme colour at an opacity, as `rgba()`: for a gradient that fades into the page or a
+ * tint over a photo. Takes any colour the theme can hold (`oklch`, hex, `rgb`); a value it
+ * cannot parse comes back unchanged.
+ */
+export function colorWithOpacity(color: string, opacity: number): string {
   const parsed = parseColor(color);
-  return parsed ? formatRgb({ ...parsed, alpha: value }) : color;
+  return parsed ? formatRgb({ ...parsed, alpha: opacity }) : color;
 }
 
 function shiftLightness(color: string, delta: number): string {
@@ -59,29 +64,29 @@ export function deriveThemeColors(
 
   return {
     ...base,
-    primarySoft: alpha(base.primary, 0.13),
-    primarySoftSubtle: alpha(base.primary, 0.07),
-    secondarySoft: alpha(base.secondary, 0.16),
-    secondaryActive: alpha(base.secondary, 0.18),
-    mutedSoft: alpha(base.muted, 0.05),
-    destructiveSoft: alpha(base.destructive, 0.12),
-    destructiveSoftBorder: alpha(base.destructive, 0.3),
-    successSoft: alpha(base.success, 0.12),
-    successSoftBorder: alpha(base.success, 0.3),
-    warningSoft: alpha(base.warning, 0.14),
-    warningSoftBorder: alpha(base.warning, 0.34),
-    infoSoft: alpha(base.info, 0.12),
-    infoSoftBorder: alpha(base.info, 0.3),
-    stateHover: alpha(base.primary, 0.06),
-    statePressed: alpha(base.primary, 0.12),
-    stateDisabled: alpha(base.mutedForeground, 0.28),
-    overlay: alpha(ink, dark ? 0.5 : 0.14),
-    overlayStrong: alpha(ink, dark ? 0.68 : 0.22),
-    surfaceElevated: alpha(base.card, dark ? 0.8 : 0.88),
-    surfaceTranslucent: alpha(base.card, dark ? 0.58 : 0.62),
-    surfaceTranslucentBorder: alpha(sheen, dark ? 0.12 : 0.42),
+    primarySoft: colorWithOpacity(base.primary, 0.13),
+    primarySoftSubtle: colorWithOpacity(base.primary, 0.07),
+    secondarySoft: colorWithOpacity(base.secondary, 0.16),
+    secondaryActive: colorWithOpacity(base.secondary, 0.18),
+    mutedSoft: colorWithOpacity(base.muted, 0.05),
+    destructiveSoft: colorWithOpacity(base.destructive, 0.12),
+    destructiveSoftBorder: colorWithOpacity(base.destructive, 0.3),
+    successSoft: colorWithOpacity(base.success, 0.12),
+    successSoftBorder: colorWithOpacity(base.success, 0.3),
+    warningSoft: colorWithOpacity(base.warning, 0.14),
+    warningSoftBorder: colorWithOpacity(base.warning, 0.34),
+    infoSoft: colorWithOpacity(base.info, 0.12),
+    infoSoftBorder: colorWithOpacity(base.info, 0.3),
+    stateHover: colorWithOpacity(base.primary, 0.06),
+    statePressed: colorWithOpacity(base.primary, 0.12),
+    stateDisabled: colorWithOpacity(base.mutedForeground, 0.28),
+    overlay: colorWithOpacity(ink, dark ? 0.5 : 0.14),
+    overlayStrong: colorWithOpacity(ink, dark ? 0.68 : 0.22),
+    surfaceElevated: colorWithOpacity(base.card, dark ? 0.8 : 0.88),
+    surfaceTranslucent: colorWithOpacity(base.card, dark ? 0.58 : 0.62),
+    surfaceTranslucentBorder: colorWithOpacity(sheen, dark ? 0.12 : 0.42),
     surfaceBorder: base.border,
-    surfaceHighlight: alpha(sheen, dark ? 0.07 : 0.74),
+    surfaceHighlight: colorWithOpacity(sheen, dark ? 0.07 : 0.74),
     shadow: ink,
     primaryActive: active(base.primary),
     destructiveActive: active(base.destructive),

@@ -3,6 +3,7 @@ import { useCSSVariable } from 'uniwind';
 import { render, screen } from '../test/render';
 import { Card } from '../components/card/card';
 import { Surface } from '../components/surface/surface';
+import { Sheet, SheetContent } from '../blocks/layout/sheet';
 import { registerFrostedBlurView } from './frosted-surface';
 
 /**
@@ -46,6 +47,27 @@ describe('frosted surfaces', () => {
     );
 
     expect(BlurView).toHaveBeenCalled();
+  });
+
+  it('blur a backdrop with the dark tint in a named dark theme', async () => {
+    const BlurView = jest.fn((_props: { tint?: string }) => null);
+    registerFrostedBlurView(BlurView);
+    jest
+      .spyOn(jest.requireMock<typeof import('uniwind')>('uniwind'), 'useUniwind')
+      .mockReturnValue({ theme: 'paper-dark', hasAdaptiveThemes: false } as never);
+
+    await render(
+      <Sheet open frosted onOpenChange={() => {}}>
+        <SheetContent>
+          <Text>Glass</Text>
+        </SheetContent>
+      </Sheet>
+    );
+
+    const tints = BlurView.mock.calls.map(([props]) => props.tint);
+    expect(tints.length).toBeGreaterThan(0);
+    expect(new Set(tints)).toEqual(new Set(['dark']));
+    jest.restoreAllMocks();
   });
 
   // Every flattened style in the rendered tree that `match` accepts.

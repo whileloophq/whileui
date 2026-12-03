@@ -18,6 +18,22 @@ export function agentDate(input: unknown, name: string, minDate?: string, maxDat
   return date;
 }
 
+/** A range of two such dates, the end on or after the start. */
+export function agentDateRange(
+  start: unknown,
+  end: unknown,
+  name: string,
+  minDate?: string,
+  maxDate?: string
+) {
+  const range = {
+    start: agentDate(start, name, minDate, maxDate),
+    end: agentDate(end, name, minDate, maxDate),
+  };
+  if (range.end < range.start) throw new Error(`"${name}" ends before it starts.`);
+  return range;
+}
+
 /** A 24-hour `HH:MM` on the picker's minute step. */
 export function agentTime(input: unknown, name: string, minuteStep: number) {
   const time = String(input);

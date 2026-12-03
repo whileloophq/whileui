@@ -18,6 +18,7 @@
   --ui-surface-padding-default: 24;
   --ui-surface-padding-lg: 32;
   --ui-badge-radius: 6;
+  --ui-track-radius: 999;
   --ui-badge-padding-x: 10;
   --ui-badge-padding-y: 4;
   --ui-font-size-xs: 11;
@@ -36,6 +37,7 @@
   --ui-border-width-control: 1;
   --ui-border-width-emphasis: 2;
   --ui-focus-ring-width: 2;
+  --ui-light-angle: 0;
   --ui-shadow-opacity-sm: 0.05;
   --ui-shadow-opacity-md: 0.09;
   --ui-shadow-opacity-lg: 0.16;
@@ -208,6 +210,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 6;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -226,6 +229,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.05;
       --ui-shadow-opacity-md: 0.09;
       --ui-shadow-opacity-lg: 0.16;
@@ -402,6 +406,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 6;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -420,6 +425,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.05;
       --ui-shadow-opacity-md: 0.09;
       --ui-shadow-opacity-lg: 0.16;
@@ -596,6 +602,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 6;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -614,6 +621,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.05;
       --ui-shadow-opacity-md: 0.09;
       --ui-shadow-opacity-lg: 0.16;
@@ -790,6 +798,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 6;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -808,6 +817,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.05;
       --ui-shadow-opacity-md: 0.09;
       --ui-shadow-opacity-lg: 0.16;
@@ -984,6 +994,7 @@
       --ui-surface-padding-default: 18;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 3;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1002,6 +1013,7 @@
       --ui-border-width-control: 1.25;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.1;
       --ui-shadow-opacity-md: 0.16;
       --ui-shadow-opacity-lg: 0.24;
@@ -1178,6 +1190,7 @@
       --ui-surface-padding-default: 18;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 3;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1196,6 +1209,7 @@
       --ui-border-width-control: 1.25;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.1;
       --ui-shadow-opacity-md: 0.16;
       --ui-shadow-opacity-lg: 0.24;
@@ -1372,6 +1386,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1390,6 +1405,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.2;
       --ui-shadow-opacity-md: 0.3;
       --ui-shadow-opacity-lg: 0.4;
@@ -1566,6 +1582,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1584,6 +1601,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.2;
       --ui-shadow-opacity-md: 0.3;
       --ui-shadow-opacity-lg: 0.4;
@@ -1760,6 +1778,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1778,6 +1797,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.12;
       --ui-shadow-opacity-md: 0.22;
       --ui-shadow-opacity-lg: 0.32;
@@ -1954,6 +1974,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -1972,6 +1993,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.12;
       --ui-shadow-opacity-md: 0.22;
       --ui-shadow-opacity-lg: 0.32;
@@ -2148,6 +2170,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 4;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -2166,6 +2189,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.08;
       --ui-shadow-opacity-md: 0.12;
       --ui-shadow-opacity-lg: 0.18;
@@ -2342,6 +2366,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 4;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -2360,6 +2385,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.08;
       --ui-shadow-opacity-md: 0.12;
       --ui-shadow-opacity-lg: 0.18;
@@ -2536,6 +2562,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 0;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -2554,6 +2581,7 @@
       --ui-border-width-control: 2;
       --ui-border-width-emphasis: 3;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 1;
       --ui-shadow-opacity-md: 1;
       --ui-shadow-opacity-lg: 1;
@@ -2730,6 +2758,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 0;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -2748,6 +2777,7 @@
       --ui-border-width-control: 2;
       --ui-border-width-emphasis: 3;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 1;
       --ui-shadow-opacity-md: 1;
       --ui-shadow-opacity-lg: 1;
@@ -2924,6 +2954,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -2942,6 +2973,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.1;
       --ui-shadow-opacity-md: 0.16;
       --ui-shadow-opacity-lg: 0.24;
@@ -3118,6 +3150,7 @@
       --ui-surface-padding-default: 24;
       --ui-surface-padding-lg: 32;
       --ui-badge-radius: 999;
+      --ui-track-radius: 999;
       --ui-badge-padding-x: 10;
       --ui-badge-padding-y: 4;
       --ui-font-size-xs: 11;
@@ -3136,6 +3169,7 @@
       --ui-border-width-control: 1;
       --ui-border-width-emphasis: 2;
       --ui-focus-ring-width: 2;
+      --ui-light-angle: 0;
       --ui-shadow-opacity-sm: 0.1;
       --ui-shadow-opacity-md: 0.16;
       --ui-shadow-opacity-lg: 0.24;

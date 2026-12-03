@@ -92,17 +92,58 @@ describe('SmartInput', () => {
     });
 
     it('stops its timer when unmounted', async () => {
-      const clearInterval = jest.spyOn(global, 'clearInterval');
+      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+      const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
       const { unmount } = await render(
         <MotionProvider mode="full">
-          <SmartInput placeholderExamples={EXAMPLES} />
+          <SmartInput placeholderExamples={EXAMPLES} placeholderTypingInterval={65} />
         </MotionProvider>
       );
+      const index = setTimeoutSpy.mock.calls.map((call) => call[1]).lastIndexOf(65);
+      const timer = setTimeoutSpy.mock.results[index]!.value;
 
       await unmount();
 
-      expect(clearInterval).toHaveBeenCalled();
-      clearInterval.mockRestore();
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(timer);
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    });
+
+    // A 25 ms interval polled through every phase: it ran through the whole pause, and a
+    // character typed every third tick, at 75 ms where 65 was asked for.
+    it('takes each step at its own delay, and waits out the pause without a timer firing', async () => {
+      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+      await render(
+        <MotionProvider mode="full">
+          <SmartInput
+            placeholderExamples={['run']}
+            placeholderPrefix="Try: "
+            placeholderTypingInterval={65}
+            placeholderPauseDuration={2000}
+            placeholderClearInterval={25}
+          />
+        </MotionProvider>
+      );
+      const advance = (ms: number) =>
+        act(async () => {
+          jest.advanceTimersByTime(ms);
+        });
+
+      await advance(65);
+      expect(screen.getByPlaceholderText('Try: r')).toBeOnTheScreen();
+      await advance(130);
+      expect(screen.getByPlaceholderText('Try: run')).toBeOnTheScreen();
+
+      const scheduled = setTimeoutSpy.mock.calls.length;
+      await advance(1999);
+      expect(setTimeoutSpy.mock.calls.length).toBe(scheduled);
+      expect(screen.getByPlaceholderText('Try: run')).toBeOnTheScreen();
+
+      await advance(1);
+      expect(screen.getByPlaceholderText('Try: ru')).toBeOnTheScreen();
+      await advance(50);
+      expect(screen.getByPlaceholderText('Try: ')).toBeOnTheScreen();
+      setTimeoutSpy.mockRestore();
     });
   });
 });

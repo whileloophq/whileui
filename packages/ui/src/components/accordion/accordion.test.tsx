@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { Text } from '../text';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './accordion';
@@ -45,5 +46,47 @@ describe('Accordion', () => {
     await fireEvent.press(header);
     expect(header).toBeCollapsed();
     expect(screen.queryByText('Invoices.')).toBeNull();
+  });
+
+  // The toggle sat before the caller's props, so an `onPress` for analytics replaced it and
+  // the panel never opened.
+  it("opens the panel and runs the caller's onPress", async () => {
+    const onPress = jest.fn();
+    await render(
+      <Accordion type="single">
+        <AccordionItem value="native">
+          <AccordionTrigger onPress={onPress}>
+            <Text>Is it native?</Text>
+          </AccordionTrigger>
+          <AccordionContent>
+            <Text>Yes.</Text>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Is it native?' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Yes.')).toBeOnTheScreen();
+  });
+
+  // A caller's `style` replaced the fade, so the panel never faded in.
+  it("keeps its fade beside the caller's style", async () => {
+    await render(
+      <Accordion type="single" defaultValue="native">
+        <AccordionItem value="native">
+          <AccordionTrigger>
+            <Text>Is it native?</Text>
+          </AccordionTrigger>
+          <AccordionContent testID="panel" style={{ marginTop: 4 }}>
+            <Text>Yes.</Text>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+
+    const style = StyleSheet.flatten(screen.getByTestId('panel').props.style);
+    expect(style.marginTop).toBe(4);
+    expect(style.opacity).toBe(1);
   });
 });

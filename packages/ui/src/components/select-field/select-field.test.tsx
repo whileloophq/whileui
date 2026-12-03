@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { render, screen } from '../../test/render';
+import { render, screen, userEvent } from '../../test/render';
+import { Button, ButtonText } from '../button';
 import { SelectField } from './select-field';
 
 const GROUPS = [
@@ -37,5 +38,36 @@ describe('SelectField', () => {
       <SelectField label="Group" value="kyoto" options={GROUPS} onValueChange={jest.fn()} />
     );
     expect(screen.getByRole('combobox', { name: 'Group, Weekend in Kyoto' })).toBeOnTheScreen();
+  });
+});
+
+describe('SelectField after a reset', () => {
+  const CITIES = [
+    { value: 'kyoto', label: 'Kyoto' },
+    { value: 'lisbon', label: 'Lisbon' },
+  ];
+
+  function City() {
+    const [value, setValue] = useState('');
+    return (
+      <>
+        <SelectField label="City" value={value} options={CITIES} onValueChange={setValue} />
+        <Button onPress={() => setValue('')}>
+          <ButtonText>Reset</ButtonText>
+        </Button>
+      </>
+    );
+  }
+
+  it('shows the placeholder again when the value matches no option', async () => {
+    await render(<City />);
+    const user = userEvent.setup();
+    await user.press(screen.getByRole('combobox'));
+    await user.press(screen.getByRole('option', { name: 'Lisbon' }));
+    expect(screen.getByTestId('select-value')).toHaveTextContent('Lisbon');
+
+    await user.press(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getByTestId('select-value')).toHaveTextContent('Choose');
+    expect(screen.getByRole('combobox', { name: 'City, Choose' })).toBeOnTheScreen();
   });
 });

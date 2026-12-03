@@ -16,7 +16,7 @@ describe('DatePickerModal', () => {
       />
     );
 
-    expect(screen.getByText('Pick a day')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Pick a day' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 
@@ -101,5 +101,16 @@ describe('DatePickerModal', () => {
     );
     expect(style.borderRadius).toBeUndefined();
     expect(style.borderWidth).toBeDefined();
+  });
+
+  // The trigger remounted with the sheet, so on the web focus went back to the body.
+  it('keeps the same trigger on the page while the sheet opens and closes', async () => {
+    const picker = (open: boolean) => (
+      <DatePickerModal open={open} onOpenChange={jest.fn()} trigger={<Text>Choose</Text>} />
+    );
+    const result = await render(picker(false));
+    const trigger = screen.getByRole('button', { name: 'Choose' });
+    await result.rerender(picker(true));
+    expect(screen.getByRole('button', { name: 'Choose' })).toBe(trigger);
   });
 });

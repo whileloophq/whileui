@@ -21,13 +21,15 @@ const progressVariants = tv({
 });
 
 export interface ProgressProps extends ViewProps, VariantProps<typeof progressVariants> {
-  value?: number; // 0-100
+  /** Percent done, 0 to 100. Outside that it is clamped; a value that is not finite is 0. */
+  value?: number;
   indicatorClassName?: string;
 }
 
 const Progress: ForwardRefComponent<ViewInstance, ProgressProps> = React.forwardRef(
   ({ className, value = 0, size, indicatorClassName, style, ...props }, ref) => {
-    const clampedValue = Math.max(0, Math.min(100, value));
+    // A value still loading can arrive as NaN, which drew a full bar announced as NaN.
+    const clampedValue = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
     const { trackRadius } = useVisualTokens();
 
     return (

@@ -6,10 +6,18 @@ describe('CodeBlock', () => {
   it('presents the language and preserves the source text', async () => {
     await render(<CodeBlock code={'const answer = 42;\nreturn answer;'} language="TypeScript" />);
 
-    expect(screen.getByText('TypeScript')).toBeOnTheScreen();
-    expect(screen.getByLabelText('TypeScript code')).toHaveTextContent(
-      'const answer = 42;\nreturn answer;'
-    );
+    expect(screen.getByLabelText('TypeScript code')).toHaveTextContent('TypeScript');
+  });
+
+  // The label sat on the code's own text, so VoiceOver and TalkBack read "TypeScript code"
+  // in place of the code.
+  it('leaves the code its own words for screen readers', async () => {
+    const code = 'const answer = 42;\nreturn answer;';
+    await render(<CodeBlock code={code} language="TypeScript" />);
+
+    const text = screen.getByText(code);
+    expect(text.props.accessibilityLabel).toBeUndefined();
+    expect(text.props['aria-label']).toBeUndefined();
   });
 
   it('renders application-owned actions without adding a clipboard dependency', async () => {
@@ -22,7 +30,7 @@ describe('CodeBlock', () => {
     await render(
       <CodeBlock code={'{ "have": ["leeks", "eggs", "feta"], "maxMinutes": 30 }'} language="JSON" />
     );
-    let node = screen.getByLabelText('JSON code').parent;
+    let node = screen.getByText(/maxMinutes/).parent;
     while (node && node.type !== 'RCTScrollView') node = node.parent;
     expect(node?.props.horizontal).toBe(true);
   });

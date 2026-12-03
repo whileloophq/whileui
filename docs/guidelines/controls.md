@@ -84,6 +84,8 @@ Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src
   the array. Platform- and state-prefixed classes deliberately do not override; `style` is
   the escape hatch for those. A radius or border class also drops the corners and sides a
   component sets one by one (a sheet's top corners), and a sided class drops its own. A
+  padding side class (`pt-0`, `ps-4`) drops the shorthand covering that side and writes the
+  shorthand's other sides back as longhands, logical ones after `ps-` or `pe-`. A
   file whose token styles sit only on parts no caller can class says so on one line,
   `// class-overrides: none -- <reason>`. Keep a safe-area inset outside the helper: a
   padding class cannot add the home indicator's inset back.
@@ -112,7 +114,7 @@ Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src
   through `asChild`. Checkbox, Switch, Toggle, Accordion and Collapsible need only a role, `aria-*`
   state and Space, which the base gives; the checkbox, accordion and collapsible
   primitives' web builds rewrite DOM attributes in layout effects and click hidden
-  duplicate triggers, so they would add risk for nothing. Three traps when wiring one:
+  duplicate triggers, so they would add risk for nothing. Four traps when wiring one:
   (1) a Radix root spreads the child's `style` into an object, so a style array becomes
   numeric keys and the browser throws
   `Failed to set an indexed property on CSSStyleDeclaration` at boot; pass `StyleSheet.flatten(...)` to every primitive root.
@@ -123,6 +125,9 @@ Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src
   and Playwright's `press` releases at once, so in Chromium nothing selects; hold the key
   (`e2e/keyboard-patterns.spec.ts` > `arrow`). Arrow-key movement in a composite comes from
   `behavior/roving-focus` or a Radix primitive, never a hand-rolled key handler.
+  (4) The primitives' `Slot` lets a child's prop win even when it is `undefined`, so an
+  item that passes its own `disabled={disabled}` undoes a disabled group: merge the
+  group's state from context (`groupDisabled || disabled`) before passing it down.
 - **State goes through `aria-*`, never `accessibilityState`.** React Native Web does not
   turn `accessibilityState={{ checked }}` into `aria-checked`, so `role="checkbox"`,
   `"switch"` and `"radio"` fail ARIA validation. Write the `aria-*` form only: React Native

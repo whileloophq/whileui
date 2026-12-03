@@ -457,15 +457,13 @@ export function useAgentTextField({
 }: AgentTextFieldOptions): { value: string | undefined; onChangeText: (text: string) => void } {
   const controlled = value !== undefined;
   const [agentText, setAgentText] = useState<string>();
-  // The text as of the last keystroke or agent write; the layout effect resyncs a
-  // controlled field with what the caller rendered.
-  const text = useRef(value ?? defaultValue ?? '');
-  useLayoutEffect(() => {
-    if (value !== undefined) text.current = value;
-  });
+  // An uncontrolled field's text as of the last keystroke or agent write, which may not
+  // render. A controlled field's text is what its owner rendered: an owner that refuses a
+  // change leaves it as it was, and the agent hears so.
+  const text = useRef(defaultValue ?? '');
 
   const handleChangeText = (next: string) => {
-    text.current = next;
+    if (!controlled) text.current = next;
     // An uncontrolled field may not render for a keystroke.
     noteAgentChange();
     if (!controlled && agentText !== undefined) setAgentText(next);
@@ -476,7 +474,7 @@ export function useAgentTextField({
     kind: 'text-field',
     label,
     read: () => ({
-      ...(secret ? { secret: true } : { value: text.current }),
+      ...(secret ? { secret: true } : { value: controlled ? value : text.current }),
       ...(editable ? null : { readOnly: true }),
       ...(maxLength === undefined ? null : { maxLength }),
     }),
@@ -491,8 +489,10 @@ export function useAgentTextField({
         if (maxLength !== undefined && next.length > maxLength) {
           throw new Error(`${field} takes at most ${maxLength} characters.`);
         }
-        if (!controlled) setAgentText(next);
-        text.current = next;
+        if (!controlled) {
+          setAgentText(next);
+          text.current = next;
+        }
         onChangeText?.(next);
       },
     },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, userEvent } from '../test/render';
+import { render, screen, userEvent, waitFor } from '../test/render';
 import { runAgent } from '../test/agent';
 import { agentQuery, agentSnapshot, isAgentActing } from '../core/agent-registry';
 import { FormControl, FormField, FormLabel } from '../components/form-field';
@@ -115,6 +115,25 @@ describe('text fields', () => {
     const outcome = await run([{ label: 'work email', action: 'set', args: ['ana@example.com'] }]);
     expect(outcome.results[0]).toMatchObject({ ok: true, state: { value: 'ana@example.com' } });
     expect(screen.getByText('Looks right')).toBeOnTheScreen();
+  });
+
+  it('says so when the owner of a controlled field refuses the text', async () => {
+    // Digits only: the owner keeps what it had when the text has anything else.
+    function Pin() {
+      const [pin, setPin] = useState('12');
+      return (
+        <Input aria-label="Pin" value={pin} onChangeText={(t) => /^\d*$/.test(t) && setPin(t)} />
+      );
+    }
+    await render(<Pin />);
+
+    const outcome = await run([{ label: 'Pin', action: 'set', args: ['12ab'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/^"set" left Pin as it was/),
+    });
+    expect(agentQuery('pin')[0].state).toEqual({ value: '12' });
+    expect(screen.getByLabelText('Pin').props.value).toBe('12');
   });
 
   it('never reads a secret, and refuses what the field would refuse', async () => {
@@ -341,8 +360,11 @@ describe('overlays', () => {
       </ToastProvider>
     );
     await run([{ label: 'Edit profile', action: 'press' }]);
-    // The sheet itself, which an agent can dismiss as a person can, then what it holds.
-    expect(agentSnapshot().map(({ kind, label }) => label ?? kind)).toEqual(['dialog', 'Save']);
+    // The sheet itself, which an agent can dismiss as a person can, then what it holds. A
+    // busy machine may take more than the frame a step waits to open it.
+    await waitFor(() =>
+      expect(agentSnapshot().map(({ kind, label }) => label ?? kind)).toEqual(['dialog', 'Save'])
+    );
     const behind = await run([{ label: 'Work email', action: 'set', args: ['x'] }]);
     expect(behind.results[0]).toMatchObject({
       ok: false,

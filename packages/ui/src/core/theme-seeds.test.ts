@@ -64,6 +64,13 @@ describe('checkThemeContrast', () => {
     );
   });
 
+  it('fails a pair just under the minimum, though its ratio rounds to the minimum', () => {
+    // #647b7d on white is 4.4956:1, which reads as 4.5 once rounded for the report.
+    const theme = { ...WHILEUI_PRESET_SOFT.light, foreground: '#647b7d', background: '#ffffff' };
+    const text = checkThemeContrast(theme).find((c) => c.pair === 'foreground on background');
+    expect(text).toMatchObject({ ratio: 4.5, min: 4.5, pass: false });
+  });
+
   it('measures a translucent colour as it renders, blended onto the page', () => {
     // Solid black text on a 2% black wash is fine; read without blending, the wash would
     // count as opaque black and the pair would fail at 1:1.

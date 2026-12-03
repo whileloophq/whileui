@@ -30,6 +30,23 @@ describe('charts', () => {
     expect(screen.getByText('Jan').props.className).not.toContain('font-semibold');
   });
 
+  it('reads a negative bar as the lowest value', async () => {
+    await render(
+      <BarChart
+        data={[
+          { label: 'Jan', value: 300 },
+          { label: 'Feb', value: -120 },
+        ]}
+        width={300}
+      />
+    );
+    expect(
+      screen.getByRole('image', {
+        name: 'Bar chart, 2 values, highest 300 at Jan, lowest -120 at Feb, from 300 to -120.',
+      })
+    ).toBeOnTheScreen();
+  });
+
   it('lets a caller name it better', async () => {
     await render(<Sparkline data={[1, 3, 2]} width={80} accessibilityLabel="Spending, rising" />);
     expect(screen.getByRole('image', { name: 'Spending, rising' })).toBeOnTheScreen();

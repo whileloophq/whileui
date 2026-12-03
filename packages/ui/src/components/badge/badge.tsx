@@ -75,12 +75,15 @@ function Badge({ className, variant = 'default', children, style, ...props }: Ba
       <View
         className={cn(badgeVariants({ variant }), className)}
         style={[
-          {
-            borderRadius: visual.badgeRadius,
-            paddingHorizontal: visual.badgePaddingX,
-            paddingVertical: visual.badgePaddingY,
-            ...(variant === 'outline' ? { borderWidth: visual.borderWidthHairline } : null),
-          },
+          withoutClassOverrides(
+            {
+              borderRadius: visual.badgeRadius,
+              paddingHorizontal: visual.badgePaddingX,
+              paddingVertical: visual.badgePaddingY,
+              ...(variant === 'outline' ? { borderWidth: visual.borderWidthHairline } : null),
+            },
+            className
+          ),
           style,
         ]}
         {...props}

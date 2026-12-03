@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen, userEvent } from '../../test/render';
+import { act, fireEvent, render, screen, userEvent } from '../../test/render';
+import { runAgent } from '../../test/agent';
 import { Text } from '../../components/text';
 import { TimePickerModal, formatDisplayTime, parseTime } from './time-picker-modal';
 
@@ -32,10 +34,10 @@ describe('TimePickerModal', () => {
 
     expect(screen.getByRole('header', { name: 'Pick a time' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
-    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveProp('accessibilityValue', {
+    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveAccessibilityValue({
       text: '09',
     });
-    expect(screen.getByRole('adjustable', { name: 'Minute' })).toHaveProp('accessibilityValue', {
+    expect(screen.getByRole('adjustable', { name: 'Minute' })).toHaveAccessibilityValue({
       text: '05',
     });
     expect(screen.queryByRole('adjustable', { name: 'AM or PM' })).toBeNull();
@@ -79,10 +81,10 @@ describe('TimePickerModal', () => {
       />
     );
 
-    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveProp('accessibilityValue', {
+    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveAccessibilityValue({
       text: '10',
     });
-    expect(screen.getByRole('adjustable', { name: 'AM or PM' })).toHaveProp('accessibilityValue', {
+    expect(screen.getByRole('adjustable', { name: 'AM or PM' })).toHaveAccessibilityValue({
       text: 'PM',
     });
 
@@ -112,7 +114,7 @@ describe('TimePickerModal', () => {
       minute.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
     });
 
-    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveProp('accessibilityValue', {
+    expect(screen.getByRole('adjustable', { name: 'Hour' })).toHaveAccessibilityValue({
       text: '00',
     });
     await user.press(screen.getByRole('button', { name: 'Done' }));
@@ -175,5 +177,99 @@ describe('TimePickerModal', () => {
     );
     expect(style.borderRadius).toBeUndefined();
     expect(style.borderWidth).toBeDefined();
+  });
+
+  // The draft kept minute 7, which the wheel has no row for: it showed 00 and saved 07.
+  it('opens a value between two rows on the earlier row, and saves what it shows', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(
+      <TimePickerModal
+        open
+        value="10:07"
+        minuteStep={15}
+        hourCycle="h23"
+        onValueChange={onValueChange}
+        onOpenChange={jest.fn()}
+      />
+    );
+    expect(screen.getByRole('adjustable', { name: 'Minute' })).toHaveAccessibilityValue({
+      text: '00',
+    });
+    await user.press(screen.getByRole('button', { name: 'Done' }));
+    expect(onValueChange).toHaveBeenCalledWith('10:00');
+  });
+
+  // The wheel settled only on momentum's end, so a slow drag that let go with no momentum
+  // left the band on one row and the draft on another.
+  it('settles a wheel when a drag ends, on the row it will snap to', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(
+      <TimePickerModal
+        open
+        value="09:00"
+        minuteStep={5}
+        hourCycle="h23"
+        onValueChange={onValueChange}
+        onOpenChange={jest.fn()}
+      />
+    );
+    const rows = (name: string) =>
+      findHost(
+        screen.getByRole('adjustable', { name }),
+        (node) => node.props.importantForAccessibility !== undefined
+      )!;
+
+    await fireEvent(rows('Minute'), 'scrollEndDrag', {
+      nativeEvent: { contentOffset: { x: 0, y: 3 * 44 } },
+    });
+    expect(screen.getByRole('adjustable', { name: 'Minute' })).toHaveAccessibilityValue({
+      text: '15',
+    });
+    // iOS says where the snap will land as the finger lifts: that row, not the one under it.
+    await fireEvent(rows('Hour'), 'scrollEndDrag', {
+      nativeEvent: {
+        contentOffset: { x: 0, y: 10 * 44 },
+        targetContentOffset: { x: 0, y: 11 * 44 },
+      },
+    });
+    await user.press(screen.getByRole('button', { name: 'Done' }));
+    expect(onValueChange).toHaveBeenCalledWith('11:15');
+  });
+
+  // The agent path read the raw step, the wheel a rounded one: 7.4 refused a minute the
+  // wheel offered.
+  it('lets an agent set a minute the wheel offers, on the same step', async () => {
+    function Arrival() {
+      const [time, setTime] = useState<string | null>(null);
+      return (
+        <TimePickerModal
+          title="Arrival"
+          open={false}
+          minuteStep={7.4}
+          value={time}
+          onValueChange={setTime}
+          onOpenChange={jest.fn()}
+        />
+      );
+    }
+    await render(<Arrival />);
+    const outcome = await runAgent([{ label: 'Arrival', action: 'set', args: ['10:14'] }]);
+    expect(outcome.results[0]).toMatchObject({ ok: true, state: { value: '10:14' } });
+  });
+
+  // The trigger was inside the session that remounts per opening: the focused field left
+  // the page as the sheet opened, so the web's focus trap gave focus back to the body.
+  it('keeps the same trigger on the page while the sheet opens and closes', async () => {
+    const picker = (open: boolean) => (
+      <TimePickerModal open={open} onOpenChange={jest.fn()} trigger={<Text>Choose</Text>} />
+    );
+    const result = await render(picker(false));
+    const trigger = screen.getByRole('button', { name: 'Choose' });
+    await result.rerender(picker(true));
+    expect(screen.getByRole('button', { name: 'Choose' })).toBe(trigger);
+    await result.rerender(picker(false));
+    expect(screen.getByRole('button', { name: 'Choose' })).toBe(trigger);
   });
 });

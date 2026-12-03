@@ -8,13 +8,18 @@ export function currencyDecimals(currency: string): number {
 }
 
 /**
- * `text` in minor units, or `null` for a field still empty or half typed, such as `-` or
- * `12.`. Integer arithmetic on the digits, so `0.1 + 0.2` errors never reach money.
+ * `text` in minor units, or `null` for a field with no digit yet, such as `-` or `.`, or
+ * for text that is not an amount in a currency with `decimals` places, such as `1.234` in
+ * euros. A trailing point reads as the whole amount, so `12.` is 1200 cents while the
+ * field is mid-typing. Integer arithmetic on the digits, so `0.1 + 0.2` errors never
+ * reach money.
  */
 export function amountToMinor(text: string, decimals: number): number | null {
   const match = /^(-?)(\d*)(?:\.(\d*))?$/.exec(text);
   if (!match || (!match[2] && !match[3])) return null;
   const [, sign, whole = '', fraction = ''] = match;
+  // Padded, never cut: cutting would read `12.5` yen as 12, and appending as 125.
+  if (fraction.length > decimals) return null;
   const minor = Number(`${whole || '0'}${fraction.padEnd(decimals, '0')}`);
   if (!Number.isSafeInteger(minor)) return null;
   return sign && minor ? -minor : minor;

@@ -18,7 +18,13 @@ import {
   DataRowValue,
 } from '../components/data-row/data-row';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/dialog/dialog';
-import { FormField, FormHint, FormLabel, FormMessage } from '../components/form-field/form-field';
+import {
+  FormControl,
+  FormField,
+  FormHint,
+  FormLabel,
+  FormMessage,
+} from '../components/form-field/form-field';
 import { Input } from '../components/input/input';
 import { Select, SelectTrigger, SelectValue } from '../components/select/select';
 import { Surface } from '../components/surface/surface';
@@ -124,6 +130,15 @@ describe("a caller's class beats the theme's inline value", () => {
     expect(style.borderWidth).toBeUndefined();
   });
 
+  it("on one side of a Surface's padding, keeping the other sides", async () => {
+    await render(<Surface testID="surface" className="pt-0" />);
+    const style = flat(screen.getByTestId('surface').props.style);
+    expect(style.padding).toBeUndefined();
+    expect(style.paddingTop).toBeUndefined();
+    expect(style.paddingBottom).toEqual(expect.any(Number));
+    expect(style.paddingLeft).toBe(style.paddingBottom);
+  });
+
   it("on an Input's field size, height and padding", async () => {
     await render(
       <Input accessibilityLabel="Email" inputClassName="h-[60px] py-[3px] text-[31px]" />
@@ -132,6 +147,54 @@ describe("a caller's class beats the theme's inline value", () => {
     expect(style.fontSize).toBeUndefined();
     expect(style.minHeight).toBeUndefined();
     expect(style.paddingVertical).toBeUndefined();
+  });
+
+  // These containers set their radius, height or padding inline with no override step,
+  // so `rounded-full` on a Badge or `p-0` on an Alert did nothing.
+  it("on the containers' radius, height and padding", async () => {
+    await render(
+      <>
+        <Input accessibilityLabel="Email" className="min-h-[60px] rounded-none px-0" />
+        <Badge testID="badge" variant="outline" className="rounded-full px-0 py-0 border-2">
+          <BadgeText>New</BadgeText>
+        </Badge>
+        <DataRow testID="row" className="min-h-0 py-0" />
+        <DataRow testID="pressable-row" className="min-h-0 py-0" onPress={() => {}} />
+        <Alert testID="alert" className="py-0" />
+        <FormField invalid>
+          <FormControl testID="control" className="min-h-0 rounded-none" />
+        </FormField>
+      </>
+    );
+    const field = flat(screen.getByLabelText('Email').parent?.props.style);
+    const badge = flat(screen.getByTestId('badge').props.style);
+    const row = flat(screen.getByTestId('row').props.style);
+    const pressableRow = flat(screen.getByTestId('pressable-row').props.style);
+    const alert = flat(screen.getByTestId('alert').props.style);
+    const control = flat(screen.getByTestId('control').props.style);
+    const kept = {
+      field: [field.minHeight, field.borderRadius, field.paddingHorizontal],
+      badge: [
+        badge.borderRadius,
+        badge.paddingHorizontal,
+        badge.paddingVertical,
+        badge.borderWidth,
+      ],
+      row: [row.minHeight, row.paddingVertical],
+      pressableRow: [pressableRow.minHeight, pressableRow.paddingVertical],
+      alert: [alert.paddingVertical],
+      control: [control.minHeight, control.borderRadius],
+    };
+    expect(kept).toEqual({
+      field: [undefined, undefined, undefined],
+      badge: [undefined, undefined, undefined, undefined],
+      row: [undefined, undefined],
+      pressableRow: [undefined, undefined],
+      alert: [undefined],
+      control: [undefined, undefined],
+    });
+    // A property no class set keeps its theme value.
+    expect(field.borderWidth).toBeGreaterThan(0);
   });
 
   it('keeps the theme value where no class sets the property', async () => {

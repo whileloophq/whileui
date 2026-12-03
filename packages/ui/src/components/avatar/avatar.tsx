@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { View, Image, type ViewInstance, type ViewProps, type ImageProps } from 'react-native';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
@@ -71,11 +71,20 @@ function AvatarImage({
   ...props
 }: AvatarImageProps) {
   const { setImageStatus } = React.useContext(AvatarContext);
+  // The status belongs to the picture on show: a new source has not loaded yet, and an
+  // image that unmounts (`{url && <AvatarImage …/>}`) leaves the fallback to show.
+  const sourceKey = JSON.stringify([props.source ?? null, props.src ?? null]);
+  useLayoutEffect(() => {
+    setImageStatus('loading');
+    return () => setImageStatus('loading');
+  }, [sourceKey, setImageStatus]);
 
   return (
     <Image
       {...props}
-      className={cn('aspect-square h-full w-full rounded-full', className)}
+      // Absolute, so the fallback after it lies over it while it loads or after it fails;
+      // in the flow, both filled the clipped circle and the fallback sat below it, unseen.
+      className={cn('absolute inset-0 aspect-square h-full w-full rounded-full', className)}
       onLoadStart={() => {
         setImageStatus('loading');
         onLoadingStatusChange?.('loading');

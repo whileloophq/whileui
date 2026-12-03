@@ -1,6 +1,5 @@
 import React, {
   createContext,
-  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -12,9 +11,7 @@ import {
   Alert,
   Platform,
   StyleSheet,
-  type StyleProp,
   type ViewProps,
-  type ViewStyle,
   type TextProps,
   type PressableStateCallbackType,
 } from 'react-native';
@@ -24,19 +21,21 @@ import { textOfNode } from '../../lib/node-text';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
-import { useThemeColors } from '../../lib/theme-colors';
-import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
-import { OverlayBackdrop } from '../../parts/overlay-backdrop';
+import { type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import {
   OverlayHost,
   useOverlayDescription,
   useOverlayTitleId,
   type OverlayFocusProps,
 } from '../../parts/overlay-host';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { KeyboardAvoiderContext, useKeyboardAvoidingSurface } from '../../lib/keyboard-lift';
+import {
+  DialogOpenPress,
+  DialogPanel,
+  titleTextOf,
+  useDialogOpenState,
+} from '../../parts/dialog-panel';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { controlHitSlop, shadowStyle, typographyStyle } from '../../lib/recipes';
+import { controlHitSlop, typographyStyle } from '../../lib/recipes';
 
 /** `overlay` = themed UI as an absolute layer inside the parent (no second RN Modal). Mount inside your sheet `Modal` for app-styled confirms. */
 export type AlertDialogPresentation = 'modal' | 'native' | 'overlay';
@@ -62,27 +61,6 @@ function emptyNativeCopy(): NativeAlertCopy {
     onConfirm: null,
     onCancel: null,
   };
-}
-
-/**
- * Finds the `AlertDialogTitle` in a subtree and returns its text, so the panel can carry
- * an accessible name from the same render that draws it. The native-alert path's copy ref
- * cannot serve this: it is populated by child layout effects, which run after this render
- * and never schedule another.
- */
-function titleTextFromChildren(node: React.ReactNode): string {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = titleTextFromChildren(child);
-      if (found) return found;
-    }
-    return '';
-  }
-  if (!React.isValidElement(node)) return '';
-
-  const children = (node.props as { children?: React.ReactNode }).children;
-  if (node.type === AlertDialogTitle) return textOfNode(children);
-  return titleTextFromChildren(children);
 }
 
 /** Pressable children may be a render function; native alert only supports static labels. */
@@ -168,21 +146,10 @@ function AlertDialog({
   onOpenChange,
   children,
 }: AlertDialogProps) {
-  const [internalOpen, setInternalOpen] = useState(defaultOpen);
-  const open = controlledOpen ?? internalOpen;
+  const { open, setOpen } = useDialogOpenState({ defaultOpen, open: controlledOpen, onOpenChange });
   const [nativeCopyRef] = useState<React.RefObject<NativeAlertCopy>>(() => ({
     current: emptyNativeCopy(),
   }));
-
-  const setOpen = useCallback(
-    (value: boolean) => {
-      if (controlledOpen === undefined) {
-        setInternalOpen(value);
-      }
-      onOpenChange?.(value);
-    },
-    [controlledOpen, onOpenChange]
-  );
   const contextValue = useMemo(
     () => ({ open, setOpen, nativeCopyRef }),
     [nativeCopyRef, open, setOpen]
@@ -191,35 +158,9 @@ function AlertDialog({
   return <AlertDialogContext.Provider value={contextValue}>{children}</AlertDialogContext.Provider>;
 }
 
-function AlertDialogTrigger({
-  className,
-  children,
-  asChild,
-  onPress,
-  ...props
-}: AlertDialogTriggerProps) {
+function AlertDialogTrigger(props: AlertDialogTriggerProps) {
   const { setOpen } = useContext(AlertDialogContext);
-
-  if (asChild && React.isValidElement(children)) {
-    const child = children as AsChildElement;
-    return React.cloneElement(child, {
-      ...props,
-      className: cn(child.props.className, className),
-      onPress: composeEventHandlers(composeEventHandlers(child.props.onPress, onPress), () =>
-        setOpen(true)
-      ),
-    });
-  }
-
-  return (
-    <Pressable
-      {...props}
-      className={cn(className)}
-      onPress={composeEventHandlers(onPress, () => setOpen(true))}
-    >
-      {children}
-    </Pressable>
-  );
+  return <DialogOpenPress {...props} onActivate={() => setOpen(true)} />;
 }
 
 const nativeHiddenStyle = StyleSheet.create({
@@ -235,34 +176,16 @@ const nativeHiddenStyle = StyleSheet.create({
 }).root;
 
 function AlertDialogContent({
-  className,
   children,
   presentation = 'modal',
-  frosted = false,
-  blurIntensity,
-  blurTintToken,
   returnFocus,
-  style,
   ...props
 }: AlertDialogContentProps) {
   const { open, setOpen, nativeCopyRef } = useContext(AlertDialogContext);
-  const colors = useThemeColors();
-  const visual = useVisualTokens();
-  const frostedSurface = getFrostedSurface(visual, colors, {
-    frosted,
-    blurIntensity,
-    blurTintToken,
-    defaultTintToken: 'surfaceTranslucent',
-    defaultBlurPreset: 'medium',
-  });
-  const contentStyle: StyleProp<ViewStyle> = [frostedSurface.surfaceStyle, style];
 
   const useNativeAlert =
     presentation === 'native' && (Platform.OS === 'ios' || Platform.OS === 'android');
   const useOverlay = presentation === 'overlay';
-  // A confirmation that asks for typed input centres above the keyboard, as Dialog does.
-  const { lift, avoider } = useKeyboardAvoidingSurface(open && !useNativeAlert);
-  const keyboardStyle = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
   const prevOpenRef = useRef(false);
   const nativeAlertShownForOpenRef = useRef(false);
@@ -329,51 +252,29 @@ function AlertDialogContent({
       cancelled = true;
       // Strict Mode (dev) runs this cleanup before the microtask; reset guards so the
       // remounted effect can schedule Alert.alert again. Safe when open becomes false:
-      // the next effect run also clears these refs.
+      // the next effect run also clears these refs. Nothing else re-runs this while the
+      // alert is up: `setOpen` keeps one identity, so an owner's re-render with a new
+      // `onOpenChange` does not show the alert a second time.
       nativeAlertShownForOpenRef.current = false;
       prevOpenRef.current = false;
     };
   }, [open, useNativeAlert, setOpen, nativeCopyRef]);
 
   const themedBody = (
-    <Animated.View
-      className="flex-1 justify-center items-center px-4"
-      style={[{ backgroundColor: colors.overlayStrong }, keyboardStyle]}
+    <DialogPanel
+      // A destructive confirmation is the worst place for a screen reader to wander out
+      // of; the panel keeps VoiceOver inside it.
+      accessibilityRole="alert"
+      // Names the panel where the container is exposed (Android contentDescription, web
+      // `aria-label`). Read from the element tree because the native-alert copy ref is
+      // filled by child layout effects, which run after this render.
+      accessibilityLabel={titleTextOf(children, AlertDialogTitle) || undefined}
+      {...props}
+      open={open}
+      onDismiss={() => setOpen(false)}
     >
-      <OverlayBackdrop onDismiss={() => setOpen(false)} />
-      <View
-        // A destructive confirmation is the worst place for a screen reader to wander
-        // out of. `accessibilityViewIsModal` keeps VoiceOver inside the panel; Android
-        // gets the same containment from the host Modal.
-        accessibilityViewIsModal
-        accessibilityRole="alert"
-        // Names the panel where the container is exposed (Android contentDescription,
-        // web `aria-label`). Read from the element tree because the native-alert copy ref
-        // is filled by child layout effects, which run after this render.
-        accessibilityLabel={titleTextFromChildren(children) || undefined}
-        className={cn(
-          'w-full border-border relative overflow-hidden',
-          frosted ? 'bg-transparent' : 'bg-background',
-          className
-        )}
-        style={[
-          {
-            maxWidth: visual.sheetMaxWidth,
-            borderWidth: visual.borderWidthHairline,
-            borderRadius: visual.radiusXl,
-            padding: visual.surfacePaddingDefault,
-          },
-          shadowStyle(visual, colors, 'lg'),
-          contentStyle,
-        ]}
-        {...props}
-      >
-        {frostedSurface.overlay}
-        <KeyboardAvoiderContext.Provider value={avoider}>
-          {children}
-        </KeyboardAvoiderContext.Provider>
-      </View>
-    </Animated.View>
+      {children}
+    </DialogPanel>
   );
 
   if (useNativeAlert) {
@@ -498,20 +399,28 @@ function AlertDialogAction({
   asChild,
   onPress,
   variant = 'default',
+  style,
   ...props
 }: AlertDialogActionProps) {
   const { setOpen, nativeCopyRef } = useContext(AlertDialogContext);
   const visual = useVisualTokens();
+  // With `asChild`, the child's own handler runs too, on the system alert as on the panel.
+  const childOnPress =
+    asChild && React.isValidElement(children) ? (children as AsChildElement).props.onPress : null;
   const onPressRef = useRef(onPress);
+  const childOnPressRef = useRef(childOnPress);
   useLayoutEffect(() => {
     onPressRef.current = onPress;
-  }, [onPress]);
+    childOnPressRef.current = childOnPress;
+  }, [onPress, childOnPress]);
 
   useLayoutEffect(() => {
     const copy = nativeCopyRef.current;
     copy.confirmLabel = textFromPressableChildren(children);
     copy.confirmVariant = variant;
     copy.onConfirm = () => {
+      const child = childOnPressRef.current;
+      if (child) (child as (e?: unknown) => void)();
       const h = onPressRef.current;
       if (h) (h as (e?: unknown) => void)();
     };
@@ -526,6 +435,7 @@ function AlertDialogAction({
     const child = children as AsChildElement;
     return React.cloneElement(child, {
       ...props,
+      ...(style === undefined ? null : { style }),
       className: cn(child.props.className, className),
       onPress: composeEventHandlers(composeEventHandlers(child.props.onPress, onPress), () =>
         setOpen(false)
@@ -544,12 +454,18 @@ function AlertDialogAction({
         variant === 'destructive' ? 'bg-destructive' : 'bg-primary',
         className
       )}
-      style={{
-        minHeight: visual.controlHeightDefault,
-        borderRadius: visual.radiusLg,
-        paddingHorizontal: visual.controlPaddingXDefault,
-        paddingVertical: visual.controlPaddingYDefault,
-      }}
+      style={(state) => [
+        withoutClassOverrides(
+          {
+            minHeight: visual.controlHeightDefault,
+            borderRadius: visual.radiusLg,
+            paddingHorizontal: visual.controlPaddingXDefault,
+            paddingVertical: visual.controlPaddingYDefault,
+          },
+          className
+        ),
+        typeof style === 'function' ? style(state) : style,
+      ]}
       onPress={composeEventHandlers(onPress, () => setOpen(false))}
     >
       {typeof children === 'string' ? (
@@ -569,7 +485,13 @@ function AlertDialogAction({
   );
 }
 
-function AlertDialogCancel({ className, children, onPress, ...props }: AlertDialogCancelProps) {
+function AlertDialogCancel({
+  className,
+  children,
+  onPress,
+  style,
+  ...props
+}: AlertDialogCancelProps) {
   const { setOpen, nativeCopyRef } = useContext(AlertDialogContext);
   const visual = useVisualTokens();
   const onPressRef = useRef(onPress);
@@ -599,13 +521,19 @@ function AlertDialogCancel({ className, children, onPress, ...props }: AlertDial
         'inline-flex items-center justify-center border-border bg-transparent',
         className
       )}
-      style={{
-        minHeight: visual.controlHeightDefault,
-        borderWidth: visual.borderWidthControl,
-        borderRadius: visual.radiusLg,
-        paddingHorizontal: visual.controlPaddingXDefault,
-        paddingVertical: visual.controlPaddingYDefault,
-      }}
+      style={(state) => [
+        withoutClassOverrides(
+          {
+            minHeight: visual.controlHeightDefault,
+            borderWidth: visual.borderWidthControl,
+            borderRadius: visual.radiusLg,
+            paddingHorizontal: visual.controlPaddingXDefault,
+            paddingVertical: visual.controlPaddingYDefault,
+          },
+          className
+        ),
+        typeof style === 'function' ? style(state) : style,
+      ]}
       onPress={composeEventHandlers(onPress, () => setOpen(false))}
     >
       {typeof children === 'string' ? (

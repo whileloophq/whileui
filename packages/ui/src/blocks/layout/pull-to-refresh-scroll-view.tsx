@@ -18,8 +18,10 @@ export interface PullToRefreshScrollViewProps extends Omit<ScrollViewProps, 'ref
   refreshColor?: string;
   /**
    * iOS only. Inset the content by whatever the keyboard covers and scroll a focused
-   * field above it, so a search box or an inline form in the list stays reachable.
-   * @default true
+   * field above it, so a search box or an inline form in the list stays reachable. Inside
+   * a `Sheet` or `Dialog`, which lift themselves above the keyboard, the default is false,
+   * as for `KeyboardAwareScrollView`.
+   * @default true, false inside a Sheet or Dialog
    */
   automaticallyAdjustKeyboardInsets?: boolean;
 }
@@ -31,7 +33,9 @@ export function PullToRefreshScrollView({
   className,
   children,
   alwaysBounceVertical = true,
-  automaticallyAdjustKeyboardInsets = true,
+  // Left undefined unless set, so KeyboardAwareScrollView picks its own default: false
+  // inside a surface that lifts itself, where the keyboard would otherwise count twice.
+  automaticallyAdjustKeyboardInsets,
   accessibilityActions,
   onAccessibilityAction,
   ...props

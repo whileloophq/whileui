@@ -5,7 +5,7 @@ import { Text } from '../components/text';
 import { cn } from '../lib/cn';
 import { useThemeColors } from '../lib/theme-colors';
 import { useChartReveal, useChartWidth } from './reveal';
-import { extentOf, linearScale } from './scale';
+import { barSpan, extentOf, linearScale } from './scale';
 import { seriesSummary } from './summary';
 import { useAgentChart } from './agent-chart';
 import { toDatums, type ChartBaseProps, type ChartData } from './types';
@@ -24,11 +24,11 @@ export interface BarChartProps extends ChartBaseProps {
   width?: number;
 }
 
-/** One bar that grows from the baseline as the chart reveals. */
+/** One bar that grows from the baseline to its value's `end` as the chart reveals. */
 function Bar({
   x,
   width,
-  height,
+  end,
   baseline,
   color,
   opacity,
@@ -36,7 +36,7 @@ function Bar({
 }: {
   x: number;
   width: number;
-  height: number;
+  end: number;
   baseline: number;
   color: string;
   opacity: number;
@@ -44,11 +44,7 @@ function Bar({
 }) {
   // Geometry goes through animated props: react-native-svg is retiring `x` and `y` as
   // props in favour of transforms.
-  const grow = useAnimatedProps(() => ({
-    x,
-    y: baseline - height * progress.value,
-    height: height * progress.value,
-  }));
+  const grow = useAnimatedProps(() => ({ x, ...barSpan(baseline, end, progress.value) }));
   return (
     <AnimatedRect
       width={width}
@@ -62,7 +58,7 @@ function Bar({
 
 /**
  * Amounts side by side, from a zero baseline: bars that grow once as the chart appears,
- * one of them highlighted. One image to a screen reader, named by a summary.
+ * up for a value above zero and down for one below, one of them highlighted. One image to a screen reader, named by a summary.
  */
 export function BarChart({
   data,
@@ -112,7 +108,7 @@ export function BarChart({
                 key={i}
                 x={i * slot + (slot - barWidth) / 2}
                 width={barWidth}
-                height={Math.max(0, baseline - y(Math.max(0, datum.value)))}
+                end={y(datum.value)}
                 baseline={baseline}
                 color={fill}
                 opacity={strong === null || strong === i ? 1 : 0.32}

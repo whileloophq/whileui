@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { Platform, Text, type TextInputInstance } from 'react-native';
+import { Platform, StyleSheet, Text, type TextInputInstance } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { INTERACTION_TOKENS } from '../../lib/interaction-tokens';
 import { FormControl, FormField, FormHint, FormLabel, FormMessage } from './form-field';
@@ -63,7 +63,7 @@ describe('FormField', () => {
       </FormField>
     );
 
-    expect(screen.getByTestId('field').props.style).toEqual({
+    expect(StyleSheet.flatten(screen.getByTestId('field').props.style)).toEqual({
       opacity: INTERACTION_TOKENS.disabledOpacitySoft,
     });
     expect(screen.getByText('Email').props.className).toContain('text-muted-foreground');
@@ -300,5 +300,17 @@ describe('FormField', () => {
       expect(field.props['aria-labelledby']).toBeDefined();
       expect(screen.getByText('Email').props['aria-hidden']).toBeUndefined();
     });
+  });
+
+  // The disabled dimming was the root's whole `style`, so a caller's style dropped it.
+  it("keeps a disabled field dimmed beside the caller's style", async () => {
+    await render(
+      <FormField testID="field" disabled style={{ marginTop: 6 }}>
+        <FormLabel>Email</FormLabel>
+      </FormField>
+    );
+    const style = StyleSheet.flatten(screen.getByTestId('field').props.style);
+    expect(style.marginTop).toBe(6);
+    expect(style.opacity).toBe(INTERACTION_TOKENS.disabledOpacitySoft);
   });
 });

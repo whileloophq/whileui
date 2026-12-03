@@ -66,9 +66,11 @@ export interface Slider {
   getThumbProps: (index: number) => SliderThumbProps;
 }
 
-function decimalsOf(step: number) {
-  const text = String(step);
-  return text.includes('.') ? text.split('.')[1]!.length : 0;
+/** The decimal places `value` is written with, `1e-7` and `1.5e-7` included. */
+function decimalsOf(value: number) {
+  const [mantissa = '', exponent = '0'] = String(value).split('e');
+  const fraction = mantissa.split('.')[1]?.length ?? 0;
+  return Math.max(0, fraction - Number(exponent));
 }
 
 // Keys on the web, as the WAI-ARIA slider pattern asks: arrows a step, Page keys a tenth.
@@ -101,7 +103,9 @@ export function useSlider({
   const [internal, setInternal] = useState<number[]>(() => [...(defaultValue ?? [min])]);
   const values = value ? [...value] : internal;
   const span = max - min;
-  const places = decimalsOf(step);
+  // The grid runs from `min` by `step` and ends at `max`, so a value has the places of all
+  // three: 1.5 on a grid from 0.5 by 1 must not round to 2.
+  const places = Math.max(decimalsOf(min), decimalsOf(step), decimalsOf(max));
 
   const snap = (input: number) => {
     'worklet';

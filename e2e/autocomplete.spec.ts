@@ -42,6 +42,34 @@ test('a click on a suggestion lands before the blur closes the list', async ({ p
   await expect(page.getByText('Showing classes near Málaga.')).toBeVisible();
 });
 
+// The list once closed 150 ms after the field blurred, so a press held longer lost its
+// suggestion. Focus now stays in the field, however long the press.
+test('a slow press on a suggestion still chooses it', async ({ page }) => {
+  const field = await openCityField(page);
+  await field.click();
+  await field.pressSequentially('mala');
+  const option = page.getByRole('option', { name: 'Málaga' });
+  const box = (await option.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await expect(field).toBeFocused();
+  await page.mouse.up();
+  await expect(field).toHaveValue('Málaga');
+});
+
+// Leaving the field closes its list at once.
+test('a click elsewhere closes the suggestions', async ({ page }) => {
+  const field = await openCityField(page);
+  await field.click();
+  await field.pressSequentially('mala');
+  const list = page.getByRole('listbox', { name: 'Home studio city suggestions' });
+  await expect(list).toBeVisible();
+  await page.getByRole('heading').first().click();
+  await expect(list).toBeHidden();
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('Escape closes, the count is announced, and no match says so', async ({ page }) => {
   const field = await openCityField(page);
   await field.click();

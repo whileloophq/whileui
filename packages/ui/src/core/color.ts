@@ -322,10 +322,15 @@ export function formatRgb(color: Color): string {
     : `rgba(${channels}, ${twoDecimals(clamp01(alpha))})`;
 }
 
-/** WCAG 2.x relative luminance; the alpha is ignored. */
+/**
+ * WCAG 2.x relative luminance of the colour as it is drawn: each channel clipped to sRGB,
+ * as `formatHex` clips it, so a colour outside the gamut is measured as the screen shows it.
+ * The alpha is ignored.
+ */
 function luminance(color: Color): number {
   const { r, g, b } = toRgb(color);
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  const drawn = (c: number) => toLinear(clamp01(c || 0));
+  return 0.2126 * drawn(r) + 0.7152 * drawn(g) + 0.0722 * drawn(b);
 }
 
 /** The WCAG 2.x contrast ratio between two colours, 1 to 21. */

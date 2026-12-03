@@ -12,9 +12,9 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { useAgentSelectOption, type SelectItemProps } from './select-shared';
 
 // The browser row. `select-item.tsx` is the native one; the parity test holds the two to
-// one signature. Radix owns the selection on web: it marks the chosen row through the
-// indicator and keeps the root context's value empty, so this file does not tint the row
-// itself. The list is always a popover here, so there is no sheet sizing either.
+// one signature. Radix marks the chosen row through the indicator on web, so this file
+// does not tint the row itself. The list is always a popover here, so there is no sheet
+// sizing either.
 
 export const SelectItem: ForwardRefComponent<SelectPrimitive.ItemRef, SelectItemProps> =
   React.forwardRef(({ className, children, style: styleProp, ...props }, ref) => {

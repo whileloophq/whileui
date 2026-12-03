@@ -6,25 +6,18 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FieldTrigger } from '../../components/field-trigger';
 import { Pressable } from '../../components/pressable';
 import { Text } from '../../components/text';
-import { Button, ButtonText } from '../../components/button';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { focusRingInset } from '../../lib/focus-ring';
-import { OverlayBackdrop } from '../../parts/overlay-backdrop';
-import { OverlayHost } from '../../parts/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, touchHitSlop, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
-import { AgentHidden } from '../../lib/agent-control';
+import type { FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { AgentPickerDraft, agentTime, useAgentPicker } from './agent-picker';
+import { PickerSheet, PickerTrigger } from './picker-sheet';
 
 export type HourCycle = 'h12' | 'h23';
 
@@ -57,6 +50,15 @@ const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS;
 const WHEEL_PADDING = ITEM_HEIGHT * Math.floor(VISIBLE_ROWS / 2);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * The minutes between the wheel's rows: a whole number from 1 to 30. The wheel, the draft
+ * and an agent's `set` all read it from here, so none offers a minute another refuses.
+ */
+function minuteStepOf(minuteStep: number | undefined): number {
+  const step = Math.round(minuteStep ?? 1);
+  return Number.isFinite(step) ? Math.min(30, Math.max(1, step)) : 1;
+}
 
 let localeCycle: HourCycle | undefined;
 
@@ -128,9 +130,12 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
     ref.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: Platform.OS !== 'web' });
   }, [index]);
 
+  // Idempotent, so it runs on every way a scroll can end. iOS names where a drag will snap
+  // to as the finger lifts; elsewhere the offset is where the scroll is now.
   const settle = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.round(event.nativeEvent.contentOffset.y / ITEM_HEIGHT);
+      const { contentOffset, targetContentOffset } = event.nativeEvent;
+      const next = Math.round((targetContentOffset ?? contentOffset).y / ITEM_HEIGHT);
       const clamped = Math.min(options.length - 1, Math.max(0, next));
       lastScrolledIndex.current = clamped;
       const option = options[clamped];
@@ -154,7 +159,8 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
-      accessibilityValue={{ text: current }}
+      // Not `accessibilityValue`: React Native Web drops it, and the column read no value.
+      aria-valuetext={current}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'increment') step(1);
@@ -195,10 +201,15 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
         snapToInterval={ITEM_HEIGHT}
         decelerationRate="fast"
         nestedScrollEnabled
+        // The web has no snap interval and no end-of-drag or momentum events. CSS snaps
+        // each row to the band, and with no throttle React Native Web reports a scroll
+        // twice: as it starts, and once it has been still for a moment, which settles it.
+        className="web:snap-y web:snap-mandatory"
         contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
         contentOffset={{ x: 0, y: index * ITEM_HEIGHT }}
-        onMomentumScrollEnd={settle}
-        onScrollEndDrag={Platform.OS === 'web' ? settle : undefined}
+        {...(Platform.OS === 'web'
+          ? { onScroll: settle, scrollEventThrottle: 0 }
+          : { onMomentumScrollEnd: settle, onScrollEndDrag: settle })}
         // The rows are for the finger; assistive tech uses the column above. A ScrollView
         // does not translate `aria-hidden` (only View and Text do), so the native props
         // hide the rows on Android and iOS and `aria-hidden` hides them on the web.
@@ -214,7 +225,7 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
               onPress={() => onSelect(option.value)}
               tabIndex={-1}
               focusIndicator="none"
-              className="items-center justify-center"
+              className="items-center justify-center web:snap-center"
               style={{ height: ITEM_HEIGHT }}
               hitSlop={touchHitSlop(ITEM_HEIGHT)}
             >
@@ -235,39 +246,36 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
   );
 }
 
+interface TimePickerSessionProps extends Omit<
+  TimePickerModalProps,
+  'trigger' | 'className' | 'title' | 'confirmLabel' | 'minuteStep'
+> {
+  title: string;
+  confirmLabel: string;
+  step: number;
+}
+
+/** One opening of the sheet: its draft starts from the value each time it opens. */
 function TimePickerModalSession({
   value,
   onValueChange,
   open,
   onOpenChange,
-  minuteStep = 1,
+  step,
   hourCycle: hourCycleProp,
-  trigger,
-  title = 'Select time',
-  confirmLabel = 'Done',
-  className,
-  frosted = false,
-  blurIntensity,
-  blurTintToken,
-}: TimePickerModalProps) {
-  const insets = useSafeAreaInsets();
+  title,
+  confirmLabel,
+  ...frosted
+}: TimePickerSessionProps) {
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = getFrostedSurface(visual, colors, {
-    frosted,
-    blurIntensity,
-    blurTintToken,
-    defaultTintToken: 'surfaceTranslucent',
-    defaultBlurPreset: 'medium',
-  });
   const hourCycle = hourCycleProp ?? localeHourCycle();
-  const step = Math.min(30, Math.max(1, Math.round(minuteStep)));
 
-  // The draft opens on the current value, or on the current clock time rounded to the
-  // step, so the first confirm without touching anything records "now".
+  // The draft opens on the current value, or on the current clock time, with its minute
+  // on a row of the wheel: a value between rows would show one minute and save another.
   const initial = (() => {
     const parsed = parseTime(value);
-    if (parsed) return parsed;
+    if (parsed) return { hour: parsed.hour, minute: Math.floor(parsed.minute / step) * step };
     const now = new Date();
     return { hour: now.getHours(), minute: Math.floor(now.getMinutes() / step) * step };
   })();
@@ -296,104 +304,61 @@ function TimePickerModalSession({
   }, [hour, minute, onOpenChange, onValueChange]);
 
   const handleDismiss = useCallback(() => onOpenChange(false), [onOpenChange]);
-  const handleOpen = useCallback(() => onOpenChange(true), [onOpenChange]);
 
   return (
-    <>
-      {trigger ? (
-        // The picker registers itself with agents as a field they set; the button that opens
-        // it would be a second, nameless control for the same value.
-        <AgentHidden>
-          <FieldTrigger onPress={handleOpen} aria-expanded={open} className={className}>
-            {trigger}
-          </FieldTrigger>
-        </AgentHidden>
-      ) : null}
-
-      <OverlayHost open={open} label={title} animationType="slide" onRequestClose={handleDismiss}>
-        <AgentPickerDraft
-          kind="time-field"
-          label={title}
-          value={`${pad2(hour)}:${pad2(minute)}`}
-          onValueChange={(time) => {
-            if (!time) return;
-            const [nextHour, nextMinute] = time.split(':').map(Number);
-            setHour(nextHour);
-            setMinute(nextMinute);
-          }}
-          parse={([time]) => agentTime(time, title, step)}
+    <PickerSheet
+      open={open}
+      title={title}
+      confirmLabel={confirmLabel}
+      onConfirm={handleConfirm}
+      onDismiss={handleDismiss}
+      visual={visual}
+      colors={colors}
+      {...frosted}
+    >
+      <AgentPickerDraft
+        kind="time-field"
+        label={title}
+        value={`${pad2(hour)}:${pad2(minute)}`}
+        onValueChange={(time) => {
+          if (!time) return;
+          const [nextHour, nextMinute] = time.split(':').map(Number);
+          setHour(nextHour);
+          setMinute(nextMinute);
+        }}
+        parse={([time]) => agentTime(time, title, step)}
+      />
+      <View
+        className="flex-row items-center"
+        style={{ padding: surfacePadding(visual, 'sm'), gap: visual.controlPaddingYDefault }}
+      >
+        <Wheel
+          label="Hour"
+          options={hours}
+          selected={hourCycle === 'h12' ? hour12 : hour}
+          onSelect={(next) =>
+            setHour(hourCycle === 'h12' ? (next % 12) + (period === 1 ? 12 : 0) : next)
+          }
         />
-        <View className="flex-1 justify-end" style={{ backgroundColor: colors.overlay }}>
-          <OverlayBackdrop onDismiss={handleDismiss} />
-          <View
-            className={cn(
-              'border border-border relative overflow-hidden',
-              frosted ? 'bg-transparent' : 'bg-background'
-            )}
-            style={
-              [
-                {
-                  borderTopLeftRadius: surfaceRadius(visual, 'xl'),
-                  borderTopRightRadius: surfaceRadius(visual, 'xl'),
-                  paddingBottom: Math.max(insets.bottom, surfacePadding(visual, 'sm')),
-                } as ViewStyle,
-                frostedSurface.surfaceStyle,
-              ] as StyleProp<ViewStyle>
-            }
-          >
-            {frostedSurface.overlay}
-            <View
-              className="flex-row items-center justify-between border-b border-border"
-              style={{
-                paddingHorizontal: surfacePadding(visual, 'sm'),
-                paddingVertical: visual.controlPaddingYDefault,
-              }}
-            >
-              <Text
-                accessibilityRole="header"
-                className="font-medium text-foreground"
-                style={typographyStyle(visual, 'body')}
-              >
-                {title}
-              </Text>
-              <Button size="sm" onPress={handleConfirm}>
-                <ButtonText>{confirmLabel}</ButtonText>
-              </Button>
-            </View>
-            <View
-              className="flex-row items-center"
-              style={{ padding: surfacePadding(visual, 'sm'), gap: visual.controlPaddingYDefault }}
-            >
-              <Wheel
-                label="Hour"
-                options={hours}
-                selected={hourCycle === 'h12' ? hour12 : hour}
-                onSelect={(next) =>
-                  setHour(hourCycle === 'h12' ? (next % 12) + (period === 1 ? 12 : 0) : next)
-                }
-              />
-              <Text
-                className="text-muted-foreground"
-                style={typographyStyle(visual, 'title')}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                :
-              </Text>
-              <Wheel label="Minute" options={minutes} selected={minute} onSelect={setMinute} />
-              {hourCycle === 'h12' ? (
-                <Wheel
-                  label="AM or PM"
-                  options={periods}
-                  selected={period}
-                  onSelect={(next) => setHour((hour % 12) + (next === 1 ? 12 : 0))}
-                />
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </OverlayHost>
-    </>
+        <Text
+          className="text-muted-foreground"
+          style={typographyStyle(visual, 'title')}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          :
+        </Text>
+        <Wheel label="Minute" options={minutes} selected={minute} onSelect={setMinute} />
+        {hourCycle === 'h12' ? (
+          <Wheel
+            label="AM or PM"
+            options={periods}
+            selected={period}
+            onSelect={(next) => setHour((hour % 12) + (next === 1 ? 12 : 0))}
+          />
+        ) : null}
+      </View>
+    </PickerSheet>
   );
 }
 
@@ -401,19 +366,42 @@ function TimePickerModalSession({
  * A time chosen on two wheels — three with AM/PM — in the same bottom sheet as
  * `DatePickerModal`, so a form's date and time fields open the same way.
  */
-export function TimePickerModal(props: TimePickerModalProps) {
-  const label = props.title ?? 'Select time';
+export function TimePickerModal({
+  trigger,
+  className,
+  title = 'Select time',
+  confirmLabel = 'Done',
+  minuteStep,
+  ...props
+}: TimePickerModalProps) {
+  const step = minuteStepOf(minuteStep);
   useAgentPicker({
     kind: 'time-field',
-    label,
+    label: title,
     value: props.value,
     onValueChange: props.onValueChange,
-    parse: ([time]) => agentTime(time, label, props.minuteStep ?? 1),
+    parse: ([time]) => agentTime(time, title, step),
   });
-  // Remount per opening so the draft starts from the value each time, as the date
-  // picker does; a draft that outlives a cancel would reopen on the abandoned pick.
-  const sessionKey = props.open ? 'open' : 'closed';
-  return <TimePickerModalSession key={sessionKey} {...props} />;
+  return (
+    <>
+      <PickerTrigger
+        trigger={trigger}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        className={className}
+      />
+      {/* Remount per opening, so the draft starts from the value each time; a draft that
+          outlived a cancel would reopen on the abandoned pick. Only the sheet: the trigger
+          above keeps its place on the page, and its focus. */}
+      <TimePickerModalSession
+        key={props.open ? 'open' : 'closed'}
+        title={title}
+        confirmLabel={confirmLabel}
+        step={step}
+        {...props}
+      />
+    </>
+  );
 }
 
 /** Compact trigger showing the formatted time. Use as TimePickerModal's trigger prop. */

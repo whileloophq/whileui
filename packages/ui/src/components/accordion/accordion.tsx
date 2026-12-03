@@ -13,6 +13,7 @@ import {
   useAgentChoiceGroup,
 } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
+import { composeEventHandlers } from '../../lib/compose-event-handlers';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { Pressable, type PressableProps } from '../pressable';
 
@@ -126,12 +127,7 @@ function AccordionItem({ value, className, children, ...props }: AccordionItemPr
   );
 }
 
-function AccordionTrigger({
-  className,
-  children,
-  style: styleProp,
-  ...props
-}: AccordionTriggerProps) {
+function AccordionTrigger({ className, children, onPress, ...props }: AccordionTriggerProps) {
   const { onValueChange } = useContext(AccordionContext);
   const { value, isOpen } = useContext(AccordionItemContext);
   useAgentChoice({
@@ -146,11 +142,11 @@ function AccordionTrigger({
   return (
     <Pressable
       className={cn('flex flex-row items-center justify-between py-4', className)}
-      onPress={() => onValueChange(value)}
       aria-expanded={isOpen}
       feedback="default"
-      style={styleProp}
       {...props}
+      // After the spread: a caller's `onPress` runs before the toggle instead of replacing it.
+      onPress={composeEventHandlers(onPress, () => onValueChange(value))}
     >
       {children}
       <View
@@ -164,7 +160,7 @@ function AccordionTrigger({
   );
 }
 
-function AccordionContent({ className, children, ...props }: AccordionContentProps) {
+function AccordionContent({ className, children, style, ...props }: AccordionContentProps) {
   const { isOpen } = useContext(AccordionItemContext);
   const interaction = useInteractionTokens();
   const opacity = useSharedValue(isOpen ? 1 : 0);
@@ -184,9 +180,9 @@ function AccordionContent({ className, children, ...props }: AccordionContentPro
 
   return (
     <Animated.View
-      style={animatedStyle}
       className={cn('pb-4 overflow-hidden', className)}
       {...props}
+      style={[animatedStyle, style]}
     >
       {children}
     </Animated.View>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, type PressableInstance, type ViewProps } from 'react-native';
 import { useToggle } from '../../behavior/toggle';
 import { cn } from '../../lib/cn';
@@ -46,6 +46,7 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
       leading,
       className,
       style,
+      onLayout,
       ...props
     },
     ref
@@ -63,6 +64,10 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
     const size = Math.max(18, Math.round(visual.controlHeightSm * 0.55));
     const boxRadius = Math.max(6, Math.round(visual.radiusSm * 0.7));
     const tickStroke = Math.max(2, Math.round(size * 0.12));
+    // A labelled row is the pressable, so its slop is worked out from the row's own height,
+    // measured, and only above and below it: slop sized for the box overlapped the rows
+    // beside it in a list.
+    const [rowHeight, setRowHeight] = useState<number | undefined>(undefined);
 
     return (
       <Pressable
@@ -74,7 +79,15 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
         className={label ? 'flex-row items-start gap-3' : 'items-center justify-center'}
         // Worked out from the box, which is smaller than the minimum on every side; a fixed
         // 12 left the default 18pt box at 42.
-        hitSlop={touchHitSlop(size, size)}
+        hitSlop={label ? touchHitSlop(rowHeight ?? size) : touchHitSlop(size, size)}
+        onLayout={
+          label
+            ? (event) => {
+                setRowHeight(event.nativeEvent.layout.height);
+                onLayout?.(event);
+              }
+            : onLayout
+        }
         // With something before the label, the name is stated: text in that slot (an
         // avatar's initials) would otherwise join it. React Native reads `aria-label`
         // before `accessibilityLabel`, so it is built only when the caller named neither.

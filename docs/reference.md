@@ -354,6 +354,12 @@ import { withWhileUIViteCompat } from '@thewhileloop/whileui/vite';
 export default defineConfig(withWhileUIViteCompat({ plugins: [react()] }));
 ```
 
+It merges into the config you pass: plugins, aliases, extensions, prebundled packages and
+`build.commonjsOptions.ignore` add up (an id either side names is ignored), and any
+other key you set wins, `optimizeDeps.esbuildOptions.jsx` included. The one exception is
+`build.commonjsOptions.transformMixedEsModules`, which stays `true`: react-native-svg,
+behind the charts, mixes `require` and `import` in one file.
+
 3. Render the app inside `SafeAreaProvider` (from `react-native-safe-area-context`) and
    `WhileUIProvider`, as on native: toasts, sheets and docked bars read the insets, and
    Select, Popover, Tooltip and HoverCard draw in its portal host.
@@ -406,7 +412,10 @@ const css = themePresetToCss(theme); // paste into global.css
 
 Seeds are kept as given; the colours it derives (muted text, text on each fill, status
 colours) are tuned to WCAG AA. `checkThemeContrast` checks any palette, hand-written ones
-included: every text pairing at 4.5:1 and the focus ring at 3:1. A failing seed is
+included: every text pairing at 4.5:1 and the focus ring at 3:1. It measures each colour
+as the screen draws it, clipped to sRGB, so a vivid `oklch()` outside the gamut is judged
+by the colour that shows. `ratio` is rounded to two places for reading; `pass` compares the
+exact ratio, so 4.496:1 fails 4.5. A failing seed is
 reported, never changed, because a brand colour is a brand decision. The built-in presets,
 `WHILEUI_PRESET_SOFT` and `WHILEUI_PRESET_ATELIER`, go through `themePresetToCss` the same
 way.
@@ -482,8 +491,9 @@ The generated `@theme` block also sets Tailwind's `--radius-sm/md/lg/xl` and a `
 spacing size from the preset, so classes in your own markup match the components:
 `rounded-md` is the preset's medium radius, and `h-control-sm`, `h-control` and
 `h-control-lg` (or `min-h-*`) are its control heights. Without them `rounded-md` is
-Tailwind's fixed 6px, whatever the preset says. To keep a different class scale, define
-those variables after importing the generated file.
+Tailwind's fixed 6px, whatever the preset says. A `darkVisual` radius or control height
+moves these in dark mode too, in both `themePresetToCss` and `themePresetsToCss`. To keep
+a different class scale, define those variables after importing the generated file.
 
 The literal form asks for all 52 colours per scheme, including every active variant, soft
 variant, overlay, surface, interaction state and shadow. Those are exactly what
@@ -510,7 +520,9 @@ because its module loader wants file extensions the build does not write. It hol
 - (experimental) the agent registry and its tools;
 - (experimental) the money rules: `currencyDecimals`, `amountToMinor` and
   `acceptAmountText(raw, decimals, signed)`, which returns the text an amount field keeps,
-  or `null` for a keystroke it refuses.
+  or `null` for a keystroke it refuses. `amountToMinor(text, decimals)` returns `null` for
+  text with no digit yet (`-`, `.`) and for more decimals than the currency has (`1.234`
+  in euros); a trailing point reads as the whole amount, so `12.` is 1200 cents.
 
 ### Frosted surfaces
 
@@ -1456,25 +1468,30 @@ import { NumericInput } from '@thewhileloop/whileui';
 />;
 ```
 
+`onValueChange` reports the figure as it is typed. Leaving the field, or submitting it with
+Return, brings it into `min` and `max` and reports it again before `onSubmitEditing` runs.
+The figure is never rounded to `step`, which sets only how far the steppers move: 12.99
+stays 12.99 with a step of 1, and a stepper takes it to 13.99.
+
 <!-- api:NumericInput -->
 
-| Prop           | Type                              | Default     | Description                                                                                                            |
-| -------------- | --------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| aria-invalid   | `boolean`                         | —           |                                                                                                                        |
-| className      | `string`                          | —           |                                                                                                                        |
-| inputClassName | `string`                          | —           |                                                                                                                        |
-| prefix         | `React.ReactNode`                 | —           |                                                                                                                        |
-| suffix         | `React.ReactNode`                 | —           |                                                                                                                        |
-| value          | `number \| null`                  | —           | Controlled numeric value.                                                                                              |
-| defaultValue   | `number`                          | —           |                                                                                                                        |
-| onValueChange  | `(value: number \| null) => void` | —           | Numeric value change callback.                                                                                         |
-| min            | `number`                          | —           |                                                                                                                        |
-| max            | `number`                          | —           |                                                                                                                        |
-| step           | `number`                          | `1`         |                                                                                                                        |
-| showSteppers   | `boolean`                         | `false`     | Show decrement/increment controls.                                                                                     |
-| unstyled       | `boolean`                         | `false`     | Drop the field shell (border, background, radius, padding) for embedding inside another field shell like LabeledField. |
-| size           | `'default' \| 'compact'`          | `'default'` |                                                                                                                        |
-| variant        | `'default' \| 'error'`            | `'default'` |                                                                                                                        |
+| Prop           | Type                              | Default     | Description                                                                                                                                                |
+| -------------- | --------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| aria-invalid   | `boolean`                         | —           |                                                                                                                                                            |
+| className      | `string`                          | —           |                                                                                                                                                            |
+| inputClassName | `string`                          | —           |                                                                                                                                                            |
+| prefix         | `React.ReactNode`                 | —           |                                                                                                                                                            |
+| suffix         | `React.ReactNode`                 | —           |                                                                                                                                                            |
+| value          | `number \| null`                  | —           | Controlled numeric value.                                                                                                                                  |
+| defaultValue   | `number`                          | —           |                                                                                                                                                            |
+| onValueChange  | `(value: number \| null) => void` | —           | Called with the figure as it is typed, then again with it brought into `min` and `max` when the field is left or submitted, before `onSubmitEditing` runs. |
+| min            | `number`                          | —           | The lowest value; a typed figure below it is raised to it on leaving the field.                                                                            |
+| max            | `number`                          | —           | The highest value; a typed figure above it is lowered to it on leaving the field.                                                                          |
+| step           | `number`                          | `1`         | How far a stepper moves the value. Typing is not held to it: 12.99 stays 12.99 with a step of 1.                                                           |
+| showSteppers   | `boolean`                         | `false`     | Show decrement/increment controls.                                                                                                                         |
+| unstyled       | `boolean`                         | `false`     | Drop the field shell (border, background, radius, padding) for embedding inside another field shell like LabeledField.                                     |
+| size           | `'default' \| 'compact'`          | `'default'` |                                                                                                                                                            |
+| variant        | `'default' \| 'error'`            | `'default'` |                                                                                                                                                            |
 
 Also accepts the props of `TextInputProps`.
 <!-- /api:NumericInput -->
@@ -1494,7 +1511,10 @@ import { OTPInput } from '@thewhileloop/whileui';
 ```
 
 An `onComplete` that rejects is caught and the field stays editable, so the person can
-enter the code again; show why with `variant="error"`.
+enter the code again; show why with `variant="error"`, which also marks the field invalid
+for screen readers. The field is named "Enter 6-digit verification code" (its length); an
+`aria-label` or `accessibilityLabel` you pass names the field instead. The cursor blinks
+while the field has focus and holds still when motion is reduced.
 
 <!-- api:OTPInput -->
 
@@ -1978,7 +1998,8 @@ Without a trigger, control it: `<Dialog open={open} onOpenChange={setOpen}>`, an
 from anything that sets `open`. Its `DialogTitle` is the dialog's accessible name, so a
 screen reader announces "Reviews, dialog" rather than "dialog"; give every dialog a title.
 The same holds for `AlertDialogTitle` and `SheetHeader`'s `title`, and the date and time
-pickers are named by their `title`.
+pickers are named by their `title`. A title with a value in it, `Delete {count} photos?`,
+reads as it is drawn. On iOS, VoiceOver stays inside the panel of either dialog.
 
 A dialog with a field centres in the space above the keyboard on iOS and Android, so the
 field and the buttons under it stay in sight; `AlertDialog` does the same. Opening it
@@ -1989,13 +2010,13 @@ blurs the field focused behind it, as `Sheet` does; `returnFocus` on `DialogCont
 
 <!-- api:DialogContent -->
 
-| Prop          | Type               | Default                | Description                                                                                                                                                                                                                                                    |
-| ------------- | ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className     | `string`           | —                      |                                                                                                                                                                                                                                                                |
-| frosted       | `boolean`          | `false`                | Enable the optional frosted overlay.                                                                                                                                                                                                                           |
-| blurIntensity | `number`           | medium preset          | Override blur amount directly.                                                                                                                                                                                                                                 |
-| blurTintToken | `FrostedTintToken` | `'surfaceTranslucent'` | Tint token used for frosted mode.                                                                                                                                                                                                                              |
-| returnFocus   | `boolean`          | `false`                | iOS and Android: once the overlay has closed, focus the text field that was focused when it opened, keyboard and all, as after a sheet opened mid-form. The field is released as the overlay opens either way. The web keeps the browser's own focus handling. |
+| Prop          | Type               | Default | Description                                                                                                                                                                                                                                                    |
+| ------------- | ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className     | `string`           | —       |                                                                                                                                                                                                                                                                |
+| frosted       | `boolean`          | —       | Enable the optional frosted overlay.                                                                                                                                                                                                                           |
+| blurIntensity | `number`           | —       | Override blur amount directly.                                                                                                                                                                                                                                 |
+| blurTintToken | `FrostedTintToken` | —       | Tint token used for frosted mode.                                                                                                                                                                                                                              |
+| returnFocus   | `boolean`          | `false` | iOS and Android: once the overlay has closed, focus the text field that was focused when it opened, keyboard and all, as after a sheet opened mid-form. The field is released as the overlay opens either way. The web keeps the browser's own focus handling. |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:DialogContent -->
@@ -2039,17 +2060,21 @@ import {
 `AlertDialogContent` supports the same frosted props as `DialogContent`.
 `AlertDialogAction variant="destructive"` uses the destructive theme tokens in the themed
 presentation and the operating system's destructive action style in the native presentation.
+In the native presentation, an `AlertDialogAction asChild` runs its child's own `onPress`
+as well as its own, as the themed panel does, and the alert shows once per opening
+however often its owner re-renders. A class or `style` on `AlertDialogAction` or
+`AlertDialogCancel` beats the theme's height, radius and padding.
 
 <!-- api:AlertDialogContent -->
 
-| Prop          | Type                      | Default                | Description                                                                                                                                                                                                                            |
-| ------------- | ------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className     | `string`                  | —                      |                                                                                                                                                                                                                                        |
-| presentation  | `AlertDialogPresentation` | `'modal'`              | `modal` — RN `Modal` + themed card (default). `native` — `Alert.alert` on iOS/Android (system chrome); ignored on web. `overlay` — same themed card as `modal`, but absolute fill inside the parent view (nest inside your `Modal`).   |
-| returnFocus   | `boolean`                 | `false`                | iOS and Android, `presentation="modal"` only: once the dialog has closed, focus the text field that was focused when it opened, keyboard and all. The system alert and an overlay inside your own `Modal` leave focus to the platform. |
-| frosted       | `boolean`                 | `false`                | Enable the optional frosted overlay.                                                                                                                                                                                                   |
-| blurIntensity | `number`                  | medium preset          | Override blur amount directly.                                                                                                                                                                                                         |
-| blurTintToken | `FrostedTintToken`        | `'surfaceTranslucent'` | Tint token used for frosted mode.                                                                                                                                                                                                      |
+| Prop          | Type                      | Default   | Description                                                                                                                                                                                                                            |
+| ------------- | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className     | `string`                  | —         |                                                                                                                                                                                                                                        |
+| presentation  | `AlertDialogPresentation` | `'modal'` | `modal` — RN `Modal` + themed card (default). `native` — `Alert.alert` on iOS/Android (system chrome); ignored on web. `overlay` — same themed card as `modal`, but absolute fill inside the parent view (nest inside your `Modal`).   |
+| returnFocus   | `boolean`                 | `false`   | iOS and Android, `presentation="modal"` only: once the dialog has closed, focus the text field that was focused when it opened, keyboard and all. The system alert and an overlay inside your own `Modal` leave focus to the platform. |
+| frosted       | `boolean`                 | —         | Enable the optional frosted overlay.                                                                                                                                                                                                   |
+| blurIntensity | `number`                  | —         | Override blur amount directly.                                                                                                                                                                                                         |
+| blurTintToken | `FrostedTintToken`        | —         | Tint token used for frosted mode.                                                                                                                                                                                                      |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:AlertDialogContent -->
@@ -2182,8 +2207,10 @@ through the suggestions while focus stays in the field, Enter chooses, Escape cl
 screen reader hears how many suggestions there are as they change. Each suggestion is
 named by its own words, label and description together. Inside React Native's plain
 `ScrollView`, set `keyboardShouldPersistTaps="handled"`, as WhileUI's scroll views do, or the
-first tap on a suggestion only closes the keyboard. `useCombobox` gives the same behaviour
-for a field drawn your own way.
+first tap on a suggestion only closes the keyboard. The suggestions close as the field
+loses focus; a press on one, however slow, keeps it. `useCombobox` gives the same behaviour
+for a field drawn your own way: spread `getListProps()` on the list, which on the web keeps
+a press in it from taking focus out of the field.
 
 <!-- api:Autocomplete -->
 
@@ -2251,22 +2278,24 @@ import { TokenInput } from '@thewhileloop/whileui';
 
 Agents see one control, its `tokens`, and set the whole list with `set(...tokens)`, checked
 as a person's typing would be: no empty or repeated token, at most `maxTokens`, and only
-suggestions when custom text is off. At the limit the field still takes Backspace.
+suggestions when custom text is off. At `maxTokens` the field takes no more text and
+offers no suggestions, the addition that reaches it is announced with the limit, and
+Backspace still removes the last token.
 
 <!-- api:TokenInput -->
 
-| Prop             | Type                         | Default | Description                                                                        |
-| ---------------- | ---------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| label (required) | `string`                     | —       | Names the field for screen readers and agents.                                     |
-| value            | `readonly string[]`          | —       | The tokens, supplied by the caller.                                                |
-| defaultValue     | `readonly string[]`          | `[]`    | The tokens at first, in uncontrolled mode.                                         |
-| onValueChange    | `(tokens: string[]) => void` | —       | Called with every token after one is added or removed.                             |
-| suggestions      | `readonly string[]`          | `[]`    | Offered under the field as the text narrows them; ones already added are left out. |
-| allowCustom      | `boolean`                    | `true`  | Whether typed text that is not a suggestion becomes a token.                       |
-| maxTokens        | `number`                     | —       | The most tokens it takes; the field stops taking text at the limit.                |
-| placeholder      | `string`                     | —       | Shown in the empty field.                                                          |
-| disabled         | `boolean`                    | `false` | Refuses typing, removing and agent steps.                                          |
-| className        | `string`                     | —       |                                                                                    |
+| Prop             | Type                         | Default | Description                                                                                                                                                          |
+| ---------------- | ---------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| label (required) | `string`                     | —       | Names the field for screen readers and agents.                                                                                                                       |
+| value            | `readonly string[]`          | —       | The tokens, supplied by the caller.                                                                                                                                  |
+| defaultValue     | `readonly string[]`          | `[]`    | The tokens at first, in uncontrolled mode.                                                                                                                           |
+| onValueChange    | `(tokens: string[]) => void` | —       | Called with every token after one is added or removed.                                                                                                               |
+| suggestions      | `readonly string[]`          | `[]`    | Offered under the field as the text narrows them; ones already added are left out.                                                                                   |
+| allowCustom      | `boolean`                    | `true`  | Whether typed text that is not a suggestion becomes a token.                                                                                                         |
+| maxTokens        | `number`                     | —       | The most tokens it takes. At the limit the field takes no more text and offers no suggestions, and reaching it is announced; Backspace still removes the last token. |
+| placeholder      | `string`                     | —       | Shown in the empty field.                                                                                                                                            |
+| disabled         | `boolean`                    | `false` | Refuses typing, removing and agent steps.                                                                                                                            |
+| className        | `string`                     | —       |                                                                                                                                                                      |
 
 <!-- /api:TokenInput -->
 
@@ -2284,7 +2313,7 @@ import { AmountInput, amountToMinor } from '@thewhileloop/whileui';
 
 function Deposit() {
   const [amount, setAmount] = useState('');
-  const cents = amountToMinor(amount, 2); // 1250 for "12.50"; null while empty or half typed
+  const cents = amountToMinor(amount, 2); // 1250 for "12.50", 1200 for "12."; null while empty
   return (
     <AmountInput currency="EUR" label="Amount in EUR" value={amount} onValueChange={setAmount} />
   );
@@ -2598,7 +2627,8 @@ nests a checkbox inside a checkbox, which Android and web expose as two. For a r
 leads with an avatar or icon, such as a member of a class, pass it as `leading`: it stays
 part of the one row, hidden from screen readers, and the label still names the control,
 with `description` after it. An `aria-label` or `accessibilityLabel` you pass replaces
-that name.
+that name. A labelled row reaches the 48dp touch target from its own measured height,
+above and below, so rows in a list do not reach into each other.
 
 <!-- api:Checkbox -->
 
@@ -2723,6 +2753,10 @@ marks the selected indicator without replacing the option's foreground colour. L
 selected values stay on one line and truncate without displacing the trigger chevron.
 For popover presentation on web, the options panel matches the trigger width, caps
 itself to the collision-available viewport, and wraps long option labels inside it.
+
+`onValueChange` reports the chosen item's `value` and `label` on every platform. Pass
+`value={null}` to show the placeholder while the Select stays controlled, as after a form
+reset; `undefined` leaves it uncontrolled, holding whatever was last chosen.
 
 The package carries no haptics. For a tap on choosing, call your own in `onValueChange`,
 for example `Haptics.selectionAsync()` from expo-haptics.
@@ -2870,8 +2904,9 @@ import { SelectField } from '@thewhileloop/whileui';
 ```
 
 An option's `value` may be `''`, for choices such as "None" or "All"; the `Select`
-primitive cannot hold an empty value, so `SelectField` carries it through for you. The
-trigger is named by the label and the current choice ("Studio, Any studio").
+primitive cannot hold an empty value, so `SelectField` carries it through for you. A
+`value` that matches no option shows the placeholder, so resetting a form clears the
+field. The trigger is named by the label and the current choice ("Studio, Any studio").
 
 <!-- api:SelectField -->
 
@@ -2893,21 +2928,23 @@ trigger is named by the label and the current choice ("Studio, Any studio").
 ## Tabs
 
 ```tsx
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@thewhileloop/whileui';
+import { Tabs, TabsList, TabsTrigger, TabsTriggerText, TabsContent } from '@thewhileloop/whileui';
 
 <Tabs defaultValue="upcoming">
   <TabsList>
-    <TabsTrigger value="upcoming">
-      <Text>Upcoming</Text>
-    </TabsTrigger>
+    <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
     <TabsTrigger value="past">
-      <Text>Past</Text>
+      <TabsTriggerText>Past</TabsTriggerText>
     </TabsTrigger>
   </TabsList>
   <TabsContent value="upcoming">{/* Upcoming classes */}</TabsContent>
   <TabsContent value="past">{/* Past classes */}</TabsContent>
 </Tabs>;
 ```
+
+A string label is drawn as `TabsTriggerText`, which is in the foreground on the active tab
+and muted on the others, at the same weight in both. Put it inside the trigger yourself when
+the label sits beside an icon; a plain `Text` does not know which tab is active.
 
 On web the tab list is one Tab stop, the arrow keys move between tabs and select them,
 and each panel is a `tabpanel` named by its tab; behaviour comes from
@@ -2949,7 +2986,8 @@ import {
 
 Each trigger is a button that says whether its panel is open (`aria-expanded`). It is not
 wrapped in a heading: the right level depends on your page, so wrap it yourself where the
-outline needs one.
+outline needs one. An `onPress` on `AccordionTrigger` runs before the panel toggles, and
+a `style` on `AccordionContent` joins its fade rather than replacing it.
 
 <!-- api:Accordion -->
 
@@ -2984,9 +3022,12 @@ import { Avatar, AvatarImage, AvatarFallback } from '@thewhileloop/whileui';
 Also accepts the props of `ViewProps`.
 <!-- /api:Avatar -->
 
-`AvatarImage` keeps `AvatarFallback` visible while loading or after an error. Its
-`onLoadingStatusChange` callback reports `'loading'`, `'loaded'`, and `'error'`, including
-when a changed source begins loading, while the standard image event callbacks still run.
+`AvatarImage` keeps `AvatarFallback` visible while loading or after an error: the image
+fills the circle behind it, and the fallback goes once the image has loaded. A new source
+shows the fallback until it loads, and removing the image, as `{url && <AvatarImage …/>}`
+does, shows it again. Its `onLoadingStatusChange` callback reports `'loading'`,
+`'loaded'`, and `'error'`, including when a changed source begins loading, while the
+standard image event callbacks still run.
 
 ## Progress
 
@@ -2998,12 +3039,12 @@ import { Progress } from '@thewhileloop/whileui';
 
 <!-- api:Progress -->
 
-| Prop               | Type                        | Default     | Description |
-| ------------------ | --------------------------- | ----------- | ----------- |
-| value              | `number`                    | `0`         |             |
-| indicatorClassName | `string`                    | —           |             |
-| className          | `string`                    | —           |             |
-| size               | `'sm' \| 'lg' \| 'default'` | `'default'` |             |
+| Prop               | Type                        | Default     | Description                                                                          |
+| ------------------ | --------------------------- | ----------- | ------------------------------------------------------------------------------------ |
+| value              | `number`                    | `0`         | Percent done, 0 to 100. Outside that it is clamped; a value that is not finite is 0. |
+| indicatorClassName | `string`                    | —           |                                                                                      |
+| className          | `string`                    | —           |                                                                                      |
+| size               | `'sm' \| 'lg' \| 'default'` | `'default'` |                                                                                      |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:Progress -->
@@ -3125,14 +3166,14 @@ import { Popover, PopoverTrigger, PopoverContent } from '@thewhileloop/whileui';
 
 <!-- api:PopoverContent -->
 
-| Prop          | Type                     | Default       | Description                                                                                           |
-| ------------- | ------------------------ | ------------- | ----------------------------------------------------------------------------------------------------- |
-| className     | `string`                 | —             |                                                                                                       |
-| portalHost    | `string`                 | —             |                                                                                                       |
-| insets        | `Partial<OverlayInsets>` | —             | Collision padding. Defaults to safe area plus a margin so the panel never sits flush against an edge. |
-| frosted       | `boolean`                | `false`       | Enable the optional frosted overlay.                                                                  |
-| blurIntensity | `number`                 | subtle preset | Override blur amount directly.                                                                        |
-| blurTintToken | `FrostedTintToken`       | `'popover'`   | Tint token used for frosted mode.                                                                     |
+| Prop          | Type                     | Default       | Description                                                                                                                                        |
+| ------------- | ------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className     | `string`                 | —             |                                                                                                                                                    |
+| portalHost    | `string`                 | —             |                                                                                                                                                    |
+| insets        | `Partial<OverlayInsets>` | —             | Native only. Collision padding: the safe area plus a margin unless set, so the panel never sits flush against an edge. The web popover ignores it. |
+| frosted       | `boolean`                | `false`       | Enable the optional frosted overlay.                                                                                                               |
+| blurIntensity | `number`                 | subtle preset | Override blur amount directly.                                                                                                                     |
+| blurTintToken | `FrostedTintToken`       | `'popover'`   | Tint token used for frosted mode.                                                                                                                  |
 
 Also accepts the props of the underlying primitive.
 <!-- /api:PopoverContent -->
@@ -3559,8 +3600,10 @@ A composer, inline or inside `DockedInput`. It forwards its ref to the `TextInpu
 - `variant` is `bar` or `card`.
 - Slots: `leftSlot`, `centerSlot` (such as a model or intent picker) and `rightSlot`.
 - `submitBehavior` is `newline` (the default), `submit` or `blurAndSubmit`.
-- `placeholderExamples` rotates through example prompts, and holds still with reduced
-  motion.
+- `placeholderExamples` rotates through example prompts after `placeholderPrefix`, which
+  stays put: each character is typed every `placeholderTypingInterval` ms, the whole
+  example holds for `placeholderPauseDuration` ms, and each is cleared every
+  `placeholderClearInterval` ms. It holds still with reduced motion.
 
 The field starts one line tall and grows with what is typed up to `smartInputMaxHeight`,
 on the web as well; the slots stay on the last line. In a `card`, the text starts just past
@@ -3717,7 +3760,8 @@ import { CodeBlock } from '@thewhileloop/whileui/code';
 `Markdown` supports headings, paragraphs, emphasis, links, lists, quotes, rules, inline
 code, and fenced code. It never opens links or writes to the clipboard itself:
 `onLinkPress` and `codeActions` keep those capabilities in the application. `CodeBlock`
-is dependency-free and accepts an application-owned `actions` slot.
+is dependency-free and accepts an application-owned `actions` slot. Its header reads as
+"TypeScript code" to a screen reader, and the code reads as itself.
 
 ## Expo Router
 
@@ -3886,8 +3930,10 @@ at Nov, lowest $58,200 at Dec, from $58,200 to $73,328."; pass `formatValue` so 
 are read as money, or `accessibilityLabel` to say it better. `ProgressRing` is a progress
 bar with its percentage as its value. `DonutChart` colours its segments in steps from the
 primary; `useDonutColors(segments)` returns them for a legend, and a segment's own `color`
-wins. Line and bar charts measure their width from layout, so they fill their container;
-pass `width` to fix it.
+wins. A segment of zero or less is no part of the whole: it is not drawn and not read.
+`BarChart` grows a bar up from zero for a value above it and down for one below. Line and
+bar charts measure their width from layout, so they fill their container; pass `width` to
+fix it.
 
 <!-- api:LineChart -->
 
@@ -4008,7 +4054,8 @@ Also accepts the props of `ViewProps`.
 
 The skeleton returns whenever the primary image starts loading again. A failed primary
 source switches to `fallbackSource` when supplied without re-entering a primary/fallback
-loop.
+loop. A new `source` (another `uri`) starts over from the skeleton, even after an earlier
+source fell back.
 
 ## DatePickerModal / DatePickerInline / DateRangePickerModal / TimePickerModal
 
@@ -4029,8 +4076,15 @@ colours yourself, pass `theme` with React Native colour strings (hex, rgb, hsl o
   `DateRangePickerTrigger` as the trigger.
 - **TimePickerModal**: hour and minute wheels (plus AM/PM under a 12-hour `hourCycle`) in
   the same bottom sheet, so a form's date and time fields open the same way. `value` is
-  always `HH:MM` in 24-hour form. Each wheel is one adjustable element for assistive
-  technology and the keyboard. Use `TimePickerTrigger` as the trigger.
+  always `HH:MM` in 24-hour form. `minuteStep` is rounded to a whole number from 1 to 30,
+  and a `value` between two of its minutes opens on the earlier one, which Done saves.
+  Each wheel is one adjustable element for assistive technology and the keyboard, and
+  selects the row it comes to rest on, on the web as well. Use `TimePickerTrigger` as the
+  trigger.
+
+Each modal's draft starts from `value` every time it opens; a cancel discards it. The
+trigger stays on the page while the sheet is open, so on the web focus returns to it when
+the sheet closes.
 
 ```tsx
 import { TimePickerModal, TimePickerTrigger } from '@thewhileloop/whileui';
@@ -4083,22 +4137,22 @@ function Booking() {
 
 <!-- api:DatePickerModal -->
 
-| Prop                    | Type                             | Default                | Description                                                                      |
-| ----------------------- | -------------------------------- | ---------------------- | -------------------------------------------------------------------------------- |
-| value                   | `string \| null`                 | —                      | Controlled: selected date in YYYY-MM-DD                                          |
-| onValueChange           | `(date: string \| null) => void` | —                      | Controlled: change handler                                                       |
-| open (required)         | `boolean`                        | —                      | Modal open state                                                                 |
-| onOpenChange (required) | `(open: boolean) => void`        | —                      | Modal open change handler                                                        |
-| minDate                 | `string`                         | —                      | Minimum selectable date YYYY-MM-DD                                               |
-| maxDate                 | `string`                         | —                      | Maximum selectable date YYYY-MM-DD                                               |
-| theme                   | `CalendarTheme`                  | —                      | Calendar colours to use in place of the theme's, as React Native colour strings. |
-| trigger                 | `React.ReactNode`                | —                      | Trigger element. If not provided, no trigger is rendered.                        |
-| title                   | `string`                         | `'Select date'`        | Title shown in modal header                                                      |
-| confirmLabel            | `string`                         | `'Done'`               | Button label for confirm                                                         |
-| className               | `string`                         | —                      |                                                                                  |
-| frosted                 | `boolean`                        | `false`                | Enable the optional frosted overlay.                                             |
-| blurIntensity           | `number`                         | medium preset          | Override blur amount directly.                                                   |
-| blurTintToken           | `FrostedTintToken`               | `'surfaceTranslucent'` | Tint token used for frosted mode.                                                |
+| Prop                    | Type                             | Default         | Description                                                                      |
+| ----------------------- | -------------------------------- | --------------- | -------------------------------------------------------------------------------- |
+| value                   | `string \| null`                 | —               | Controlled: selected date in YYYY-MM-DD                                          |
+| onValueChange           | `(date: string \| null) => void` | —               | Controlled: change handler                                                       |
+| open (required)         | `boolean`                        | —               | Modal open state                                                                 |
+| onOpenChange (required) | `(open: boolean) => void`        | —               | Modal open change handler                                                        |
+| minDate                 | `string`                         | —               | Minimum selectable date YYYY-MM-DD                                               |
+| maxDate                 | `string`                         | —               | Maximum selectable date YYYY-MM-DD                                               |
+| theme                   | `CalendarTheme`                  | —               | Calendar colours to use in place of the theme's, as React Native colour strings. |
+| trigger                 | `React.ReactNode`                | —               | Trigger element. If not provided, no trigger is rendered.                        |
+| title                   | `string`                         | `'Select date'` | Title shown in modal header                                                      |
+| confirmLabel            | `string`                         | `'Done'`        | Button label for confirm                                                         |
+| className               | `string`                         | —               |                                                                                  |
+| frosted                 | `boolean`                        | —               | Enable the optional frosted overlay.                                             |
+| blurIntensity           | `number`                         | —               | Override blur amount directly.                                                   |
+| blurTintToken           | `FrostedTintToken`               | —               | Tint token used for frosted mode.                                                |
 
 <!-- /api:DatePickerModal -->
 
@@ -4107,22 +4161,22 @@ function Booking() {
 
 <!-- api:DateRangePickerModal -->
 
-| Prop                    | Type                                 | Default                | Description                                                                      |
-| ----------------------- | ------------------------------------ | ---------------------- | -------------------------------------------------------------------------------- |
-| value                   | `DateRange \| null`                  | —                      | Controlled: selected range                                                       |
-| onValueChange           | `(range: DateRange \| null) => void` | —                      | Controlled: change handler                                                       |
-| open (required)         | `boolean`                            | —                      | Modal open state                                                                 |
-| onOpenChange (required) | `(open: boolean) => void`            | —                      | Modal open change handler                                                        |
-| minDate                 | `string`                             | —                      | Minimum selectable date YYYY-MM-DD                                               |
-| maxDate                 | `string`                             | —                      | Maximum selectable date YYYY-MM-DD                                               |
-| theme                   | `CalendarTheme`                      | —                      | Calendar colours to use in place of the theme's, as React Native colour strings. |
-| trigger                 | `React.ReactNode`                    | —                      | Trigger element. If not provided, no trigger is rendered.                        |
-| title                   | `string`                             | `'Select date range'`  | Title shown in modal header                                                      |
-| confirmLabel            | `string`                             | `'Done'`               | Button label for confirm                                                         |
-| className               | `string`                             | —                      |                                                                                  |
-| frosted                 | `boolean`                            | `false`                | Enable the optional frosted overlay.                                             |
-| blurIntensity           | `number`                             | medium preset          | Override blur amount directly.                                                   |
-| blurTintToken           | `FrostedTintToken`                   | `'surfaceTranslucent'` | Tint token used for frosted mode.                                                |
+| Prop                    | Type                                 | Default               | Description                                                                      |
+| ----------------------- | ------------------------------------ | --------------------- | -------------------------------------------------------------------------------- |
+| value                   | `DateRange \| null`                  | —                     | Controlled: selected range                                                       |
+| onValueChange           | `(range: DateRange \| null) => void` | —                     | Controlled: change handler                                                       |
+| open (required)         | `boolean`                            | —                     | Modal open state                                                                 |
+| onOpenChange (required) | `(open: boolean) => void`            | —                     | Modal open change handler                                                        |
+| minDate                 | `string`                             | —                     | Minimum selectable date YYYY-MM-DD                                               |
+| maxDate                 | `string`                             | —                     | Maximum selectable date YYYY-MM-DD                                               |
+| theme                   | `CalendarTheme`                      | —                     | Calendar colours to use in place of the theme's, as React Native colour strings. |
+| trigger                 | `React.ReactNode`                    | —                     | Trigger element. If not provided, no trigger is rendered.                        |
+| title                   | `string`                             | `'Select date range'` | Title shown in modal header                                                      |
+| confirmLabel            | `string`                             | `'Done'`              | Button label for confirm                                                         |
+| className               | `string`                             | —                     |                                                                                  |
+| frosted                 | `boolean`                            | —                     | Enable the optional frosted overlay.                                             |
+| blurIntensity           | `number`                             | —                     | Override blur amount directly.                                                   |
+| blurTintToken           | `FrostedTintToken`                   | —                     | Tint token used for frosted mode.                                                |
 
 <!-- /api:DateRangePickerModal -->
 
@@ -4440,8 +4494,9 @@ import { ErrorBoundary } from '@thewhileloop/whileui';
 
 A screen led by a picture: the hero fills the top of the screen under the status bar, the
 content rises over it on a sheet with rounded top corners, and a compact bar with the title
-takes over once the hero has scrolled away. The hero drifts at half the scroll speed and
-stretches when pulled down; under reduced motion it moves with the page.
+takes over once the hero has scrolled away. The hero drifts at half the scroll speed and,
+pulled down, stretches from the top of the screen to stay under the sheet; under reduced
+motion it moves with the page.
 
 ```tsx
 import { HeroScrollView, Text } from '@thewhileloop/whileui';
@@ -4507,18 +4562,19 @@ import { PullToRefreshScrollView } from '@thewhileloop/whileui';
 
 <!-- api:PullToRefreshScrollView -->
 
-| Prop                              | Type                          | Default | Description                                                                                                                                                     |
-| --------------------------------- | ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| refreshing (required)             | `boolean`                     | —       | Whether refresh is in progress.                                                                                                                                 |
-| onRefresh (required)              | `() => void \| Promise<void>` | —       | Called on a pull, or the Refresh accessibility action. The spinner follows `refreshing`, which you control. A rejection is caught; show why it failed yourself. |
-| refreshColor                      | `string`                      | —       | Override tint/colors. Defaults to theme primary.                                                                                                                |
-| automaticallyAdjustKeyboardInsets | `boolean`                     | `true`  | iOS only. Inset the content by whatever the keyboard covers and scroll a focused field above it, so a search box or an inline form in the list stays reachable. |
-| className                         | `string`                      | —       |                                                                                                                                                                 |
+| Prop                              | Type                          | Default                                | Description                                                                                                                                                                                                                                                                                     |
+| --------------------------------- | ----------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| refreshing (required)             | `boolean`                     | —                                      | Whether refresh is in progress.                                                                                                                                                                                                                                                                 |
+| onRefresh (required)              | `() => void \| Promise<void>` | —                                      | Called on a pull, or the Refresh accessibility action. The spinner follows `refreshing`, which you control. A rejection is caught; show why it failed yourself.                                                                                                                                 |
+| refreshColor                      | `string`                      | —                                      | Override tint/colors. Defaults to theme primary.                                                                                                                                                                                                                                                |
+| automaticallyAdjustKeyboardInsets | `boolean`                     | `true, false inside a Sheet or Dialog` | iOS only. Inset the content by whatever the keyboard covers and scroll a focused field above it, so a search box or an inline form in the list stays reachable. Inside a `Sheet` or `Dialog`, which lift themselves above the keyboard, the default is false, as for `KeyboardAwareScrollView`. |
+| className                         | `string`                      | —                                      |                                                                                                                                                                                                                                                                                                 |
 
 Also accepts the props of `ScrollViewProps`.
 <!-- /api:PullToRefreshScrollView -->
 
-The scroll view owns the refresh gesture; don't pass `refreshControl`. It bounces even
+The scroll view owns the refresh gesture; don't pass `refreshControl`. Inside a `Sheet` or
+`Dialog` it leaves the keyboard to the surface, as `KeyboardAwareScrollView` does. It bounces even
 when content is shorter than the screen, so a short list can still be pulled. Screen
 reader users get the same refresh as a Refresh accessibility action, since they
 cannot pull. It is ignored while `refreshing` is true, and any `accessibilityActions` you
@@ -4816,7 +4872,9 @@ import { DrawerMenu } from '@thewhileloop/whileui';
 <!-- /api:DrawerMenu -->
 
 Closes from the backdrop, an item, Android back or Escape on web. It is hosted in a modal
-on every platform, so keyboard focus stays inside it while it is open.
+on every platform, so keyboard focus stays inside it while it is open. The row for `value`
+is the current page on the web (`aria-current="page"`) and selected on iOS and Android, so
+a screen reader names the screen showing.
 
 ## More components
 
@@ -5129,6 +5187,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@thewhilelo
   </CollapsibleContent>
 </Collapsible>;
 ```
+
+`CollapsibleContent` renders only while open. With `forceMount` it stays mounted, so a
+field in it keeps its state, and closed it takes no touches, is hidden from screen
+readers, and leaves the layout and the Tab order once its fade has finished.
 
 <!-- api:Collapsible -->
 

@@ -73,7 +73,10 @@ export function useCarousel({
   const [internal, setInternal] = useState(defaultIndex);
   const index = Math.min(Math.max(controlled ?? internal, 0), Math.max(slides.length - 1, 0));
   // Where the scroll view rests, so a swipe's own scroll is not answered with a scrollTo.
-  const shown = useRef(index);
+  // It starts at the first slide whatever the index, until the first layout moves it.
+  const shown = useRef(0);
+  // The width the scroll view was last placed for: a new one moves the offset in step.
+  const placedFor = useRef(0);
   // A dot's jump scrolls past the slides between; they are not stops on the way.
   const heading = useRef<number | null>(null);
 
@@ -88,12 +91,16 @@ export function useCarousel({
     settle(target);
   }
 
-  // A dot, an agent or the caller moved the index: bring that slide into view.
+  // A dot, an agent or the caller moved the index: bring that slide into view. The first
+  // layout and a new width, a rotation say, put the slide in place at once.
   useEffect(() => {
-    if (width === 0 || shown.current === index) return;
+    if (width === 0) return;
+    const resized = placedFor.current !== width;
+    if (!resized && shown.current === index) return;
+    placedFor.current = width;
+    if (shown.current !== index) heading.current = index;
     shown.current = index;
-    heading.current = index;
-    scroll.current?.scrollTo({ x: index * width, animated: true });
+    scroll.current?.scrollTo({ x: index * width, animated: !resized });
   }, [index, width]);
 
   useAgentControl({
@@ -126,7 +133,8 @@ export function useCarousel({
       scrollEventThrottle: 16,
       onLayout: (event) => setWidth(event.nativeEvent.layout.width),
       onScroll: (event) => {
-        if (width === 0) return;
+        // Not yet placed for this width: the offset still counts in the old one.
+        if (width === 0 || placedFor.current !== width) return;
         const resting = Math.round(event.nativeEvent.contentOffset.x / width);
         if (heading.current !== null) {
           if (resting === heading.current) heading.current = null;

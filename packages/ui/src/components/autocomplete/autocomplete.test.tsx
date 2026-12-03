@@ -78,19 +78,15 @@ describe('Autocomplete', () => {
     }
   });
 
-  it('closes a moment after the field loses focus', async () => {
-    jest.useFakeTimers();
-    try {
-      await render(<Autocomplete label="City" options={CITIES} />);
-      await fireEvent(field(), 'focus');
-      await fireEvent.changeText(field(), 'lu');
-      await fireEvent(field(), 'blur');
-      expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
-      await act(() => jest.advanceTimersByTime(200));
-      expect(screen.queryByRole('option')).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+  // No timer: a press on a suggestion keeps the field focused, so a blur is the person
+  // leaving the field, and the list closes with it.
+  it('closes as the field loses focus', async () => {
+    await render(<Autocomplete label="City" options={CITIES} />);
+    await fireEvent(field(), 'focus');
+    await fireEvent.changeText(field(), 'lu');
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+    await fireEvent(field(), 'blur');
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
   it('types as its field needs, such as an email with no capital', async () => {

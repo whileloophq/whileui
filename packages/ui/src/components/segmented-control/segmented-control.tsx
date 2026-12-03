@@ -391,7 +391,10 @@ function SegmentedControl({
 
   return (
     <SegmentedControlContext.Provider value={contextValue}>
-      {scroll ? <ScrollFade>{group}</ScrollFade> : group}
+      {/* `auto` measures in place, its segments overflowing the row for that one pass
+          before the paint. Measuring inside the scroll view and drawing without it changed
+          the element above the group, which remounted the group and every segment. */}
+      {wrap === 'scroll' ? <ScrollFade>{group}</ScrollFade> : group}
     </SegmentedControlContext.Provider>
   );
 }

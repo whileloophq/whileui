@@ -88,57 +88,46 @@ function useRotatingPlaceholder({
     // to start and nothing for this effect to do.
     if (!active || reduceMotion || examples.length === 0) return;
 
-    let charIndex = 0;
-    let elapsed = 0;
-    let phase: 'typing' | 'pause' | 'clearing' = 'typing';
+    // One timeout at a time, each due when its own step is: a character typed, the pause
+    // on the whole example, a character cleared. Nothing runs between steps.
     let exampleIndex = exampleIndexRef.current;
-    const resolution = Math.max(16, Math.min(typingInterval, clearIntervalMs));
+    let chars = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const example = () => examples[exampleIndex % examples.length]!;
+    const after = (delay: number, step: () => void) => {
+      timer = setTimeout(step, Math.max(delay, 1));
+    };
+    const type = () => {
+      chars += 1;
+      setAnimatedPlaceholder(example().slice(0, chars));
+      if (chars < example().length) after(typingInterval, type);
+      else after(pauseDuration, clear);
+    };
+    const clear = () => {
+      chars -= 1;
+      setAnimatedPlaceholder(example().slice(0, Math.max(0, chars)));
+      if (chars > 0) {
+        after(clearIntervalMs, clear);
+        return;
+      }
+      exampleIndex += 1;
+      exampleIndexRef.current = exampleIndex;
+      after(typingInterval, type);
+    };
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing before the first tick is part of starting the timer; without it the previous example's tail stays until the next interval
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing before the first step is part of starting the animation; without it the previous example's tail stays until the first character
     setAnimatedPlaceholder('');
-    const timer = setInterval(() => {
-      elapsed += resolution;
-      const target = `${prefix}${examples[exampleIndex % examples.length]}`;
-      const phaseDuration =
-        phase === 'typing'
-          ? Math.max(typingInterval, 1)
-          : phase === 'pause'
-            ? Math.max(pauseDuration, 1)
-            : Math.max(clearIntervalMs, 1);
-
-      if (elapsed < phaseDuration) return;
-      elapsed = 0;
-
-      if (phase === 'typing') {
-        charIndex += 1;
-        setAnimatedPlaceholder(target.slice(0, charIndex));
-        if (charIndex >= target.length) phase = 'pause';
-        return;
-      }
-
-      if (phase === 'pause') {
-        phase = 'clearing';
-        return;
-      }
-
-      charIndex -= 1;
-      setAnimatedPlaceholder(target.slice(0, Math.max(0, charIndex)));
-      if (charIndex <= 0) {
-        phase = 'typing';
-        exampleIndex += 1;
-        exampleIndexRef.current = exampleIndex;
-      }
-    }, resolution);
-
-    return () => clearInterval(timer);
-  }, [active, clearIntervalMs, examplesKey, pauseDuration, prefix, reduceMotion, typingInterval]);
+    after(typingInterval, type);
+    return () => clearTimeout(timer);
+  }, [active, clearIntervalMs, examplesKey, pauseDuration, reduceMotion, typingInterval]);
 
   if (!active) return '';
   if (reduceMotion) {
     const examples = examplesKey ? examplesKey.split(SEPARATOR) : [];
     return examples.length > 0 ? `${prefix}${examples[0]}` : prefix;
   }
-  return animatedPlaceholder || prefix;
+  // The prefix stays; only the example after it is typed and cleared.
+  return `${prefix}${animatedPlaceholder}`;
 }
 
 function useSmartInputPlaceholder({

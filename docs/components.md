@@ -109,12 +109,12 @@ evidence behind it.
 
 ### Layout
 
-| Component       | Notes                                    |
-| --------------- | ---------------------------------------- |
-| **Tabs**        | TabsList, TabsTrigger, TabsContent       |
-| **Accordion**   | AccordionItem, AccordionTrigger, Content |
-| **Collapsible** | CollapsibleTrigger, CollapsibleContent   |
-| **Container**   | Centred content column with a max width  |
+| Component       | Notes                                               |
+| --------------- | --------------------------------------------------- |
+| **Tabs**        | TabsList, TabsTrigger, TabsTriggerText, TabsContent |
+| **Accordion**   | AccordionItem, AccordionTrigger, Content            |
+| **Collapsible** | CollapsibleTrigger, CollapsibleContent              |
+| **Container**   | Centred content column with a max width             |
 
 ### Overlays and menus
 
@@ -254,7 +254,7 @@ Each is one image to a screen reader, named by a summary of its data; see
 | Block            | Description                                                     |
 | ---------------- | --------------------------------------------------------------- |
 | **LineChart**    | A series over time with a soft area and the latest value marked |
-| **BarChart**     | Amounts from a zero baseline, one bar highlighted               |
+| **BarChart**     | Amounts above and below a zero baseline, one bar highlighted    |
 | **DonutChart**   | Parts of a whole, with the total in the middle                  |
 | **Sparkline**    | A trend in a line of text or a card corner                      |
 | **ProgressRing** | A share as a ring, reported as a progress bar                   |

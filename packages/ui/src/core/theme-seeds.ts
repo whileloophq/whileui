@@ -159,6 +159,7 @@ export function themeFromSeeds(input: {
 export interface ContrastCheck {
   /** "foreground on background" */
   pair: string;
+  /** The ratio, rounded to two places for reading; `pass` compares the exact one. */
   ratio: number;
   /** 4.5 for text, 3 for focus rings and other non-text UI (WCAG 1.4.3, 1.4.11). */
   min: number;
@@ -195,8 +196,10 @@ function onPage(color: string, page: string): string {
 export function checkThemeContrast(colors: ThemeColors): ContrastCheck[] {
   const check = ([fg, bg]: [keyof ThemeColors, keyof ThemeColors], min: number) => {
     const background = onPage(colors[bg], colors.background);
-    const ratio = Math.round(contrastRatio(onPage(colors[fg], background), background) * 100) / 100;
-    return { pair: `${fg} on ${bg}`, ratio, min, pass: ratio >= min };
+    const exact = contrastRatio(onPage(colors[fg], background), background);
+    // Rounded for the report only: 4.496 reads as 4.5 but fails 4.5.
+    const ratio = Math.round(exact * 100) / 100;
+    return { pair: `${fg} on ${bg}`, ratio, min, pass: exact >= min };
   };
   return [...TEXT_PAIRS.map((p) => check(p, 4.5)), ...UI_PAIRS.map((p) => check(p, 3))];
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { fireEvent, render, screen, userEvent } from '../../test/render';
 import {
@@ -238,6 +238,30 @@ describe('SegmentedControl wrap="auto"', () => {
 
     await result.rerender(sizes(['S', 'M', 'L']));
     expect(wrapped('S')).toBe(false);
+  });
+
+  it('keeps its segments mounted while it measures and after, and when it measures again', async () => {
+    layOut(360);
+    const mounts = jest.fn();
+    function Label({ children }: { children: string }) {
+      useEffect(() => mounts(), []);
+      return <SegmentedControlItemText>{children}</SegmentedControlItemText>;
+    }
+    const control = (labels: string[]) => (
+      <SegmentedControl defaultValue="a" aria-label="Size">
+        {labels.map((label, index) => (
+          <SegmentedControlItem key={index} value={String(index)} aria-label={label}>
+            <Label>{label}</Label>
+          </SegmentedControlItem>
+        ))}
+      </SegmentedControl>
+    );
+    const result = await render(control(['S', 'M']));
+    expect(mounts).toHaveBeenCalledTimes(2);
+
+    mounts.mockClear();
+    await result.rerender(control(['Small', 'Medium']));
+    expect(mounts).not.toHaveBeenCalled();
   });
 
   it('leaves an explicit wrap alone', async () => {

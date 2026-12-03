@@ -469,6 +469,8 @@ interface ToastContainerItemProps {
   clip?: Size;
   /** Reports the toast's own size while it is drawn whole. */
   onSize?: (id: string, size: Size) => void;
+  /** Reports that focus moved into this toast. */
+  onFocusIn: (id: string) => void;
   paused: boolean;
 }
 
@@ -481,6 +483,7 @@ function ToastContainerItem({
   edge,
   clip,
   onSize,
+  onFocusIn,
   paused,
 }: ToastContainerItemProps) {
   const motion = useMotionPolicy();
@@ -492,7 +495,8 @@ function ToastContainerItem({
   // -1 when the stack sits at the top, so "toward the edge" is up; 1 at the bottom.
   const toward = edge === 'top' ? -1 : 1;
   const front = depth === 0;
-  const shown = front || expanded;
+  // Past the visible few a toast has faded out, so it is out of reach even in the list.
+  const shown = depth < STACK_VISIBLE && (front || expanded);
 
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -589,6 +593,7 @@ function ToastContainerItem({
       // A toast behind another has been announced; it is not read again until in front.
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+      onFocus={() => onFocusIn(toast.id)}
     >
       <Animated.View className="w-full" style={stackStyle} pointerEvents="box-none">
         <GestureDetector gesture={pan}>
@@ -638,7 +643,11 @@ export function ToastContainer({
   const keyboard = useKeyboardHeight();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
   const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+  // The toast holding keyboard focus. A browser fires no blur when the focused element is
+  // removed, so focus counts only while its toast is still here; otherwise dismissing it
+  // left the stack attended and every timer paused.
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focused = focusedId !== null && toasts.some((toast) => toast.id === focusedId);
 
   // A desktop browser: a corner, and a stack that opens into a list to be read.
   const wide = Platform.OS === 'web' && windowWidth >= WIDE_BREAKPOINT;
@@ -708,14 +717,12 @@ export function ToastContainer({
         onPointerLeave?.(event);
         setHovered(false);
       }}
-      // Focus moving between two toasts blurs one and focuses the next in one batch.
-      onFocus={(event) => {
-        onFocus?.(event);
-        setFocused(true);
-      }}
+      // Focus moving between two toasts blurs one and focuses the next in one batch; the
+      // toast it lands in reports itself.
+      onFocus={onFocus}
       onBlur={(event) => {
         onBlur?.(event);
-        setFocused(false);
+        setFocusedId(null);
       }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
@@ -746,6 +753,7 @@ export function ToastContainer({
               edge={position}
               clip={whole ? undefined : frontSize}
               onSize={whole ? handleSize : undefined}
+              onFocusIn={setFocusedId}
               paused={attended}
             />
           );

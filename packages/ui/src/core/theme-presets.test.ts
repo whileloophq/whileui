@@ -160,6 +160,38 @@ describe('dark-only visual tokens', () => {
     expect(lightBlock).toContain('--ui-shadow-opacity-md: 0.08;');
   });
 
+  it('win in the dark block over the light value, utility radii included', () => {
+    const preset = createThemePreset({
+      name: 'kiln',
+      description: '',
+      light: base,
+      dark: base,
+      visual: { radiusSm: 4 },
+      darkVisual: { radiusSm: 9 },
+    });
+    const block = (css: string, name: string) =>
+      css.split(`@variant ${name} {`)[1]!.split('    }')[0]!;
+    const once = (body: string, line: string) => body.split(line).length - 1;
+
+    const many = themePresetsToCss([preset]);
+    for (const name of ['dark', 'kiln-dark']) {
+      const body = block(many, name);
+      expect(once(body, '--ui-radius-sm: 9;')).toBe(1);
+      expect(body).not.toContain('--ui-radius-sm: 4;');
+      expect(body).toContain('--radius-sm: 9px;');
+    }
+    for (const name of ['light', 'kiln-light']) {
+      const body = block(many, name);
+      expect(once(body, '--ui-radius-sm: 4;')).toBe(1);
+      expect(body).toContain('--radius-sm: 4px;');
+    }
+
+    // One preset: `rounded-sm` in the app's own markup follows the scheme too.
+    const one = themePresetToCss(preset);
+    expect(block(one, 'dark')).toContain('--radius-sm: 9px;');
+    expect(block(one, 'light')).toContain('--radius-sm: 4px;');
+  });
+
   it('add nothing to the dark block when unset', () => {
     const preset = createThemePreset({ name: 'plain', description: '', light: base, dark: base });
     expect(themePresetToCss(preset)).not.toMatch(/@variant dark \{[^}]*--ui-/);

@@ -27,6 +27,15 @@ test('Enter and a comma add, Backspace takes the last one back', async ({ page }
   await field.pressSequentially('Ash,');
   await expect(removeButton(page, 'Ash')).toBeVisible();
   await expect(page.getByText('Four layers is the kiln’s limit for one piece.')).toBeVisible();
+  await expect(
+    page.getByText('Added Ash. The limit of 4 is reached', { exact: true })
+  ).toBeAttached();
+  // Typing at the limit leaves the field empty, rather than text Return would drop.
+  await field.pressSequentially('Oribe');
+  await expect(field).toHaveValue('');
+  await expect(page.getByRole('listbox', { name: 'Glazes on this bowl suggestions' })).toHaveCount(
+    0
+  );
 
   await page.keyboard.press('Backspace');
   await expect(removeButton(page, 'Ash')).toBeHidden();

@@ -4,6 +4,8 @@
  * the range, where it peaks, and how it ends.
  */
 
+import { share } from './scale';
+
 export type FormatValue = (value: number) => string;
 
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -45,19 +47,25 @@ export function seriesSummary(
   return `${parts.join(', ')}.`;
 }
 
-/** Parts of a whole, largest first, each with its share. */
+/**
+ * Parts of a whole, largest first, each with its share. A part of zero or less is no part of
+ * the whole and is not drawn, so it is not read either.
+ */
 export function partsSummary(
   parts: readonly LabelledValue[],
   format: FormatValue = defaultFormat
 ): string {
-  const total = parts.reduce((sum, part) => sum + Math.max(0, part.value), 0);
-  if (total === 0) return 'Donut chart, no data.';
-  const described = [...parts]
+  const drawn = parts
     .map((part, index) => ({ part, index }))
+    .filter(({ part }) => share(part.value) > 0);
+  const total = drawn.reduce((sum, { part }) => sum + part.value, 0);
+  if (total === 0) return 'Donut chart, no data.';
+  const described = drawn
     .sort((a, b) => b.part.value - a.part.value)
     .map(
       ({ part, index }) =>
         `${at(part, index)} ${format(part.value)}, ${Math.round((part.value / total) * 100)}%`
     );
-  return `Donut chart, ${parts.length} parts totalling ${format(total)}: ${described.join('; ')}.`;
+  const count = `${drawn.length} ${drawn.length === 1 ? 'part' : 'parts'}`;
+  return `Donut chart, ${count} totalling ${format(total)}: ${described.join('; ')}.`;
 }

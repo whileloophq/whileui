@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { Text } from '../text';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger, TabsTriggerText } from './tabs';
 import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 
 describe('Tabs', () => {
@@ -55,6 +55,35 @@ describe('Tabs', () => {
     expect(style).toMatchObject({ borderRadius: 0, backgroundColor: '#123456' });
     const untouched = StyleSheet.flatten(screen.getByRole('tab', { name: 'Code' }).props.style);
     expect(untouched.minHeight).toBeGreaterThan(0);
+  });
+});
+
+describe('Tabs trigger text', () => {
+  it('draws a string label as text that knows whether its tab is active', async () => {
+    await render(
+      <Tabs defaultValue="preview">
+        <TabsList>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
+          <TabsTrigger value="code">
+            <TabsTriggerText>Code</TabsTriggerText>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+
+    expect(screen.getByRole('tab', { name: 'Preview' })).toBeSelected();
+    const active = String(screen.getByText('Preview').props.className);
+    const inactive = String(screen.getByText('Code').props.className);
+    expect(active).toContain('text-foreground');
+    expect(active).not.toContain('text-muted-foreground');
+    expect(inactive).toContain('text-muted-foreground');
+    // The weight stays put between states, so the label does not change width.
+    expect(active).toContain('font-medium');
+    expect(inactive).toContain('font-medium');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Code' }));
+    expect(String(screen.getByText('Code').props.className)).not.toContain('text-muted-foreground');
+    expect(String(screen.getByText('Preview').props.className)).toContain('text-muted-foreground');
   });
 });
 

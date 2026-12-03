@@ -1,6 +1,7 @@
-import { createRef, useState, type Ref } from 'react';
+import { createRef, useEffect, useState, type Ref } from 'react';
 import { Dimensions, StyleSheet, type MeasureOnSuccessCallback } from 'react-native';
-import { render, screen, userEvent, within } from '../../test/render';
+import * as SelectPrimitive from '@rn-primitives/select';
+import { act, render, screen, userEvent, within } from '../../test/render';
 import {
   Select,
   SelectContent,
@@ -174,5 +175,51 @@ describe('a class on SelectContent', () => {
     } finally {
       Dimensions.set({ window: phone, screen: phone });
     }
+  });
+});
+
+describe('Select value', () => {
+  it('shows the placeholder, muted, when controlled with nothing chosen', async () => {
+    await render(
+      <Select value={null} onValueChange={jest.fn()}>
+        <SelectTrigger accessibilityLabel="Fruit">
+          <SelectValue placeholder="Pick a fruit" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem label="Apple" value="apple" />
+        </SelectContent>
+      </Select>
+    );
+    const value = screen.getByTestId('select-value');
+    expect(value).toHaveTextContent('Pick a fruit');
+    expect(value.props.className).toContain('text-muted-foreground');
+  });
+
+  it("reports the chosen item's label when the primitive reports the value as the label", async () => {
+    // The web primitive calls back with `{ value, label: value }`; the root looks the label
+    // up from the items, which this stands in for on native.
+    const onValueChange = jest.fn();
+    const probe: { root?: ReturnType<typeof SelectPrimitive.useRootContext> } = {};
+    function Probe() {
+      const root = SelectPrimitive.useRootContext();
+      useEffect(() => {
+        probe.root = root;
+      });
+      return null;
+    }
+    await render(
+      <Select onValueChange={onValueChange}>
+        <Probe />
+        <SelectTrigger accessibilityLabel="Fruit">
+          <SelectValue placeholder="Pick a fruit" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem label="Cherry" value="cherry" />
+        </SelectContent>
+      </Select>
+    );
+    await open();
+    await act(() => probe.root?.onValueChange({ value: 'cherry', label: 'cherry' }));
+    expect(onValueChange).toHaveBeenCalledWith({ value: 'cherry', label: 'Cherry' });
   });
 });

@@ -2,6 +2,7 @@ import { RefreshControl } from 'react-native';
 import { render, screen } from '../../test/render';
 import { Text } from '../../components/text';
 import { nextTask } from '../../test/async';
+import { KeyboardAvoiderContext } from '../../lib/keyboard-lift';
 import { PullToRefreshScrollView } from './pull-to-refresh-scroll-view';
 
 describe('PullToRefreshScrollView', () => {
@@ -74,5 +75,20 @@ describe('PullToRefreshScrollView', () => {
     scrollView.props.onAccessibilityAction({ nativeEvent: { actionName: 'refresh' } });
     await nextTask();
     expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  // It forced true and overrode the scroll view's own default inside a sheet, so iOS
+  // counted the keyboard twice: once in the inset and once in the sheet's lift.
+  it('leaves keyboard avoidance to a sheet or dialog that lifts itself', async () => {
+    await render(
+      <KeyboardAvoiderContext.Provider value={{ register: () => () => {} }}>
+        <PullToRefreshScrollView refreshing={false} onRefresh={jest.fn()} testID="refresh-scroll">
+          <Text>Activity</Text>
+        </PullToRefreshScrollView>
+      </KeyboardAvoiderContext.Provider>
+    );
+    expect(screen.getByTestId('refresh-scroll').props.automaticallyAdjustKeyboardInsets).toBe(
+      false
+    );
   });
 });

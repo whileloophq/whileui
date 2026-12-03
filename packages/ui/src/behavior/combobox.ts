@@ -61,6 +61,17 @@ export interface ComboboxInputProps {
   autoComplete: 'off';
 }
 
+export interface ComboboxListProps {
+  nativeID: string;
+  role: 'listbox';
+  'aria-label': string;
+  /**
+   * Web only: a press inside the list keeps focus in the field, as the combobox pattern
+   * asks, so the field's blur means the person left it.
+   */
+  onMouseDown?: (event: { preventDefault: () => void }) => void;
+}
+
 export interface ComboboxOptionProps {
   nativeID: string;
   role: 'option';
@@ -83,7 +94,7 @@ export interface Combobox {
   /** Spread on the WhileUI `Input`. */
   getInputProps: () => ComboboxInputProps;
   /** Spread on the suggestions' container. */
-  getListProps: () => { nativeID: string; role: 'listbox'; 'aria-label': string };
+  getListProps: () => ComboboxListProps;
   /** Spread on each suggestion's `Pressable`. */
   getOptionProps: (id: string) => ComboboxOptionProps;
   /** Chooses an option, as a press on it does. */
@@ -172,11 +183,6 @@ export function useCombobox({
     setActiveIndex(-1);
   }
 
-  // A tap on a suggestion blurs the field before the press lands; closing a moment after
-  // the blur lets the press choose first.
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(blurTimer.current ?? undefined), []);
-
   // How many suggestions there are, spoken as they change. The web's live region is the
   // component's to draw; iOS and Android are told here.
   const count = showing ? suggestions.length : -1;
@@ -243,13 +249,10 @@ export function useCombobox({
     return {
       value: inputValue,
       onChangeText: type,
-      onFocus: () => {
-        clearTimeout(blurTimer.current ?? undefined);
-        setOpen(true);
-      },
-      onBlur: () => {
-        blurTimer.current = setTimeout(() => setOpen(false), 150);
-      },
+      onFocus: () => setOpen(true),
+      // Pressing a suggestion never blurs the field: the web list keeps focus in it, and a
+      // tap on iOS and Android leaves it focused. A blur is the person leaving.
+      onBlur: () => setOpen(false),
       onKeyPress: (event) => {
         const key = event.nativeEvent.key;
         if (key === 'ArrowDown') move(1);
@@ -301,6 +304,9 @@ export function useCombobox({
       nativeID: listId,
       role: 'listbox',
       'aria-label': `${label} suggestions`,
+      ...(Platform.OS === 'web'
+        ? { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() }
+        : null),
     }),
     getOptionProps,
     select,

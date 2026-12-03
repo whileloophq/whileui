@@ -76,6 +76,58 @@ describe('withoutClassOverrides', () => {
     expect(withoutClassOverrides(panel, 'border-t-forest')).toEqual(panel);
   });
 
+  it('drops the padding a side class covers, and keeps the other sides as longhands', () => {
+    const card = { padding: 16, backgroundColor: '#fff' };
+    expect(withoutClassOverrides(card, 'pt-0')).toEqual({
+      paddingBottom: 16,
+      paddingLeft: 16,
+      paddingRight: 16,
+      backgroundColor: '#fff',
+    });
+    expect(withoutClassOverrides(card, 'pt-0 pb-2')).toEqual({
+      paddingLeft: 16,
+      paddingRight: 16,
+      backgroundColor: '#fff',
+    });
+    expect(withoutClassOverrides(card, 'px-0')).toEqual({
+      paddingTop: 16,
+      paddingBottom: 16,
+      backgroundColor: '#fff',
+    });
+    // An axis shorthand is more specific than `padding`, so its value fills its own sides.
+    expect(withoutClassOverrides({ padding: 8, paddingVertical: 12 }, 'pb-0')).toEqual({
+      paddingTop: 12,
+      paddingLeft: 8,
+      paddingRight: 8,
+    });
+    // A longhand the component set stays as it was.
+    expect(withoutClassOverrides({ paddingVertical: 10, paddingTop: 4 }, 'pb-0')).toEqual({
+      paddingTop: 4,
+    });
+  });
+
+  it('answers each side class with its own side', () => {
+    const sides = { paddingHorizontal: 16, paddingVertical: 10 };
+    expect(withoutClassOverrides(sides, 'pb-[3px]')).toEqual({
+      paddingHorizontal: 16,
+      paddingTop: 10,
+    });
+    expect(withoutClassOverrides(sides, 'pl-0')).toEqual({
+      paddingVertical: 10,
+      paddingRight: 16,
+    });
+    expect(withoutClassOverrides(sides, 'pr-0')).toEqual({ paddingVertical: 10, paddingLeft: 16 });
+    // A logical class keeps the other side logical, so it holds in a right-to-left layout.
+    expect(withoutClassOverrides(sides, 'ps-0')).toEqual({ paddingVertical: 10, paddingEnd: 16 });
+    expect(withoutClassOverrides(sides, 'pe-0')).toEqual({
+      paddingVertical: 10,
+      paddingStart: 16,
+    });
+    expect(withoutClassOverrides({ paddingStart: 4, paddingLeft: 4 }, 'pl-2')).toEqual({});
+    // Not padding at all.
+    expect(withoutClassOverrides(sides, 'pointer-events-none')).toBe(sides);
+  });
+
   it('ignores platform and state classes, which apply only some of the time', () => {
     expect(withoutClassOverrides(TOKENS, 'web:rounded-full active:bg-lime ios:h-20')).toBe(TOKENS);
   });

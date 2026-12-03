@@ -105,4 +105,41 @@ test.describe('Toast stack', () => {
 
     expect(await settledBoxes(toasts)).toEqual(open);
   });
+
+  test('keeps a toast past the visible three out of reach when the list opens', async ({
+    page,
+  }) => {
+    const views = page.getByRole('button', { name: 'View', exact: true });
+    const before = await views.count();
+    const statuses = page.locator('[role="status"]');
+    const statusesBefore = await statuses.count();
+    const trigger = page.getByRole('button', { name: 'Send invoice', exact: true });
+    for (let count = 1; count <= 4; count++) {
+      await trigger.click();
+      await expect(statuses).toHaveCount(statusesBefore + count);
+      await settledBoxes({ page, count: Math.min(count, 3) });
+    }
+    await openStack(page, { page, count: 3 });
+
+    // The oldest has faded out: its words and its action are gone, not merely invisible.
+    await expect(views).toHaveCount(before + 3);
+    const oldest = statuses.nth(statusesBefore);
+    await expect(oldest).toHaveText('');
+  });
+
+  test('lets the stack leave after the focused toast is dismissed', async ({ page }) => {
+    const statuses = page.locator('[role="status"]');
+    const before = await statuses.count();
+    const trigger = page.getByRole('button', { name: 'Send invoice', exact: true });
+    await trigger.click();
+    await trigger.click();
+    await expect(statuses).toHaveCount(before + 2);
+
+    // Escape removes the toast holding focus, and a browser fires no blur for it.
+    await statuses.last().getByRole('button', { name: 'Dismiss' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(statuses).toHaveCount(before + 1);
+    // The one left keeps its own time, six seconds with an action, then goes.
+    await expect(statuses).toHaveCount(before, { timeout: 9_000 });
+  });
 });

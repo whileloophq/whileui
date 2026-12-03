@@ -136,7 +136,7 @@ const DataRow: ForwardRefComponent<ViewInstance, DataRowProps> = React.forwardRe
     const visual = useVisualTokens();
     const contextValue = useMemo(() => ({ size }), [size]);
     const tokenStyle = getDataRowStyle(visual, size);
-    const rowStyle = [tokenStyle, style];
+    const rowStyle = [withoutClassOverrides(tokenStyle, className), style];
     return (
       <DataRowContext.Provider value={contextValue}>
         {onPress ? (

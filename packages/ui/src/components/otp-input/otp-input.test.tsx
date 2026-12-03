@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, userEvent } from '../../test/render';
 import { nextTask } from '../../test/async';
+import { MotionProvider } from '../../lib/motion-policy';
 import { OTPInput } from './otp-input';
+
+// The module object the component calls through; a namespace import is a copy of it.
+const Reanimated =
+  jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated');
+const withRepeat = jest.spyOn(Reanimated, 'withRepeat');
+const cancelAnimation = jest.spyOn(Reanimated, 'cancelAnimation');
 
 const label = (length = 6) => `Enter ${length}-digit verification code`;
 
@@ -136,16 +143,45 @@ describe('OTPInput', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('stops its cursor timer when unmounted', async () => {
-    const clearInterval = jest.spyOn(global, 'clearInterval');
-    const { unmount } = await render(<OTPInput />);
+  it("names the field with the caller's label, and marks it invalid and disabled", async () => {
+    await render(<OTPInput aria-label="Sign-in code" variant="error" disabled />);
+    const field = screen.getByLabelText('Sign-in code');
+    expect(field.props.onChangeText).toBeDefined();
+    expect(field.props['aria-invalid']).toBe(true);
+    expect(field.props['aria-disabled']).toBe(true);
+    expect(screen.queryByLabelText(label())).toBeNull();
+  });
 
-    // The blinking cursor only exists while focused, so nothing needs cleaning up
-    // until then.
+  it('takes accessibilityLabel the same way', async () => {
+    await render(<OTPInput accessibilityLabel="Card code" length={4} />);
+    const field = screen.getByLabelText('Card code');
+    expect(field.props.onChangeText).toBeDefined();
+    expect(field.props['aria-invalid']).toBe(false);
+  });
+
+  it('blinks its cursor on the animation clock, with no timer, and stops it when unmounted', async () => {
+    const setInterval = jest.spyOn(global, 'setInterval');
+    const { unmount } = await render(
+      <MotionProvider mode="full">
+        <OTPInput />
+      </MotionProvider>
+    );
+    // The blinking cursor only exists while focused.
     await fireEvent(screen.getByLabelText(label()), 'focus');
+    expect(withRepeat).toHaveBeenCalledTimes(1);
+    expect(setInterval).not.toHaveBeenCalled();
     await unmount();
+    expect(cancelAnimation).toHaveBeenCalled();
+    setInterval.mockRestore();
+  });
 
-    expect(clearInterval).toHaveBeenCalled();
-    clearInterval.mockRestore();
+  it('holds its cursor still when motion is reduced', async () => {
+    await render(
+      <MotionProvider mode="reduced">
+        <OTPInput />
+      </MotionProvider>
+    );
+    await fireEvent(screen.getByLabelText(label()), 'focus');
+    expect(withRepeat).not.toHaveBeenCalled();
   });
 });

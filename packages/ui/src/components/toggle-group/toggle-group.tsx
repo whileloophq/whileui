@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import { StyleSheet, type TextProps, type ViewProps } from 'react-native';
-import { Text } from '../text';
+import { StyleSheet, type ViewProps } from 'react-native';
 import * as ToggleGroupPrimitive from '@rn-primitives/toggle-group';
 import {
   AgentChoicesProvider,
@@ -9,17 +8,20 @@ import {
   useAgentChoiceGroup,
 } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
-import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
 import { Pressable, type PressableProps } from '../pressable';
-import { renderToggleContent, useToggleContentColor, type ToggleContent } from '../toggle/toggle';
-import { useVisualTokens } from '../../lib/visual-tokens';
 import {
-  controlHitSlop,
-  controlRecipe,
-  typographyStyle,
-  type TypographyRole,
-} from '../../lib/recipes';
+  renderToggleContent,
+  ToggleContext,
+  ToggleText,
+  toggleTextVariants,
+  toggleTokenStyle,
+  useToggleContentColor,
+  type ToggleContent,
+  type ToggleTextProps,
+} from '../toggle/toggle';
+import { useVisualTokens } from '../../lib/visual-tokens';
+import { controlHitSlop } from '../../lib/recipes';
 
 type ToggleGroupType = 'single' | 'multiple';
 
@@ -33,16 +35,6 @@ interface ToggleGroupContextValue {
 const ToggleGroupContext = createContext<ToggleGroupContextValue>({
   type: 'single',
   value: [],
-});
-
-interface ToggleGroupItemContextValue {
-  pressed: boolean;
-  size?: 'default' | 'sm' | 'lg';
-}
-
-const ToggleGroupItemContext = createContext<ToggleGroupItemContextValue>({
-  pressed: false,
-  size: 'default',
 });
 
 const toggleGroupItemVariants = tv({
@@ -71,33 +63,9 @@ const toggleGroupItemVariants = tv({
   },
 });
 
-const TOGGLE_GROUP_TEXT_ROLE: Record<string, TypographyRole> = {
-  default: 'label',
-  // Label size: a small control is shorter, not harder to read. Caption text (11px in
-  // most presets) made the action look like a footnote.
-  sm: 'label',
-  lg: 'body',
-};
-
-const toggleGroupItemTextVariants = tv({
-  base: 'font-medium',
-  variants: {
-    pressed: {
-      true: 'text-accent-foreground',
-      // Full strength: the fill or border already says "off"; dim text on top said "disabled".
-      false: 'text-foreground',
-    },
-    size: {
-      default: '',
-      sm: '',
-      lg: '',
-    },
-  },
-  defaultVariants: {
-    pressed: false,
-    size: 'default',
-  },
-});
+/** An item's label: `ToggleText`, which reads the item's state as it reads a toggle's. */
+const ToggleGroupItemText = ToggleText;
+const toggleGroupItemTextVariants = toggleTextVariants;
 
 export interface ToggleGroupProps extends ViewProps {
   type?: ToggleGroupType;
@@ -116,9 +84,7 @@ export interface ToggleGroupItemProps extends Omit<PressableProps, 'children'> {
   children?: ToggleContent;
 }
 
-export interface ToggleGroupItemTextProps extends TextProps {
-  className?: string;
-}
+export type ToggleGroupItemTextProps = ToggleTextProps;
 
 function ToggleGroup({
   type = 'single',
@@ -226,17 +192,10 @@ function ToggleGroupItem({
   const color = useToggleContentColor(pressed);
   const visual = useVisualTokens();
   const contextValue = useMemo(() => ({ pressed, size }), [pressed, size]);
-
-  const tokenStyle = withoutClassOverrides(
-    {
-      ...controlRecipe(visual, size ?? 'default'),
-      ...(variant === 'outline' ? { borderWidth: visual.borderWidthControl } : null),
-    },
-    className
-  );
+  const tokenStyle = toggleTokenStyle(visual, size, variant, className);
 
   return (
-    <ToggleGroupItemContext.Provider value={contextValue}>
+    <ToggleContext.Provider value={contextValue}>
       <ToggleGroupPrimitive.Item value={itemValue} disabled={props.disabled ?? undefined} asChild>
         <Pressable
           className={cn(toggleGroupItemVariants({ variant, size, pressed }), className)}
@@ -255,29 +214,12 @@ function ToggleGroupItem({
           {renderToggleContent(children, { pressed, color })}
         </Pressable>
       </ToggleGroupPrimitive.Item>
-    </ToggleGroupItemContext.Provider>
-  );
-}
-
-function ToggleGroupItemText({ className, style, ...props }: ToggleGroupItemTextProps) {
-  const { pressed, size } = useContext(ToggleGroupItemContext);
-  const visual = useVisualTokens();
-  const typography = withoutClassOverrides(
-    typographyStyle(visual, TOGGLE_GROUP_TEXT_ROLE[size ?? 'default'] ?? 'label'),
-    className
-  );
-  return (
-    <Text
-      className={cn(toggleGroupItemTextVariants({ pressed, size }), className)}
-      style={[typography, style]}
-      {...props}
-    />
+    </ToggleContext.Provider>
   );
 }
 
 ToggleGroup.displayName = 'ToggleGroup';
 ToggleGroupItem.displayName = 'ToggleGroupItem';
-ToggleGroupItemText.displayName = 'ToggleGroupItemText';
 
 export {
   ToggleGroup,

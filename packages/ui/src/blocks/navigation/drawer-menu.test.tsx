@@ -55,6 +55,19 @@ describe('DrawerMenu', () => {
     expect(screen.getByRole('button', { name: 'Item k' })).toBeOnTheScreen();
   });
 
+  // The active row was only tinted: a screen reader heard every row the same.
+  it('marks the row of the screen showing as selected, and only that row', async () => {
+    const items = [
+      { key: 'history', label: 'History' },
+      { key: 'settings', label: 'Settings' },
+    ];
+    await render(
+      <DrawerMenu open onOpenChange={jest.fn()} sections={[{ items }]} value="settings" />
+    );
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'History' })).not.toBeSelected();
+  });
+
   it('keeps navigation items in a scroll owner', async () => {
     const result = await render(<DrawerMenu open onOpenChange={jest.fn()} sections={sections} />);
 

@@ -82,6 +82,28 @@ describe('SmartImage', () => {
     await act(async () => imageIn(result).props.onLoadStart());
     expect(skeletonIn(result)).toHaveLength(1);
   });
+
+  // Once a load had failed over to the fallback, it stayed there for every later source.
+  it('shows a new source after an earlier one fell back', async () => {
+    const result = await render(
+      <SmartImage source={{ uri: 'broken.png' }} fallbackSource={{ uri: 'fallback.png' }} alt="" />
+    );
+    await act(async () => imageIn(result).props.onError({ nativeEvent: {} }));
+    expect([imageIn(result).props.source].flat()).toEqual([{ uri: 'fallback.png' }]);
+
+    await result.rerender(
+      <SmartImage source={{ uri: 'next.png' }} fallbackSource={{ uri: 'fallback.png' }} alt="" />
+    );
+    expect([imageIn(result).props.source].flat()).toEqual([{ uri: 'next.png' }]);
+    expect(skeletonIn(result)).toHaveLength(1);
+
+    // A new object for the same picture is the same source: nothing starts over.
+    await act(async () => imageIn(result).props.onLoad({ nativeEvent: {} }));
+    await result.rerender(
+      <SmartImage source={{ uri: 'next.png' }} fallbackSource={{ uri: 'fallback.png' }} alt="" />
+    );
+    expect(skeletonIn(result)).toHaveLength(0);
+  });
 });
 
 // Uniwind applies inline style after `className`, so the token radius beat a caller's class.

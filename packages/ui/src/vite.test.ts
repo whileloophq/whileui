@@ -105,3 +105,39 @@ test('names the dependencies that ship JSX, so the list is reviewable', () => {
   // An optional peer since the date pickers moved to their own entry.
   expect(manifest.peerDependenciesMeta['react-native-calendars']).toEqual({ optional: true });
 });
+
+test("keeps the app's own CommonJS ignore beside WhileUI's, in either form", () => {
+  type Ignore = { commonjsOptions: { ignore: (id: string) => boolean } };
+  const fromList = withWhileUIViteCompat({ build: { commonjsOptions: { ignore: ['fs'] } } });
+  const fromFunction = withWhileUIViteCompat({
+    build: { commonjsOptions: { ignore: (id: string) => id === 'fs' } },
+  });
+  for (const config of [fromList, fromFunction]) {
+    const { ignore } = (config.build as Ignore).commonjsOptions;
+    expect(ignore('fs')).toBe(true);
+    expect(ignore('../fabric/NativeSvgSoundModule')).toBe(true);
+    expect(ignore('react-native')).toBe(false);
+  }
+});
+
+test("lets the app's own esbuild and CommonJS options win where WhileUI does not need them", () => {
+  const config = withWhileUIViteCompat({
+    optimizeDeps: { esbuildOptions: { jsx: 'transform', target: 'es2022' } },
+    build: { commonjsOptions: { requireReturnsDefault: 'auto' } },
+  });
+  const esbuild = (config.optimizeDeps as { esbuildOptions: Record<string, unknown> })
+    .esbuildOptions;
+  // The primitives import React themselves, so either JSX runtime reads them.
+  expect(esbuild).toMatchObject({ jsx: 'transform', target: 'es2022' });
+  expect((esbuild.plugins as { name: string }[]).map((p) => p.name)).toEqual([
+    'whileui-rn-primitives-jsx',
+  ]);
+  expect((config.build as { commonjsOptions: object }).commonjsOptions).toMatchObject({
+    requireReturnsDefault: 'auto',
+    transformMixedEsModules: true,
+  });
+  // Unset, it takes WhileUI's.
+  expect(
+    (withWhileUIViteCompat().optimizeDeps as { esbuildOptions: { jsx: string } }).esbuildOptions.jsx
+  ).toBe('automatic');
+});

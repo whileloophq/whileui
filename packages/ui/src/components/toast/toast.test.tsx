@@ -34,6 +34,16 @@ function regionOf(text: string) {
   return node;
 }
 
+/**
+ * The stack's own view around a toast, which hears focus land anywhere inside it. In a
+ * browser focus bubbles up to it; Jest delivers an event to one handler, so it goes here.
+ */
+function stackItemOf(text: string) {
+  let node = screen.getByText(text).parent;
+  while (node && node.props.importantForAccessibility === undefined) node = node.parent;
+  return node!;
+}
+
 /** Every View shares Jest's native-method mocks; this reaches the shared `measureInWindow`. */
 async function measureInWindowMock() {
   const probe = createRef<ViewInstance>();
@@ -492,7 +502,7 @@ describe('on the web', () => {
   it('holds every timer while a toast has keyboard focus', async () => {
     jest.useFakeTimers();
     await twoToasts();
-    await fireEvent(screen.getByTestId('toasts'), 'focus');
+    await fireEvent(stackItemOf('Reminder scheduled'), 'focus');
     await act(() => jest.advanceTimersByTime(10000));
     expect(screen.getByText('Reminder scheduled')).toBeOnTheScreen();
     await fireEvent(screen.getByTestId('toasts'), 'blur');
@@ -521,5 +531,41 @@ describe('on the web', () => {
     await fireEvent(container, 'pointerEnter');
     expect(screen.getByText('Invoice sent')).toBeOnTheScreen();
     expect(screen.getByText('Reminder scheduled')).toBeOnTheScreen();
+  });
+
+  it('keeps toasts past the visible few out of reach when the list opens', async () => {
+    const wide = { ...WINDOW, width: 1280, height: 800 };
+    Dimensions.set({ window: wide, screen: wide });
+    const titles = ['Draft saved', 'Invoice sent', 'Reminder scheduled', 'Payment received'];
+    await render(
+      <ToastProvider>
+        {titles.map((title) => (
+          <Raise key={title} label={title} data={{ title }} />
+        ))}
+        <ToastContainer testID="toasts" />
+      </ToastProvider>
+    );
+    for (const title of titles) await fireEvent.press(screen.getByRole('button', { name: title }));
+    await fireEvent(screen.getByTestId('toasts'), 'pointerEnter');
+
+    // Three show; the oldest has faded out, so it is neither drawn nor reachable.
+    expect(screen.getByText('Payment received')).toBeOnTheScreen();
+    expect(screen.getByText('Invoice sent')).toBeOnTheScreen();
+    expect(screen.queryByText('Draft saved')).toBeNull();
+  });
+
+  it('lets the timers run again when the focused toast is dismissed without a blur', async () => {
+    jest.useFakeTimers();
+    await twoToasts();
+    // Focus lands in the front toast. A browser fires no blur when a focused element is
+    // removed, so none is sent here either.
+    await fireEvent(stackItemOf('Reminder scheduled'), 'focus');
+    await act(() => jest.advanceTimersByTime(10000));
+    expect(screen.getByText('Reminder scheduled')).toBeOnTheScreen();
+
+    await fireEvent(screen.getByTestId('toasts'), 'keyDown', { nativeEvent: { key: 'Escape' } });
+    expect(screen.getByText('Invoice sent')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(4000));
+    expect(screen.queryByText('Invoice sent')).toBeNull();
   });
 });

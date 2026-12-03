@@ -64,6 +64,20 @@ export interface HeroScrollViewProps extends Omit<ScrollViewProps, 'children' | 
 const DIRECTION_SLOP = 12;
 
 /**
+ * Where the hero sits for a scroll offset `y`. It drifts up at half the page's speed, or
+ * with the page under reduced motion. Pulled down past the top, it stretches from its top
+ * edge to follow the sheet: a scale about the centre grows it by the pull at both ends, so
+ * it moves down by half the pull to keep its top at the top of the screen and reach `y`
+ * further down, still under the sheet's corner.
+ */
+export function heroTransform(y: number, height: number, moving: boolean) {
+  'worklet';
+  if (!moving) return [{ translateY: -y }];
+  if (y < 0) return [{ translateY: -y / 2 }, { scale: (height - y) / height }];
+  return [{ translateY: -y / 2 }];
+}
+
+/**
  * A screen led by a picture: the hero fills the top of the screen under the status bar, the
  * content rises over it on a sheet, and a compact bar with the title takes over once the
  * hero has gone. One scroll view; the hero is drawn behind it, so it never takes a touch.
@@ -145,16 +159,9 @@ export function HeroScrollView({
     },
   });
 
-  const heroStyle = useAnimatedStyle(() => {
-    const y = scrollY.get();
-    if (!moving) return { transform: [{ translateY: -y }] };
-    if (y < 0) {
-      // Pulled down: stretch from the top edge so the picture never shows a gap.
-      const scale = (height - y) / height;
-      return { transform: [{ translateY: y / 2 }, { scale }] };
-    }
-    return { transform: [{ translateY: -y * 0.5 }] };
-  });
+  const heroStyle = useAnimatedStyle(() => ({
+    transform: heroTransform(scrollY.get(), height, moving),
+  }));
 
   const barStyle = useAnimatedStyle(() => ({
     opacity: interpolate(scrollY.get(), [threshold - 48, threshold], [0, 1], Extrapolation.CLAMP),

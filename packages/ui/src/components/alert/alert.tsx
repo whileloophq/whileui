@@ -70,9 +70,7 @@ const Alert: ForwardRefComponent<ViewInstance, AlertProps> = React.forwardRef(
         accessibilityLiveRegion="polite"
         className={cn(alertVariants({ variant }), icon && 'flex-row items-start gap-3', className)}
         style={[
-          {
-            paddingVertical: surfacePadding(visual, 'sm'),
-          },
+          withoutClassOverrides({ paddingVertical: surfacePadding(visual, 'sm') }, className),
           style,
         ]}
         {...props}

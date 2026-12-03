@@ -89,10 +89,21 @@ function clampValue(value: number, min?: number, max?: number) {
   return next;
 }
 
-/** JS float math is imprecise (72.8 + 0.1 → 72.899...). Round to clean display. */
-function roundToStepPrecision(value: number, step: number): number {
-  const decimals = step >= 1 ? 0 : (step.toString().split('.')[1]?.length ?? 2);
-  return Number(value.toFixed(decimals));
+/** Decimal places a number is written with: 2.5 has one, 1e-7 seven. */
+function decimalPlaces(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  const [mantissa, exponent] = value.toString().split('e');
+  const places = (mantissa?.split('.')[1]?.length ?? 0) - Number(exponent ?? 0);
+  return Math.min(20, Math.max(0, places));
+}
+
+/**
+ * A stepped value without float noise (72.8 + 0.1 is 72.899...): rounded to the finer of
+ * the step's places and the starting value's, so 12.99 + 1 stays 13.99.
+ */
+function stepFrom(baseline: number, delta: number, step: number) {
+  const places = Math.max(decimalPlaces(step), decimalPlaces(baseline));
+  return Number((baseline + delta * step).toFixed(places));
 }
 
 export interface NumericInputProps
@@ -107,10 +118,20 @@ export interface NumericInputProps
   /** Controlled numeric value. */
   value?: number | null;
   defaultValue?: number;
-  /** Numeric value change callback. */
+  /**
+   * Called with the figure as it is typed, then again with it brought into `min` and `max`
+   * when the field is left or submitted, before `onSubmitEditing` runs.
+   */
   onValueChange?: (value: number | null) => void;
+  /** The lowest value; a typed figure below it is raised to it on leaving the field. */
   min?: number;
+  /** The highest value; a typed figure above it is lowered to it on leaving the field. */
   max?: number;
+  /**
+   * How far a stepper moves the value. Typing is not held to it: 12.99 stays 12.99 with a
+   * step of 1.
+   * @default 1
+   */
   step?: number;
   /** Show decrement/increment controls. */
   showSteppers?: boolean;
@@ -127,6 +148,7 @@ interface NumericInputModelOptions {
   editable: boolean;
   onValueChange: NumericInputProps['onValueChange'];
   onBlur: TextInputProps['onBlur'];
+  onSubmitEditing: TextInputProps['onSubmitEditing'];
 }
 
 function useNumericInputModel({
@@ -138,6 +160,7 @@ function useNumericInputModel({
   editable,
   onValueChange,
   onBlur,
+  onSubmitEditing,
 }: NumericInputModelOptions) {
   // What the person typed, kept even when controlled: "24." and "24.50" are both 24.5 on
   // the way to being typed, and rebuilding the text from the number would drop the point
@@ -165,19 +188,33 @@ function useNumericInputModel({
     [onValueChange]
   );
 
+  // Typing reports every figure as it stands, so "1" on the way to "15" is not pushed up
+  // to a minimum of 10. Leaving or submitting the field commits it: the figure is brought
+  // into range and tidied ("24." to "24"), never rounded to the step.
+  const commit = useCallback(() => {
+    const parsed = parseNumericText(textValue);
+    if (parsed !== null) applyNumericValue(parsed);
+  }, [applyNumericValue, textValue]);
+
   const handleBlur = useCallback<NonNullable<TextInputProps['onBlur']>>(
     (event) => {
-      const parsed = parseNumericText(textValue);
-      if (parsed !== null) applyNumericValue(roundToStepPrecision(parsed, step));
+      commit();
       onBlur?.(event);
     },
-    [applyNumericValue, onBlur, step, textValue]
+    [commit, onBlur]
+  );
+
+  const handleSubmitEditing = useCallback<NonNullable<TextInputProps['onSubmitEditing']>>(
+    (event) => {
+      commit();
+      onSubmitEditing?.(event);
+    },
+    [commit, onSubmitEditing]
   );
 
   const nudge = useCallback(
     (delta: -1 | 1) => {
-      const baseline = currentValue ?? min ?? 0;
-      applyNumericValue(roundToStepPrecision(baseline + delta * step, step));
+      applyNumericValue(stepFrom(currentValue ?? min ?? 0, delta, step));
     },
     [applyNumericValue, currentValue, min, step]
   );
@@ -188,6 +225,7 @@ function useNumericInputModel({
     applyNumericValue,
     handleTextChange,
     handleBlur,
+    handleSubmitEditing,
     nudge,
     canDecrease: editable && (min === undefined || currentValue === null || currentValue > min),
     canIncrease: editable && (max === undefined || currentValue === null || currentValue < max),
@@ -355,6 +393,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
       placeholderTextColor,
       onFocus,
       onBlur,
+      onSubmitEditing,
       style: styleProp,
       ...props
     },
@@ -378,6 +417,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
       editable: effectiveEditable,
       onValueChange,
       onBlur,
+      onSubmitEditing,
     });
     const input = useRef<TextInputInstance>(null);
     const composedRef = useComposedRefs(input, ref);
@@ -476,6 +516,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
               setFocused(false);
               model.handleBlur(event);
             }}
+            onSubmitEditing={model.handleSubmitEditing}
             keyboardType="decimal-pad"
             editable={effectiveEditable}
             aria-invalid={ariaInvalid ?? field.invalid}

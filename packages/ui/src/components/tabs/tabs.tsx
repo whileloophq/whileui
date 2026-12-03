@@ -11,6 +11,7 @@ import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
 import { Pressable, type PressableProps } from '../pressable';
+import { Text, type TextProps } from '../text';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { controlHitSlop, typographyStyle } from '../../lib/recipes';
@@ -26,8 +27,15 @@ const TabsContext = createContext<TabsContextValue>({
   onValueChange: () => {},
 });
 
+/** Whether the trigger around a `TabsTriggerText` is the active tab. */
+const TabsTriggerContext = createContext({ active: false });
+
 const tabsTriggerVariants = tv({
-  base: 'inline-flex items-center justify-center whitespace-nowrap font-medium',
+  base: 'inline-flex items-center justify-center',
+});
+
+const tabsTriggerTextVariants = tv({
+  base: 'font-medium',
   variants: {
     state: {
       active: 'text-foreground',
@@ -57,7 +65,6 @@ function getTabsTriggerStyle(
   active: boolean
 ) {
   return {
-    ...typographyStyle(visual, 'label'),
     minHeight: visual.controlHeightDefault,
     borderRadius: visual.radiusLg,
     paddingHorizontal: visual.controlPaddingXDefault,
@@ -85,9 +92,12 @@ export interface TabsListProps extends ViewProps {
 
 export interface TabsTriggerProps extends PressableProps {
   value: string;
+  /** A string is drawn as `TabsTriggerText`; anything else is drawn as given. */
   children?: ReactNode;
   className?: string;
 }
+
+export type TabsTriggerTextProps = TextProps;
 
 export interface TabsContentProps extends ViewProps {
   value: string;
@@ -174,6 +184,7 @@ function TabsTrigger({
 }: TabsTriggerProps) {
   const { value, onValueChange } = useContext(TabsContext);
   const isActive = value === tabValue;
+  const trigger = useMemo(() => ({ active: isActive }), [isActive]);
   useAgentChoice({
     id: tabValue,
     label: agentNameOf({ ...props, children }),
@@ -187,31 +198,46 @@ function TabsTrigger({
   );
 
   return (
-    <TabsPrimitive.Trigger value={tabValue} disabled={disabled ?? undefined} asChild>
-      <Pressable
-        className={cn(
-          tabsTriggerVariants({ state: isActive ? 'active' : 'inactive' }),
-          'flex-1',
-          className
-        )}
-        // The caller's style comes last, so it can change the geometry and fill set here.
-        style={(state) => [
-          tokenStyle,
-          typeof styleProp === 'function' ? styleProp(state) : styleProp,
-        ]}
-        // The native primitive presses the tab itself. Its web trigger selects through
-        // Radix's mouse and key handlers and passes no `onPress`, which the base needs
-        // before it treats the tab as a control (focus ring, click, Space).
-        onPress={Platform.OS === 'web' ? () => onValueChange(tabValue) : undefined}
-        focusIndicator="inset"
-        feedback="default"
-        disabled={disabled}
-        hitSlop={controlHitSlop(visual, 'default')}
-        {...props}
-      >
-        {children}
-      </Pressable>
-    </TabsPrimitive.Trigger>
+    <TabsTriggerContext.Provider value={trigger}>
+      <TabsPrimitive.Trigger value={tabValue} disabled={disabled ?? undefined} asChild>
+        <Pressable
+          className={cn(tabsTriggerVariants(), 'flex-1', className)}
+          // The caller's style comes last, so it can change the geometry and fill set here.
+          style={(state) => [
+            tokenStyle,
+            typeof styleProp === 'function' ? styleProp(state) : styleProp,
+          ]}
+          // The native primitive presses the tab itself. Its web trigger selects through
+          // Radix's mouse and key handlers and passes no `onPress`, which the base needs
+          // before it treats the tab as a control (focus ring, click, Space).
+          onPress={Platform.OS === 'web' ? () => onValueChange(tabValue) : undefined}
+          focusIndicator="inset"
+          feedback="default"
+          disabled={disabled}
+          hitSlop={controlHitSlop(visual, 'default')}
+          {...props}
+        >
+          {typeof children === 'string' ? <TabsTriggerText>{children}</TabsTriggerText> : children}
+        </Pressable>
+      </TabsPrimitive.Trigger>
+    </TabsTriggerContext.Provider>
+  );
+}
+
+/**
+ * A tab's label, in the foreground when its tab is active and muted when not. The colour
+ * comes from the trigger, because the trigger is a view and its text cannot inherit it.
+ */
+function TabsTriggerText({ className, style, ...props }: TabsTriggerTextProps) {
+  const { active } = useContext(TabsTriggerContext);
+  const visual = useVisualTokens();
+  return (
+    <Text
+      className={cn(tabsTriggerTextVariants({ state: active ? 'active' : 'inactive' }), className)}
+      style={[withoutClassOverrides(typographyStyle(visual, 'label'), className), style]}
+      numberOfLines={1}
+      {...props}
+    />
   );
 }
 
@@ -226,6 +252,15 @@ function TabsContent({ value: tabValue, className, children, ...props }: TabsCon
 Tabs.displayName = 'Tabs';
 TabsList.displayName = 'TabsList';
 TabsTrigger.displayName = 'TabsTrigger';
+TabsTriggerText.displayName = 'TabsTriggerText';
 TabsContent.displayName = 'TabsContent';
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsTriggerVariants };
+export {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsTriggerText,
+  TabsContent,
+  tabsTriggerVariants,
+  tabsTriggerTextVariants,
+};

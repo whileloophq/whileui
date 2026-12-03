@@ -36,6 +36,21 @@ describe('RadioGroup', () => {
     await fireEvent.press(team);
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it('disables and dims every item of a disabled group', async () => {
+    await render(
+      <RadioGroup defaultValue="free" disabled>
+        <RadioGroupItem value="free" label="Free plan" />
+        <RadioGroupItem value="pro" label="Pro plan" />
+      </RadioGroup>
+    );
+
+    for (const name of ['Free plan', 'Pro plan']) {
+      const item = screen.getByRole('radio', { name });
+      expect(item).toBeDisabled();
+      expect(StyleSheet.flatten(item.props.style).opacity).toBeLessThan(1);
+    }
+  });
 });
 
 describe('a class on RadioGroupItem', () => {

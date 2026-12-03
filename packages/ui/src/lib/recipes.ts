@@ -1,6 +1,6 @@
 import { Platform, type Insets, type TextStyle, type ViewStyle } from 'react-native';
-import { formatRgb, parseColor } from '../core/color';
 import { shadowOffset } from '../core/light';
+import { colorWithOpacity } from '../core/theme-derive';
 import { useThemeColors, type ThemeColors } from './theme-colors';
 import { useVisualTokens, type VisualTokens } from './visual-tokens';
 
@@ -211,16 +211,8 @@ export function shadowStyle(
   };
 }
 
-/**
- * A theme colour at an opacity, as `rgba()`: for a gradient that fades into the page or a
- * tint over a photo. Takes any colour the theme can hold (`oklch`, hex, `rgb`); a value it
- * cannot parse comes back unchanged.
- */
-export function colorWithOpacity(color: string, opacity: number): string {
-  const parsed = parseColor(color);
-  if (!parsed) return color;
-  return formatRgb({ ...parsed, alpha: opacity });
-}
+// The one implementation is in the core, where the derived theme colours use it.
+export { colorWithOpacity };
 
 /**
  * Caret and selection colours for a text field: the theme's primary, where React Native

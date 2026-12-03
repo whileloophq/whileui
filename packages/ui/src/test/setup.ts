@@ -18,6 +18,17 @@ jest.mock('react-native-reanimated', () => {
     // The library mock returns the bare initial value, which a module-level clock cannot
     // write to; the real `makeMutable` returns a shared value.
     makeMutable: <T>(value: T) => ({ value }),
+    // The library mock calls an animation's callback at once; the real one calls it when
+    // the animation ends. An overlay that unmounts on its exit's callback would otherwise
+    // vanish in tests while it still shows in an app.
+    withTiming: <T>(
+      toValue: T,
+      config?: { duration?: number },
+      callback?: (finished: boolean) => void
+    ) => {
+      if (callback) setTimeout(() => callback(true), config?.duration ?? 0);
+      return toValue;
+    },
     interpolate: (value: number, input: number[], output: number[]) => {
       const inputSpan = input[input.length - 1] - input[0];
       const progress = inputSpan === 0 ? 0 : (value - input[0]) / inputSpan;

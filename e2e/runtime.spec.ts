@@ -143,6 +143,30 @@ test.describe('Select', () => {
     ).toBeFocused();
   });
 
+  // The web primitive reports a choice as `{ value, label: value }`; the owner stored
+  // `fr` as the label, and an agent reading the trigger was told `fr`, not `Français`.
+  test('reports a choice by its label, to its owner and to an agent', async ({ page }) => {
+    await page
+      .getByRole('combobox', { name: /Choose a language/ })
+      .first()
+      .click();
+    await page.getByRole('option', { name: 'Français' }).click();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+
+    const trigger = await page.evaluate(() =>
+      (
+        window as unknown as {
+          __agent: {
+            snapshot: () => { kind: string; label?: string; state: Record<string, unknown> }[];
+          };
+        }
+      ).__agent
+        .snapshot()
+        .find((control) => control.kind === 'select' && control.label === 'Language')
+    );
+    expect(trigger?.state).toMatchObject({ value: 'Français' });
+  });
+
   test('its panel is opaque, not see-through', async ({ page }) => {
     await page
       .getByRole('combobox', { name: /Choose a language/ })

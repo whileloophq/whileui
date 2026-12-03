@@ -42,6 +42,7 @@ bun run test:web              # Playwright + axe on the exported catalog (Chromi
 bun run verify                # every gate, in order; before pushing
 bun run check:public          # fails on local paths, secrets, an email or a consumer's name
 bun run check:design          # the apps name their theme's values: no hex, one-off sizes, radii, shadows
+bun run check:themes          # each app's theme.generated.css is what its script writes now
 bun run verify:package        # pack a tarball and check what a consumer would install
 bun run test:native           # Maestro flows against a built app (see e2e/maestro)
 bun run test:agent-native -- --platform ios   # the agent bridge on a debug build, confirmed by Maestro
