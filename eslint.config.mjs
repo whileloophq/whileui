@@ -21,13 +21,13 @@ import tseslint from 'typescript-eslint';
 const PRIMITIVES = {
   Text: "WhileUI's Text, which carries the app font (docs/guidelines/text-and-fonts.md).",
   Pressable:
-    "WhileUI's Pressable, which supplies the role, focus ring, web target and Space key. Backdrops use lib/overlay-backdrop.",
+    "WhileUI's Pressable, which supplies the role, focus ring, web target and Space key. Backdrops use parts/overlay-backdrop.",
   TouchableOpacity: "WhileUI's Pressable with `feedback`.",
   TouchableHighlight: "WhileUI's Pressable with `feedback`.",
   TouchableWithoutFeedback: "WhileUI's Pressable.",
   TouchableNativeFeedback: "WhileUI's Pressable.",
   Modal:
-    'Sheet, Dialog or AlertDialog, which host on lib/overlay-host and are named by their title.',
+    'Sheet, Dialog or AlertDialog, which host on parts/overlay-host and are named by their title.',
   Image: 'SmartImage, which has a loading, loaded and error lifecycle and alt text.',
 };
 
@@ -232,12 +232,12 @@ export default tseslint.config(
   {
     files: [
       'packages/ui/src/components/pressable/pressable.tsx',
-      'packages/ui/src/lib/overlay-backdrop.tsx',
+      'packages/ui/src/parts/overlay-backdrop.tsx',
     ],
     rules: { 'no-restricted-imports': primitivesExcept('Pressable') },
   },
   {
-    files: ['packages/ui/src/lib/overlay-host.tsx'],
+    files: ['packages/ui/src/parts/overlay-host.tsx'],
     rules: { 'no-restricted-imports': primitivesExcept('Modal') },
   },
   {

@@ -21,8 +21,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { cn } from './cn';
-import { useMotionPolicy } from './motion-policy';
+import { cn } from '../lib/cn';
+import { useMotionPolicy } from '../lib/motion-policy';
 
 /** Share of the panel's height a drag must pass for the sheet to close on release. */
 const CLOSE_DISTANCE = 0.3;

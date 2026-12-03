@@ -17,7 +17,7 @@ import {
 } from '../components/segmented-control/segmented-control';
 import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from '../components/toggle-group';
 import { FontProvider } from './font-context';
-import { MenuSheetLabel } from './menu-sheet';
+import { MenuSheetLabel } from '../parts/menu-sheet';
 
 /**
  * Every part that draws its own words, under an app font. These rendered React Native's

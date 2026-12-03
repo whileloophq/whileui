@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { LocaleConfig } from 'react-native-calendars';
 import { Button } from '../../components/button';
 import { Text } from '../../components/text';
-import { ChevronGlyph } from '../../lib/chevron-glyph';
+import { ChevronGlyph } from '../../parts/chevron-glyph';
 
 /** What react-native-calendars hands a `customHeader`. */
 interface CalendarHeaderProps {

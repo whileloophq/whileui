@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, type TextInputKeyPressEvent } from 'react-native';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 /** One suggestion. */
 export interface ComboboxOption {

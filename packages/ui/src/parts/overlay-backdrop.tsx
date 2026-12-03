@@ -1,6 +1,6 @@
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
-import { cn } from './cn';
-import { useTapOnly } from './tap-only';
+import { cn } from '../lib/cn';
+import { useTapOnly } from '../lib/tap-only';
 
 export interface OverlayBackdropProps {
   /** Called for a tap — not a drag — on the backdrop. Omit for a backdrop that only dims. */

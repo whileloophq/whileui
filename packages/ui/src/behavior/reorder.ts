@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform, type LayoutChangeEvent } from 'react-nativ
 import { usePanGesture, type PanGesture } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 /** One item of a reorderable list. */
 export interface ReorderItem {

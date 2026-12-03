@@ -7,7 +7,7 @@ import { Spinner } from '../../components/spinner';
 import { cn } from '../../lib/cn';
 import { KeyboardAwareScrollView } from './keyboard-aware-scroll-view';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { useOverlayTitleId } from '../../lib/overlay-host';
+import { useOverlayTitleId } from '../../parts/overlay-host';
 import { ConfirmActionSheet } from './confirm-action-sheet';
 import { usePendingAction } from '../../lib/pending-action';
 

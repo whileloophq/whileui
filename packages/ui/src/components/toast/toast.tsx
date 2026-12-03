@@ -42,8 +42,8 @@ import {
 import { useBottomChromeHeight } from '../../lib/bottom-chrome';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { CheckGlyph } from '../../lib/check-glyph';
-import { CrossGlyph } from '../../lib/cross-glyph';
+import { CheckGlyph } from '../../parts/check-glyph';
+import { CrossGlyph } from '../../parts/cross-glyph';
 import { useKeyboardHeight } from '../../lib/keyboard-height';
 import { useMotionPolicy } from '../../lib/motion-policy';
 import { subscribeToastHolds, toastsHeld } from '../../lib/toast-hold';

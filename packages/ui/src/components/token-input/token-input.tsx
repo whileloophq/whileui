@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform, View } from 'react-native';
 import { AgentHidden, useAgentControl } from '../../lib/agent-control';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
-import { useCombobox, type ComboboxOption } from '../../lib/combobox';
+import { useCombobox, type ComboboxOption } from '../../behavior/combobox';
 import { focusFieldWrapper } from '../../lib/focus-ring';
 import { touchHitSlop, typographyStyle } from '../../lib/recipes';
 import { useInteractionTokens } from '../../lib/interaction-tokens';

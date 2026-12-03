@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform, View, type ViewProps } from 'react-native';
 import { AgentHidden } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
-import { useRating, type UseRatingProps } from '../../lib/rating';
+import { useRating, type UseRatingProps } from '../../behavior/rating';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { Pressable } from '../pressable';

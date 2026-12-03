@@ -2,7 +2,7 @@ import * as React from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as SelectPrimitive from '@rn-primitives/select';
 import { cn } from '../../lib/cn';
-import { CheckGlyph } from '../../lib/check-glyph';
+import { CheckGlyph } from '../../parts/check-glyph';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { focusRingInset } from '../../lib/focus-ring';
 import { useInteractionTokens } from '../../lib/interaction-tokens';

@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useComposedRefs } from '@rn-primitives/hooks';
 import * as SelectPrimitive from '@rn-primitives/select';
 import { cn } from '../../lib/cn';
-import { ChevronGlyph } from '../../lib/chevron-glyph';
+import { ChevronGlyph } from '../../parts/chevron-glyph';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useDismissKeyboardOnOpen } from '../../lib/dismiss-keyboard-on-open';
 import { focusRing } from '../../lib/focus-ring';

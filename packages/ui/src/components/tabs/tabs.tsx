@@ -14,7 +14,7 @@ import { Pressable, type PressableProps } from '../pressable';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { controlHitSlop, typographyStyle } from '../../lib/recipes';
-import { TAB_GROUP_ROLE } from '../../lib/single-selection';
+import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 
 interface TabsContextValue {
   value: string;

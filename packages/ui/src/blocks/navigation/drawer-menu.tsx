@@ -20,15 +20,15 @@ import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { shadowStyle, surfaceRadius, touchHitSlop } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { OverlayBackdrop } from '../../lib/overlay-backdrop';
+import { OverlayBackdrop } from '../../parts/overlay-backdrop';
 import { CountPill, navItemName } from './nav-badge';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayHost } from '../../parts/overlay-host';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import {
   useFrostedSurface,
   useFrostedBackdrop,
   type FrostedSurfaceProps,
-} from '../../lib/frosted-surface';
+} from '../../parts/frosted-surface';
 
 export interface DrawerMenuItem {
   key: string;

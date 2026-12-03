@@ -1,4 +1,4 @@
-import { useSingleSelection, type SingleSelection } from '../../lib/single-selection';
+import { useSingleSelection, type SingleSelection } from '../../behavior/single-selection';
 
 /**
  * The behavior every app navigation shares, whatever it looks like: its items are tabs

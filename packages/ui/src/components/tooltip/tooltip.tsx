@@ -4,7 +4,7 @@ import { Text } from '../text';
 import * as TooltipPrimitive from '@rn-primitives/tooltip';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useOverlayPortalTarget } from '../../lib/overlay-host';
+import { useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
 import { shadowStyle, surfaceRadius, typographyStyle } from '../../lib/recipes';

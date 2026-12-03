@@ -111,17 +111,22 @@ try {
     }
   }
 
-  // `lib` is private (`docs/architecture.md` > The core entry): what needs no renderer is in `./core`,
-  // and the rest is reached through the components. An entry into it would make every
-  // internal module a public API.
-  const libEntries = Object.entries(manifest.exports).filter(
-    ([subpath, entry]) =>
-      subpath === './lib' ||
-      subpath.startsWith('./lib/') ||
-      JSON.stringify(entry).includes('/dist/lib/')
+  // `lib`, `behavior` and `parts` are private (`docs/architecture.md` > The core entry): what
+  // needs no renderer is in `./core`, the behaviour hooks ship from the root entry, and the
+  // rest is reached through the components. An entry into one would make every internal
+  // module a public API.
+  const PRIVATE = ['lib', 'behavior', 'parts'];
+  const privateEntries = Object.entries(manifest.exports).filter(([subpath, entry]) =>
+    PRIVATE.some(
+      (dir) =>
+        subpath === `./${dir}` ||
+        subpath.startsWith(`./${dir}/`) ||
+        JSON.stringify(entry).includes(`/dist/${dir}/`)
+    )
   );
-  if (libEntries.length === 0) pass('lib stays private: no entry reaches dist/lib');
-  else fail(`the export map opens lib: ${libEntries.map(([subpath]) => subpath).join(', ')}`);
+  if (privateEntries.length === 0)
+    pass('lib, behavior and parts stay private: no entry reaches them');
+  else fail(`the export map opens ${privateEntries.map(([subpath]) => subpath).join(', ')}`);
 
   // -------------------------------------------------------------------------
   step('Every platform pair ships both halves');

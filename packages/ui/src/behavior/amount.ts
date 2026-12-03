@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, type TextInputProps } from 'react-native';
 import { acceptAmountText, amountToMinor, currencyDecimals } from '../core/amount';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 export interface UseAmountInputProps {
   /** The ISO 4217 code, such as `EUR` or `JPY`: it sets the decimals, keyboard and placeholder. */

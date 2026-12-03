@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { type TextProps } from 'react-native';
 import { Text } from '../text';
 import { agentNameOf } from '../../lib/agent-control';
-import { useToggle } from '../../lib/toggle';
+import { useToggle } from '../../behavior/toggle';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';

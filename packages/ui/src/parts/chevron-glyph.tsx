@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { cn } from './cn';
+import { cn } from '../lib/cn';
 
 export type ChevronDirection = 'left' | 'right' | 'up' | 'down';
 

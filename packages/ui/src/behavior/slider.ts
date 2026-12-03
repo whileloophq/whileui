@@ -8,7 +8,7 @@ import {
 } from 'react-native-gesture-handler';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 export interface UseSliderProps {
   /** Every thumb's value, supplied by the caller: one for a slider, two for a range. */

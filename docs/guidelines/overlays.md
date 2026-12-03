@@ -2,7 +2,7 @@
 
 Backdrops, overlay names, nested portals, Escape, lists inside a drawer, and toasts.
 
-**Gate:** `packages/ui/src/lib/overlay-host.test.tsx`,
+**Gate:** `packages/ui/src/parts/overlay-host.test.tsx`,
 `packages/ui/src/components/toast/toast.test.tsx`, `e2e/overlays.spec.ts`,
 `e2e/menus.spec.ts`, and the Maestro flows `alert-dialog`, `overlay-reachability`,
 `nested-overlays`, `drawer-lifecycle`, `scroll-ownership` and `sheet-drag`. The
@@ -13,7 +13,7 @@ runs.
 Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src/`.
 
 - **Overlay containers are a `View` panel beside an `OverlayBackdrop`, never Pressables.**
-  `lib/overlay-backdrop` is the only backdrop: render it as the panel's sibling,
+  `parts/overlay-backdrop` is the only backdrop: render it as the panel's sibling,
   underneath it, so the panel needs no `onPress` to swallow taps. It handles three traps
   a Pressable backdrop falls into. A Pressable defaults to `accessible: true`, and on iOS
   an accessible view is one element whose descendants vanish, so VoiceOver reaches the
@@ -23,7 +23,7 @@ Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src
   backdrop's bounds are the whole screen, so scrolling a half-height sheet would close it
   (`useTapOnly`; the Android Maestro run shows it). And React Native Web makes every
   backdrop a Tab stop.
-- **Host every overlay on `lib/overlay-host`, never a bare `Modal`.** Symptom: a Select or
+- **Host every overlay on `parts/overlay-host`, never a bare `Modal`.** Symptom: a Select or
   Popover inside a Dialog or Sheet shows nothing on device; on web it shows but sits
   outside the `aria-modal` dialog and its focus trap, and one Escape closes both layers
   because Radix acts on `keydown` and React Native Web on `keyup`. Cause: the content

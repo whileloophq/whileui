@@ -2,7 +2,7 @@ import React from 'react';
 import { View, type ViewInstance, type ViewProps } from 'react-native';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
+import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import {
   useShadowStyle,
   useSurfaceRecipe,

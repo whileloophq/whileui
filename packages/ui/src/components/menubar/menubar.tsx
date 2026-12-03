@@ -14,7 +14,7 @@ import {
   type MenuSheetItemProps,
   type MenuSheetLabelProps,
   type MenuSheetSeparatorProps,
-} from '../../lib/menu-sheet';
+} from '../../parts/menu-sheet';
 import { controlHitSlop, controlRecipe } from '../../lib/recipes';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { Pressable, type PressableProps } from '../pressable';

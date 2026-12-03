@@ -1,9 +1,9 @@
 import type React from 'react';
 import { ScrollView, View, type ViewProps } from 'react-native';
 import { AgentHidden } from '../../lib/agent-control';
-import { useCarousel, type CarouselSlide, type UseCarouselProps } from '../../lib/carousel';
+import { useCarousel, type CarouselSlide, type UseCarouselProps } from '../../behavior/carousel';
 import { cn } from '../../lib/cn';
-import { useSingleSelection } from '../../lib/single-selection';
+import { useSingleSelection } from '../../behavior/single-selection';
 import { Pressable } from '../pressable';
 
 // class-overrides: none -- the dots size from classes the caller does not reach; `className` places the carousel

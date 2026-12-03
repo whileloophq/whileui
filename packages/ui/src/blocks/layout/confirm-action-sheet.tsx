@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayBackdrop } from '../../parts/overlay-backdrop';
+import { OverlayHost } from '../../parts/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
+import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { usePendingAction } from '../../lib/pending-action';
 
 export type ConfirmActionSheetActionVariant = 'default' | 'destructive' | 'cancel';

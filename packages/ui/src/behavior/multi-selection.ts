@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useAgentChoiceGroup } from './agent-control';
+import { useAgentChoiceGroup } from '../lib/agent-control';
 
 /** One selectable item. */
 export interface MultiSelectionItem {

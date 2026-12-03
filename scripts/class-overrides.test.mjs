@@ -64,7 +64,7 @@ test('a recipe without the override helper is caught; with it, or with no recipe
 });
 
 test('no file sets a token style a class cannot beat', () => {
-  const found = ['components', 'blocks', 'lib']
+  const found = ['components', 'blocks', 'behavior', 'parts', 'lib']
     .flatMap((dir) => files(join(SRC, dir)))
     .filter((file) => skipsOverrides(readFileSync(file, 'utf8')))
     .map((file) => relative(SRC, file))

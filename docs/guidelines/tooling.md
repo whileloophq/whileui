@@ -65,7 +65,7 @@ after `--`. Most entries here describe why one of those gates is shaped the way 
   `heights.get()`, set their own entry and write the copy back keep only the last row's
   height, and every drag goes to the end of the list. Change a shared array or object with
   `modify` and a worklet, which applies on the UI thread in order. Gate:
-  `packages/ui/src/lib/reorder.test.tsx`, which mocks shared values with native timing.
+  `packages/ui/src/behavior/reorder.test.tsx`, which mocks shared values with native timing.
 - **Decide a gesture's end from the release event, not from the last update.** A quick
   flick can lift with movement no `onUpdate` has seen, so a swipe row that reads its
   offset from the last update stays shut on a fast Android swipe. Gate:

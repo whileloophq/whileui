@@ -13,14 +13,14 @@ import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
-import { CrossGlyph } from '../../lib/cross-glyph';
+import { CrossGlyph } from '../../parts/cross-glyph';
 import { cn } from '../../lib/cn';
 import { KeyboardAwareScrollView } from './keyboard-aware-scroll-view';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
-import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../lib/overlay-host';
+import { OverlayBackdrop } from '../../parts/overlay-backdrop';
+import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import {
   SheetDragArea,
@@ -30,7 +30,7 @@ import {
   SheetGrabber,
   useSheetDrag,
   useSheetDragContext,
-} from '../../lib/sheet-drag';
+} from '../../parts/sheet-drag';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
@@ -38,7 +38,7 @@ import {
   useFrostedSurface,
   useFrostedBackdrop,
   type FrostedSurfaceProps,
-} from '../../lib/frosted-surface';
+} from '../../parts/frosted-surface';
 import {
   KeyboardRevealContext,
   revealAboveKeyboard,

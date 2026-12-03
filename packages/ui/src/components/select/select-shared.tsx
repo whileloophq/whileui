@@ -5,7 +5,7 @@ import * as SelectPrimitive from '@rn-primitives/select';
 import { useAgentButton } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import type { FrostedSurfaceProps } from '../../lib/frosted-surface';
+import type { FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useMotionPolicy } from '../../lib/motion-policy';
 import { typographyStyle } from '../../lib/recipes';

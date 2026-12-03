@@ -4,7 +4,7 @@ import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-ha
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { cn } from '../../lib/cn';
 import { shadowStyle } from '../../lib/recipes';
-import { useSlider, type Slider as SliderBehavior } from '../../lib/slider';
+import { useSlider, type Slider as SliderBehavior } from '../../behavior/slider';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 

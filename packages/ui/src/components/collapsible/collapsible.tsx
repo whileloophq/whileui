@@ -14,7 +14,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { agentNameOf } from '../../lib/agent-control';
-import { useDisclosure } from '../../lib/disclosure';
+import { useDisclosure } from '../../behavior/disclosure';
 import { cn } from '../../lib/cn';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';

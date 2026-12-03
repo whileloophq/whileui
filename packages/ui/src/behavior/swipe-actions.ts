@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 import { usePanGesture, type PanGesture } from 'react-native-gesture-handler';
 import { useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useAgentControl } from './agent-control';
-import { useMotionPolicy } from './motion-policy';
+import { useAgentControl } from '../lib/agent-control';
+import { useMotionPolicy } from '../lib/motion-policy';
 
 /** One action behind a row. */
 export interface SwipeAction {

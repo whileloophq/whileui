@@ -3,7 +3,7 @@
 Keyboard avoidance in native sheets, docked inputs, and the simulator's hardware keyboard.
 
 **Gate:** `blocks/layout/keyboard-aware-scroll-view.test.tsx`,
-`lib/keyboard-lift.test.tsx`, `lib/focus-chain.test.tsx`,
+`lib/keyboard-lift.test.tsx`, `behavior/focus-chain.test.tsx`,
 `components/textarea/textarea.test.tsx`; `e2e/keyboard-dock.spec.ts`; the Maestro
 flows `keyboard-dock`, `keyboard-orientation`, `otp`, `autocomplete-keyboard`,
 `sheet-keyboard`, `textarea-growth`, `focus-chain`, `focus-after-overlay` and

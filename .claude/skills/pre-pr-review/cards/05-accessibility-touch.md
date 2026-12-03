@@ -38,7 +38,7 @@ Keep the visual size; reach the minimum with `hitSlop` (`controlHitSlop` beside
 - Does the effective touch area clear 44pt on iOS and 48dp on Android? Visually smaller
   controls (Checkbox `h-5`, Switch `h-7`) carry `hitSlop`.
 - Is any overlay container built from `Pressable`s? A panel is a `View` beside one
-  `OverlayBackdrop` (`lib/overlay-backdrop`), never a tap-to-dismiss `Pressable`: on iOS an
+  `OverlayBackdrop` (`parts/overlay-backdrop`), never a tap-to-dismiss `Pressable`: on iOS an
   accessible `Pressable` hides every button inside it. RNTL finds the descendants either
   way, so only the iOS Maestro run shows it (`AGENTS.md` > Device runs).
 - Do section headings (dialog titles, menu labels) carry `accessibilityRole="header"`?
@@ -46,7 +46,7 @@ Keep the visual size; reach the minimum with `hitSlop` (`controlHitSlop` beside
 - Is state carried by `aria-checked`, `aria-selected`, `aria-expanded` or `aria-current`,
   and is an active state shown by colour, never by font weight? `accessibilityState` is
   banned by lint.
-- Overlay: hosted on `lib/overlay-host`, named by its title, focus moved in on open,
+- Overlay: hosted on `parts/overlay-host`, named by its title, focus moved in on open,
   `Escape` closes on web, Android back closes it, scroll locked behind it?
 - Is the hidden state truly inert, not just `opacity: 0`?
 - Inputs: a label besides the placeholder; focus shown with `focusField`, never bare

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
-import { useAgentSwitch } from './agent-control';
+import { useAgentSwitch } from '../lib/agent-control';
 
 export interface UseToggleProps {
   /**

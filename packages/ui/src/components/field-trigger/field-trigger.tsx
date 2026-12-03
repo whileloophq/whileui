@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, type ViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { ChevronGlyph } from '../../lib/chevron-glyph';
+import { ChevronGlyph } from '../../parts/chevron-glyph';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { focusRing } from '../../lib/focus-ring';

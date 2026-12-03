@@ -7,7 +7,7 @@ import { useNavSelection } from './nav-selection';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
 import { renderNavIcon, type NavIcon } from './nav-icon';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
+import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { controlHitSlop, shadowStyle, surfaceRadius, typographyStyle } from '../../lib/recipes';
 
 // class-overrides: none -- token styles sit only on the internal tab pills and the tablist track, which take no caller class

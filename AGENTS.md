@@ -17,7 +17,9 @@ file wins: `packages/ui/AGENTS.md` holds the component contract and
 | Path                                       | What                                                       |
 | ------------------------------------------ | ---------------------------------------------------------- |
 | `packages/ui/src/components/`, `blocks/`   | React Native components and application-shaped blocks      |
-| `packages/ui/src/lib/`                     | Recipes, theme hooks, React Native hooks                   |
+| `packages/ui/src/behavior/`                | Behaviour hooks the root entry exports                     |
+| `packages/ui/src/parts/`                   | Drawn pieces the components share: glyphs, overlay host    |
+| `packages/ui/src/lib/`                     | Recipes, theme hooks, React Native glue                    |
 | `packages/ui/src/core/`                    | Renderer-free core, `@thewhileloop/whileui/core`           |
 | `packages/ui/scripts/build-agent-docs.mjs` | Builds `dist/agent` from the README and the docs           |
 | `packages/mcp/`                            | `@thewhileloop/whileui-mcp`, serves that catalog to agents |

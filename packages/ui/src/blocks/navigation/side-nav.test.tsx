@@ -1,7 +1,7 @@
 import { Dimensions } from 'react-native';
 import { agentQuery } from '../../core/agent-registry';
 import { useNavLayout } from '../../lib/nav-layout';
-import { TAB_GROUP_ROLE } from '../../lib/single-selection';
+import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 import { fireEvent, render, screen, within } from '../../test/render';
 import { Text } from '../../components/text';
 import { BottomNav } from './bottom-nav';

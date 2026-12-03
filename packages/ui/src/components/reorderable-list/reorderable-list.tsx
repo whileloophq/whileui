@@ -10,7 +10,7 @@ import {
   type ReorderItem,
   type ReorderList,
   type UseReorderProps,
-} from '../../lib/reorder';
+} from '../../behavior/reorder';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { Text } from '../text';

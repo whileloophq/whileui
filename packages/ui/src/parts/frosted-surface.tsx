@@ -2,8 +2,8 @@ import React from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { formatRgb, parseColor } from '../core/color';
-import { type ThemeColors, useThemeColors } from './theme-colors';
-import { type VisualTokens, useVisualTokens } from './visual-tokens';
+import { type ThemeColors, useThemeColors } from '../lib/theme-colors';
+import { type VisualTokens, useVisualTokens } from '../lib/visual-tokens';
 import { colorSchemeOf } from '../core/color-scheme';
 
 export type FrostedTintToken = 'surfaceElevated' | 'surfaceTranslucent' | 'card' | 'popover';

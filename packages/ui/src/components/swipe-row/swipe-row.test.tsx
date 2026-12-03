@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler } from 'react-native-gesture-handler/jest-utils';
 import { act, fireEvent, render, screen } from '../../test/render';
-import { useSwipeActions, type SwipeActionsRow } from '../../lib/swipe-actions';
+import { useSwipeActions, type SwipeActionsRow } from '../../behavior/swipe-actions';
 import { runAgent } from '../../test/agent';
 import { agentSnapshot } from '../../core/agent-registry';
 import { Text } from '../text';

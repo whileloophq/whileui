@@ -16,9 +16,9 @@ import { SearchField } from '../search-field';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
-import { useFrostedSurface } from '../../lib/frosted-surface';
-import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost, useNestedOverlay, useOverlayPortalTarget } from '../../lib/overlay-host';
+import { useFrostedSurface } from '../../parts/frosted-surface';
+import { OverlayBackdrop } from '../../parts/overlay-backdrop';
+import { OverlayHost, useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useOverlayInsets } from '../../lib/overlay-insets';
 import {
   SheetDragArea,
@@ -26,7 +26,7 @@ import {
   SheetDragScrollView,
   SheetGrabber,
   useSheetDrag,
-} from '../../lib/sheet-drag';
+} from '../../parts/sheet-drag';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import { liftedPanelFrame, useKeyboardLift } from '../../lib/keyboard-lift';
 import { useVisualTokens } from '../../lib/visual-tokens';

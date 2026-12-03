@@ -10,7 +10,7 @@ import {
   type SwipeAction,
   type SwipeSide,
   type UseSwipeActionsProps,
-} from '../../lib/swipe-actions';
+} from '../../behavior/swipe-actions';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { Pressable } from '../pressable';
 import { Text } from '../text';

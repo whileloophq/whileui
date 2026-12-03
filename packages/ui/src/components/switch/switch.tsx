@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, type PressableInstance, type ViewProps } from 'react-native';
-import { useToggle } from '../../lib/toggle';
+import { useToggle } from '../../behavior/toggle';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useVisualTokens } from '../../lib/visual-tokens';

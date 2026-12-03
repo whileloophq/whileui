@@ -17,12 +17,12 @@ import { Button, ButtonText } from '../../components/button';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { focusRingInset } from '../../lib/focus-ring';
-import { OverlayBackdrop } from '../../lib/overlay-backdrop';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayBackdrop } from '../../parts/overlay-backdrop';
+import { OverlayHost } from '../../parts/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, touchHitSlop, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../lib/frosted-surface';
+import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { AgentHidden } from '../../lib/agent-control';
 import { AgentPickerDraft, agentTime, useAgentPicker } from './agent-picker';
 

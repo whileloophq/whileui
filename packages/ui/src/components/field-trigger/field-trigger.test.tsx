@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { agentQuery } from '../../core/agent-registry';
-import { useDisclosure } from '../../lib/disclosure';
+import { useDisclosure } from '../../behavior/disclosure';
 import { runAgent } from '../../test/agent';
 import { fireEvent, render, screen } from '../../test/render';
 import { FormField } from '../form-field/form-field';

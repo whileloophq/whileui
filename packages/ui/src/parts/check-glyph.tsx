@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { cn } from './cn';
+import { cn } from '../lib/cn';
 
 /**
  * A check mark from two borders of a rotated rectangle, the short arm half the long one,

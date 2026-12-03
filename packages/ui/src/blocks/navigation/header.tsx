@@ -3,7 +3,7 @@ import { View, type ViewProps } from 'react-native';
 import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
-import { ChevronGlyph } from '../../lib/chevron-glyph';
+import { ChevronGlyph } from '../../parts/chevron-glyph';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { touchHitSlop, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';

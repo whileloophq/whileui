@@ -122,7 +122,7 @@ Paths under `lib/`, `components/` and `blocks/` are relative to `packages/ui/src
   content, so pass one. (3) Radix selects on arrow-key focus only while the key is down,
   and Playwright's `press` releases at once, so in Chromium nothing selects; hold the key
   (`e2e/keyboard-patterns.spec.ts` > `arrow`). Arrow-key movement in a composite comes from
-  `lib/roving-focus` or a Radix primitive, never a hand-rolled key handler.
+  `behavior/roving-focus` or a Radix primitive, never a hand-rolled key handler.
 - **State goes through `aria-*`, never `accessibilityState`.** React Native Web does not
   turn `accessibilityState={{ checked }}` into `aria-checked`, so `role="checkbox"`,
   `"switch"` and `"radio"` fail ARIA validation. Write the `aria-*` form only: React Native

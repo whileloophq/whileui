@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
-import type { FrostedSurfaceProps } from '../../lib/frosted-surface';
+import type { FrostedSurfaceProps } from '../../parts/frosted-surface';
 import type { OverlayInsets } from '../../lib/overlay-insets';
 
 // What every Popover file shares: the prop contracts and the trigger's id. The content has

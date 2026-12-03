@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { useAgentChoiceGroup } from './agent-control';
+import { useAgentChoiceGroup } from '../lib/agent-control';
 import { rovingTabIndex, useRovingFocus, type RovingFocus } from './roving-focus';
 
 /** One choice. */

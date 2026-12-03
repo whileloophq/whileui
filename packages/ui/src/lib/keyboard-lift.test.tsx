@@ -3,7 +3,7 @@ import { act, render, screen } from '../test/render';
 import { KeyboardAwareScrollView } from '../blocks/layout/keyboard-aware-scroll-view';
 import { Sheet, SheetContent } from '../blocks/layout/sheet';
 import { Dialog, DialogContent } from '../components/dialog';
-import { OverlayHost } from './overlay-host';
+import { OverlayHost } from '../parts/overlay-host';
 import { keyboardMove, liftedPanelFrame } from './keyboard-lift';
 import { revealOverlap } from './keyboard-reveal';
 

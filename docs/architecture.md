@@ -150,20 +150,25 @@ tools, and the money rules (`currencyDecimals`, `amountToMinor`, `acceptAmountTe
 lets a tool that draws nothing, or a future renderer, reuse the design system without a
 second copy. It adds no renderer, port or second package.
 
-| Gate                                        | Fails when                                                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ESLint on `src/core/**` (tests excepted)    | A file imports a package or a path outside `src/core/`, or reads `requestAnimationFrame`, `cancelAnimationFrame`, `window`, `document` or `navigator`               |
-| `packages/ui/scripts/entry-weight.test.mjs` | The import graph from a core file reaches a package or a `.web` file; from a listed renderer-free `lib/` module, a package other than React and the class libraries |
-| `scripts/verify-package.mjs`                | The packed `./core` cannot build a theme and press a registered control under Bun, or the export map gains `./lib`                                                  |
+| Gate                                        | Fails when                                                                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint on `src/core/**` (tests excepted)    | A file imports a package or a path outside `src/core/`, or reads `requestAnimationFrame`, `cancelAnimationFrame`, `window`, `document` or `navigator`                                 |
+| `packages/ui/scripts/entry-weight.test.mjs` | The import graph from a core file reaches a package or a `.web` file; from a listed renderer-free module in `lib/` or `behavior/`, a package other than React and the class libraries |
+| `scripts/verify-package.mjs`                | The packed `./core` cannot build a theme and press a registered control under Bun, or the export map opens `lib`, `behavior` or `parts`                                               |
 
 - **Outside the core:** the class helpers (`cn`, `tv`, `class-overrides`, `focus-ring`)
   and the hooks. A hook is split only where pure logic exists, which today is `amount`.
-  The private `lib/` modules that draw nothing, these helpers among them, reach only React
-  and the class libraries, and `entry-weight.test.mjs` holds the ones it lists to that, so
-  a second renderer could take them as they are. They are not exported for one until a
-  spike shows which it needs.
+  The modules that draw nothing, these helpers and most behaviour hooks among them, reach
+  only React and the class libraries, and `entry-weight.test.mjs` holds the ones it lists
+  to that, so a second renderer could take them as they are. They are not exported for one
+  until a spike shows which it needs.
 - **`./agent`** is the bridge inside a React Native app. A renderer that is not React
-  Native uses the registry from `./core` and installs its own bridge. **`lib`** is private.
+  Native uses the registry from `./core` and installs its own bridge.
+- **Source folders:** `components/` and `blocks/` hold what draws; `behavior/` holds the
+  behaviour hooks the root entry exports (`useRovingFocus`, `useSingleSelection`,
+  `useSlider` and the rest); `parts/` holds drawn pieces the components share (glyphs,
+  the overlay host and backdrop, the sheet drag); `lib/` holds the class helpers, theme
+  hooks and React Native glue. `lib`, `behavior` and `parts` have no entry of their own.
 - **Where it runs:** anywhere JavaScript runs once bundled, and under Bun as built. Not in
   plain Node, because the build emits extensionless relative imports; that is reopened
   when something using WhileUI runs in plain Node. The agent registry falls back to a
@@ -243,7 +248,9 @@ Peer ranges track the stack (`expo >=58`, `react-native >=0.88`, `react >=19.3`,
   with `publint` and `@arethetypeswrong/cli` on top.
 - `src/` is not published, so neither are source maps; Tailwind scans `dist`, and the
   packed check proves it still finds the classes.
-- The export map stays small and explicit; deep imports are unsupported. `browser`
+- The export map stays small and explicit. `./components/<name>` and `./blocks/<name>`
+  are supported deep imports, so an app can take one component without the root entry;
+  any other path into `dist` is unsupported. `browser`
   precedes the `react-native` condition so React Native Web resolves correctly.
 - React, React Native, React Native Web, Reanimated, Worklets, Gesture Handler and RN
   Primitives are peers. A subpath that imports an optional library declares it an optional
@@ -269,7 +276,7 @@ Peer ranges track the stack (`expo >=58`, `react-native >=0.88`, `react >=19.3`,
 
 The platform `Modal` is the overlay host: each is its own window, so Android back reaches
 only the topmost, and React Native Web fires `Escape` only on the active one, traps Tab and
-restores focus. One internal host (`lib/overlay-host`) adds only what the platform leaves
+restores focus. One internal host (`parts/overlay-host`) adds only what the platform leaves
 open: the shared Modal configuration; a portal root inside the Modal for nested overlays;
 dismissal priority, so back or `Escape` closes the innermost layer first and a
 non-dismissible host ignores it; and return focus when the trigger is gone. It does not

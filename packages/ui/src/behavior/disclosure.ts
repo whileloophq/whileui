@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useAgentSwitch } from './agent-control';
+import { useAgentSwitch } from '../lib/agent-control';
 
 export interface UseDisclosureProps {
   /** Whether the content shows, supplied by the caller. Omit for uncontrolled. */

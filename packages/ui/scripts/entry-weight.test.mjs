@@ -79,39 +79,39 @@ test('the optional entries reach what they are for', () => {
 // `docs/architecture.md` > The core entry: the core needs no renderer. Lint holds each file's own
 // imports; this holds what they reach, as Metro resolves it, `.web` files included, and
 // still holds when a line disables the lint rule.
-// Outside the core, these private modules hold behaviour and class logic that draw nothing.
+// Outside the core, these modules hold behaviour and class logic that draw nothing.
 // They reach React and the class libraries only, so a second renderer could take them as
 // they are. A module that needs the renderer moves off this list in the change that says why.
-const RENDERER_FREE_LIB = [
-  'agent-control.ts',
-  'carousel.ts',
-  'class-overrides.ts',
-  'cn.ts',
-  'compose-event-handlers.ts',
-  'disclosure.ts',
-  'edge-fade-mask.ts',
-  'focus-chain.ts',
-  'focus-ring.ts',
-  'font-context.ts',
-  'hold-to-repeat.ts',
-  'interaction-tokens.ts',
-  'multi-selection.ts',
-  'node-text.ts',
-  'pending-action.ts',
-  'radix-content-name.ts',
-  'ref-types.ts',
-  'tap-only.ts',
-  'toast-hold.ts',
-  'tv.ts',
-  'use-debounced-search.ts',
-  'web-autofill.ts',
+const RENDERER_FREE_MODULES = [
+  'lib/agent-control.ts',
+  'behavior/carousel.ts',
+  'lib/class-overrides.ts',
+  'lib/cn.ts',
+  'lib/compose-event-handlers.ts',
+  'behavior/disclosure.ts',
+  'lib/edge-fade-mask.ts',
+  'behavior/focus-chain.ts',
+  'lib/focus-ring.ts',
+  'lib/font-context.ts',
+  'behavior/hold-to-repeat.ts',
+  'lib/interaction-tokens.ts',
+  'behavior/multi-selection.ts',
+  'lib/node-text.ts',
+  'lib/pending-action.ts',
+  'lib/radix-content-name.ts',
+  'lib/ref-types.ts',
+  'lib/tap-only.ts',
+  'lib/toast-hold.ts',
+  'lib/tv.ts',
+  'lib/use-debounced-search.ts',
+  'lib/web-autofill.ts',
 ];
 const RENDERER_FREE_PACKAGES = new Set(['react', 'clsx', 'tailwind-merge', 'tailwind-variants']);
 
-test('the renderer-free lib modules reach React and the class libraries only', () => {
-  const leaks = RENDERER_FREE_LIB.flatMap((name) => {
-    assert.ok(existsSync(join(SRC, 'lib', name)), `lib/${name} is listed but does not exist`);
-    const { files, packages } = reach(join('lib', name));
+test('the renderer-free modules outside the core reach React and the class libraries only', () => {
+  const leaks = RENDERER_FREE_MODULES.flatMap((name) => {
+    assert.ok(existsSync(join(SRC, name)), `${name} is listed but does not exist`);
+    const { files, packages } = reach(name);
     return [
       ...[...packages]
         .filter(([pkg]) => !RENDERER_FREE_PACKAGES.has(pkg))

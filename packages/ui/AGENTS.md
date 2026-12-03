@@ -63,7 +63,7 @@ change.
 - Composite widgets (RadioGroup, SegmentedControl, ToggleGroup, Tabs) take roving focus
   from `@rn-primitives`; single controls (Checkbox, Switch, Toggle, Accordion,
   Collapsible) take role, `aria-*` and Space from the base.
-- Overlays host on `lib/overlay-host`, never a bare `Modal`; a panel is a `View` beside one
+- Overlays host on `parts/overlay-host`, never a bare `Modal`; a panel is a `View` beside one
   `OverlayBackdrop`; every overlay is named by its title (`useOverlayTitleId` or `label`).
 - Shadows come from the shared recipe, never `shadow*` props or `elevation`.
 - Icon libraries need a concrete colour: `useIconColors()`. Spinner and the fields default

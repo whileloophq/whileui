@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, type TextInputInstance } from 'react-native';
 import { AgentHidden } from '../../lib/agent-control';
-import { useAmountInput, type UseAmountInputProps } from '../../lib/amount';
+import { useAmountInput, type UseAmountInputProps } from '../../behavior/amount';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { typographyStyle } from '../../lib/recipes';

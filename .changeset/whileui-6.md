@@ -293,3 +293,8 @@ type error, so read the whole list before upgrading.
   `global`, and resolves the `.web` files of the published package. `./agent` and
   `./charts` build in Vite. `SelectContent`'s `position` and `Pressable`'s
   `focusIndicator` act on the web only.
+
+- **Package layout.** The behaviour hooks moved from `dist/lib` to `dist/behavior`, and the
+  pieces the components share to `dist/parts`. Neither folder has an entry: import the
+  hooks from the root as before. An import that reached into `dist/lib` was never
+  supported and now fails; take the name from the root entry instead.

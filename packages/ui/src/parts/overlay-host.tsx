@@ -19,9 +19,9 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
-import { AgentLayerContext } from './agent-control';
+import { AgentLayerContext } from '../lib/agent-control';
 import { openAgentLayer } from '../core/agent-registry';
-import { focusedField } from './keyboard-lift';
+import { focusedField } from '../lib/keyboard-lift';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
 
 type PortalContainer = React.ComponentProps<typeof PopoverPrimitive.Portal>['container'];

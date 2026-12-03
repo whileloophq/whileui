@@ -3,7 +3,7 @@ import { View, type TextInputInstance } from 'react-native';
 import { Pressable } from '../pressable';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { Input, type InputProps } from '../input';
-import { CrossGlyph } from '../../lib/cross-glyph';
+import { CrossGlyph } from '../../parts/cross-glyph';
 
 export interface SearchFieldProps extends Omit<InputProps, 'prefix' | 'suffix'> {
   /** Shown in the empty field and used as its accessible name. @default 'Search' */

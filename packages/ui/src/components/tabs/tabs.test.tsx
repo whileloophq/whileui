@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { Text } from '../text';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
-import { TAB_GROUP_ROLE } from '../../lib/single-selection';
+import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 
 describe('Tabs', () => {
   it('selects a tab, shows its panel and reports the change once', async () => {

@@ -8,16 +8,16 @@ import {
 } from 'react-native';
 import { Text } from '../components/text';
 import { Pressable, type PressableProps } from '../components/pressable';
-import { cn } from './cn';
-import { withoutClassOverrides } from './class-overrides';
-import { composeEventHandlers } from './compose-event-handlers';
+import { cn } from '../lib/cn';
+import { withoutClassOverrides } from '../lib/class-overrides';
+import { composeEventHandlers } from '../lib/compose-event-handlers';
 import { useFrostedSurface, type FrostedSurfaceProps } from './frosted-surface';
-import { useRovingFocus } from './roving-focus';
+import { useRovingFocus } from '../behavior/roving-focus';
 import { OverlayBackdrop } from './overlay-backdrop';
 import { OverlayHost } from './overlay-host';
-import { shadowStyle, surfaceRadius, touchHitSlop, typographyStyle } from './recipes';
-import { useThemeColors } from './theme-colors';
-import { useVisualTokens } from './visual-tokens';
+import { shadowStyle, surfaceRadius, touchHitSlop, typographyStyle } from '../lib/recipes';
+import { useThemeColors } from '../lib/theme-colors';
+import { useVisualTokens } from '../lib/visual-tokens';
 
 /**
  * The one menu behind DropdownMenu, ContextMenu and Menubar, which differ only in what

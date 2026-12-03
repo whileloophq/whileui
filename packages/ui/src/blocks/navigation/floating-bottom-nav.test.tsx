@@ -4,7 +4,7 @@ import { Text } from '../../components/text';
 import { FloatingBottomNav } from './floating-bottom-nav';
 import { BottomNav } from './bottom-nav';
 import { TabBar } from './tab-bar';
-import { TAB_GROUP_ROLE } from '../../lib/single-selection';
+import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 
 describe('FloatingBottomNav', () => {
   it('names every tab, including inactive ones that render only an icon', async () => {

@@ -28,7 +28,7 @@ import {
   useLabelledField,
   useFormFieldState,
 } from '../form-field/form-field';
-import { useHoldToRepeat } from '../../lib/hold-to-repeat';
+import { useHoldToRepeat } from '../../behavior/hold-to-repeat';
 
 const numericInputVariants = tv({
   base: 'w-full flex-row items-center border-border bg-muted',

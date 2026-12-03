@@ -2,12 +2,12 @@ import './lib/react-native-classname';
 
 export { cn } from './lib/cn';
 export { focusRing, focusRingInset } from './lib/focus-ring';
-export { rovingTabIndex, useRovingFocus, type RovingFocus } from './lib/roving-focus';
+export { rovingTabIndex, useRovingFocus, type RovingFocus } from './behavior/roving-focus';
 export {
   useMultiSelection,
   type MultiSelectionItem,
   type UseMultiSelectionProps,
-} from './lib/multi-selection';
+} from './behavior/multi-selection';
 export {
   useSingleSelection,
   type SingleSelection,
@@ -15,31 +15,31 @@ export {
   type SingleSelectionItem,
   type SingleSelectionItemProps,
   type UseSingleSelectionProps,
-} from './lib/single-selection';
+} from './behavior/single-selection';
 export {
   useToggle,
   type ToggleControlProps,
   type ToggleState,
   type UseToggleProps,
-} from './lib/toggle';
+} from './behavior/toggle';
 export {
   useRating,
   type Rating as RatingBehavior,
   type RatingGroupProps,
   type UseRatingProps,
-} from './lib/rating';
+} from './behavior/rating';
 export { amountToMinor, currencyDecimals } from './core/amount';
 export {
   useAmountInput,
   type AmountFieldProps,
   type AmountInput as AmountInputBehavior,
   type UseAmountInputProps,
-} from './lib/amount';
+} from './behavior/amount';
 export {
   useHoldToRepeat,
   type HoldToRepeatProps,
   type UseHoldToRepeatProps,
-} from './lib/hold-to-repeat';
+} from './behavior/hold-to-repeat';
 export {
   useCarousel,
   type Carousel as CarouselBehavior,
@@ -47,7 +47,7 @@ export {
   type CarouselSlide,
   type CarouselSlideProps,
   type UseCarouselProps,
-} from './lib/carousel';
+} from './behavior/carousel';
 export {
   useReorder,
   useReorderRow,
@@ -56,14 +56,14 @@ export {
   type ReorderList,
   type ReorderRow,
   type UseReorderProps,
-} from './lib/reorder';
+} from './behavior/reorder';
 export {
   useSwipeActions,
   type SwipeAction,
   type SwipeActionsRow,
   type SwipeSide,
   type UseSwipeActionsProps,
-} from './lib/swipe-actions';
+} from './behavior/swipe-actions';
 export {
   useCombobox,
   type Combobox,
@@ -71,19 +71,19 @@ export {
   type ComboboxOption,
   type ComboboxOptionProps,
   type UseComboboxProps,
-} from './lib/combobox';
+} from './behavior/combobox';
 export {
   useSlider,
   type Slider as SliderBehavior,
   type SliderThumbProps,
   type UseSliderProps,
-} from './lib/slider';
+} from './behavior/slider';
 export {
   useDisclosure,
   type Disclosure,
   type DisclosureTriggerProps,
   type UseDisclosureProps,
-} from './lib/disclosure';
+} from './behavior/disclosure';
 export {
   AgentHidden,
   useAgentControl,
@@ -152,7 +152,7 @@ export {
   registerFrostedBlurView,
   type FrostedSurfaceProps,
   type FrostedTintToken,
-} from './lib/frosted-surface';
+} from './parts/frosted-surface';
 export {
   colorWithOpacity,
   controlRecipe,
@@ -239,7 +239,7 @@ export {
   type FocusChainSubmitKey,
   type FocusChainTarget,
   type UseFocusChainProps,
-} from './lib/focus-chain';
+} from './behavior/focus-chain';
 export {
   NumericInput,
   numericInputVariants,

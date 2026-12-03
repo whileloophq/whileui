@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { cn } from './cn';
+import { cn } from '../lib/cn';
 
 /**
  * A close cross drawn from two rotated bars, centred exactly in its box. A "×" text

@@ -2,7 +2,7 @@ import { createRef } from 'react';
 import { StyleSheet, type MeasureOnSuccessCallback } from 'react-native';
 import type * as HoverCardPrimitive from '@rn-primitives/hover-card';
 import { act, fireEvent, render, screen, type RenderResult } from '../../test/render';
-import { OverlayHost } from '../../lib/overlay-host';
+import { OverlayHost } from '../../parts/overlay-host';
 import { Text } from '../text';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './hover-card';
 

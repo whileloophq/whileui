@@ -5,7 +5,7 @@ import type {
   NativeSyntheticEvent,
   ScrollViewInstance,
 } from 'react-native';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 /** One slide. */
 export interface CarouselSlide {

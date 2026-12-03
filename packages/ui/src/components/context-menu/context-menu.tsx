@@ -13,7 +13,7 @@ import {
   type MenuSheetItemProps,
   type MenuSheetLabelProps,
   type MenuSheetSeparatorProps,
-} from '../../lib/menu-sheet';
+} from '../../parts/menu-sheet';
 import { Pressable, type PressableProps } from '../pressable';
 import { agentNameOf, agentPressEvent, useAgentControl } from '../../lib/agent-control';
 

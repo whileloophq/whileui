@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { useAgentControl } from './agent-control';
+import { useAgentControl } from '../lib/agent-control';
 
 export interface UseRatingProps {
   /** The rating, supplied by the caller; 0 for none. In read-only mode it may be fractional. */

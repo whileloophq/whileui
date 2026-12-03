@@ -11,7 +11,7 @@ import { Surface } from '../surface';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
-import type { FrostedSurfaceProps } from '../../lib/frosted-surface';
+import type { FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfaceRadius, typographyStyle, type ShadowTier } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
