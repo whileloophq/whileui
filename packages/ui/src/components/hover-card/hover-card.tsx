@@ -3,7 +3,7 @@ import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import * as HoverCardPrimitive from '@rn-primitives/hover-card';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
@@ -64,15 +64,15 @@ const HoverCardContent: ForwardRefComponent<HoverCardPrimitive.ContentRef, Hover
       },
       ref
     ) => {
-      const frostedSurface = useFrostedSurface({
+      const visual = useVisualTokens();
+      const colors = useThemeColors();
+      const frostedSurface = getFrostedSurface(visual, colors, {
         frosted,
         blurIntensity,
         blurTintToken,
         defaultTintToken: 'popover',
         defaultBlurPreset: 'subtle',
       });
-      const visual = useVisualTokens();
-      const colors = useThemeColors();
       const { open, onOpenChange } = HoverCardPrimitive.useRootContext();
       const portalTarget = useOverlayPortalTarget(portalHost);
       useNestedOverlay(open, () => onOpenChange(false));

@@ -4,7 +4,7 @@ import { useComposedRefs } from '@rn-primitives/hooks';
 import * as PopoverPrimitive from '@rn-primitives/popover';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useFrostedSurface } from '../../parts/frosted-surface';
+import { getFrostedSurface } from '../../parts/frosted-surface';
 import { useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useOverlayInsets } from '../../lib/overlay-insets';
 import { useRadixContentName } from '../../lib/radix-content-name';
@@ -45,19 +45,19 @@ export const PopoverContent: ForwardRefComponent<PopoverPrimitive.ContentRef, Po
       },
       ref
     ) => {
-      const frostedSurface = useFrostedSurface({
+      const visual = useVisualTokens();
+      const colors = useThemeColors();
+      const frostedSurface = getFrostedSurface(visual, colors, {
         frosted,
         blurIntensity,
         blurTintToken,
         defaultTintToken: 'popover',
         defaultBlurPreset: 'subtle',
       });
-      const visual = useVisualTokens();
-      const colors = useThemeColors();
       const { open, onOpenChange } = PopoverPrimitive.useRootContext();
       const portalTarget = useOverlayPortalTarget(portalHost);
       useNestedOverlay(open, () => onOpenChange(false));
-      const defaultInsets = useOverlayInsets();
+      const defaultInsets = useOverlayInsets(visual);
       const resolvedInsets = { ...defaultInsets, ...insets };
       const triggerId = React.useContext(PopoverTriggerIdContext);
       const nameRef = useRadixContentName('dialog', {

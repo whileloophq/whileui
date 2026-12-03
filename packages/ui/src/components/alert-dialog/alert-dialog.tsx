@@ -25,7 +25,7 @@ import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
 import { useThemeColors } from '../../lib/theme-colors';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
 import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -243,7 +243,7 @@ function AlertDialogContent({
   const { open, setOpen, nativeCopyRef } = useContext(AlertDialogContext);
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,

@@ -26,6 +26,8 @@ export function findStaleSkillNames(
   const props = new Set(
     [...propTables.matchAll(/^\| (\w+)(?: \(required\))? +\|/gm)].map((m) => m[1])
   );
+  const subpathSet = new Set(subpaths);
+  const agentFileSet = new Set(agentFiles);
   return [...skill.matchAll(/`([^`\n]+)`/g)]
     .map(([, token]) => token)
     .filter((token) => {
@@ -34,10 +36,10 @@ export function findStaleSkillNames(
         return !word(token).test(publicApi) && !props.has(token);
       }
       if (token.startsWith('@thewhileloop/whileui/')) {
-        return !subpaths.includes(`./${token.slice('@thewhileloop/whileui/'.length)}`);
+        return !subpathSet.has(`./${token.slice('@thewhileloop/whileui/'.length)}`);
       }
       const file = /dist\/agent\/([\w.-]+)$/.exec(token)?.[1];
-      return file !== undefined && !agentFiles.includes(file);
+      return file !== undefined && !agentFileSet.has(file);
     });
 }
 

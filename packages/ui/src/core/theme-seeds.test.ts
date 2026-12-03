@@ -12,7 +12,7 @@ const BRANDS: Record<string, ThemeSeeds> = {
 
 // A seed is never altered, so a pairing made only of brand colours may fail; the check
 // must report it rather than hide it. Everything the library derives must pass.
-const BRAND_PAIRS = ['primary on background', 'ring on background', 'primaryForeground on primary'];
+const BRAND_PAIRS = ['primary on background', 'primaryForeground on primary'];
 
 describe('themeFromSeeds', () => {
   it.each(Object.entries(BRANDS))('derives a complete, readable theme for %s', (name, seeds) => {
@@ -26,6 +26,16 @@ describe('themeFromSeeds', () => {
       );
       expect(failing).toEqual([]);
     }
+  });
+
+  it('derives a focus ring that shows on the page, even from a brand that does not', () => {
+    const theme = themeFromSeeds({ name: 'neon', description: '', light: BRANDS.neon });
+    const ring = checkThemeContrast(theme.light).find((c) => c.pair === 'ring on background');
+    expect(ring?.pass).toBe(true);
+    expect(theme.light.ring).not.toBe('#e8ff00');
+    // A brand that already shows is used as given.
+    const amber = themeFromSeeds({ name: 'amber', description: '', light: BRANDS.amber });
+    expect(amber.light.ring).toBe('#b65400');
   });
 
   it('keeps the seeds the caller chose', () => {

@@ -47,7 +47,9 @@ Upgrading the SDK is a WhileUI change with its own changeset.
 
 For anything Expo bundles, the version comes from that SDK's `bundledNativeModules.json`,
 never npm `latest`. Everything else (`uniwind`, `tailwindcss`, tooling) tracks latest
-stable; a version left behind in an SDK bump is the first suspect when Metro breaks.
+stable; a version left behind in an SDK bump is the first suspect when Metro breaks. The
+apps pin `uniwind` exactly, so a new release arrives as a deliberate change that runs the
+gates and the device flows (`dependency-pins.test.mjs` fails on a range).
 
 | Layer        | Pinned                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------- |
@@ -57,7 +59,7 @@ stable; a version left behind in an SDK bump is the first suspect when Metro bre
 | Web renderer | `react-native-web@^0.21.4`                                                                               |
 | Motion       | `react-native-reanimated@4.7.1` + `react-native-worklets@0.13.0`                                         |
 | Gesture      | `react-native-gesture-handler@~3.3.0`                                                                    |
-| Styling      | `uniwind@^1.12` + `tailwindcss@^4`                                                                       |
+| Styling      | `uniwind@1.14.0` in the apps, pinned exactly; `>=1.14.0` as the peer + `tailwindcss@^4`                  |
 | Behaviour    | `@rn-primitives/*` as dependencies, pinned exactly; `dependency-pins.test.mjs` fails on a range          |
 | Test runtime | `jest-expo@~58.0.x` + Jest 30 + React Native Testing Library                                             |
 | Toolchain    | Node ≥22.13.0, `bun@1.3.9`, TypeScript 6.0.3                                                             |

@@ -4,7 +4,7 @@ import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
-import { useVisualTokens } from '../../lib/visual-tokens';
+import { useVisualTokens, type VisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 
@@ -22,8 +22,7 @@ export interface ListItemProps extends Omit<PressableProps, 'children'> {
   loading?: boolean;
 }
 
-function useListRowStyle(compact: boolean, showBorder: boolean): ViewStyle {
-  const visual = useVisualTokens();
+function listRowStyle(visual: VisualTokens, compact: boolean, showBorder: boolean): ViewStyle {
   return {
     paddingHorizontal: surfacePadding(visual, 'sm'),
     paddingVertical: compact ? visual.controlPaddingYSm : visual.controlPaddingYDefault,
@@ -40,7 +39,7 @@ function ListItemSkeleton({
   compact?: boolean;
   className?: string;
 }) {
-  const rowStyle = useListRowStyle(compact, showBorder);
+  const rowStyle = listRowStyle(useVisualTokens(), compact, showBorder);
 
   return (
     <SkeletonGroup
@@ -73,7 +72,7 @@ export function ListItem({
   ...props
 }: ListItemProps) {
   const visual = useVisualTokens();
-  const rowStyle = useListRowStyle(compact, showBorder);
+  const rowStyle = listRowStyle(visual, compact, showBorder);
 
   if (loading) {
     return <ListItemSkeleton showBorder={showBorder} compact={compact} className={className} />;

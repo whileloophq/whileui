@@ -97,12 +97,12 @@ function SliderTrack({
               slider.onTrackLayout(event);
               width.set(event.nativeEvent.layout.width);
             }}
-            className="w-full rounded-full bg-muted"
-            style={{ height: bar }}
+            className="w-full bg-muted"
+            style={{ height: bar, borderRadius: visual.trackRadius }}
           >
             <Animated.View
-              className="absolute top-0 bottom-0 rounded-full bg-primary"
-              style={fill}
+              className="absolute top-0 bottom-0 bg-primary"
+              style={[{ borderRadius: visual.trackRadius }, fill]}
             />
           </View>
           {slider.values.map((_, index) => (

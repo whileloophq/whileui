@@ -64,7 +64,11 @@ function buildCalendarTheme(c: ThemeColors, fontFamily?: string): CalendarTheme 
  * Only defined custom values override base; undefined keys keep base values.
  */
 export function useCalendarTheme(customTheme?: CalendarTheme): CalendarTheme {
-  const c = useThemeColors();
+  return useCalendarThemeFrom(useThemeColors(), customTheme);
+}
+
+/** `useCalendarTheme` for a component that has already read the theme's colours. */
+export function useCalendarThemeFrom(c: ThemeColors, customTheme?: CalendarTheme): CalendarTheme {
   const [fontSans] = useCSSVariable(['--font-sans']);
   const fontFamily = typeof fontSans === 'string' && fontSans ? fontSans : undefined;
   const base = buildCalendarTheme(c, fontFamily);

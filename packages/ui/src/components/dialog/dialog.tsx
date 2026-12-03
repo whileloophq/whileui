@@ -6,7 +6,7 @@ import { withoutClassOverrides } from '../../lib/class-overrides';
 import { Pressable, type PressableProps } from '../pressable';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { useThemeColors } from '../../lib/theme-colors';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
 import { OverlayHost, useOverlayTitleId, type OverlayFocusProps } from '../../parts/overlay-host';
 import { useVisualTokens } from '../../lib/visual-tokens';
@@ -122,7 +122,7 @@ function DialogContent({
   const { open, setOpen } = useContext(DialogContext);
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,

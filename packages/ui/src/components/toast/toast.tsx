@@ -21,8 +21,6 @@ import {
 } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
-  FadeInDown,
-  FadeInUp,
   FadeOutDown,
   FadeOutUp,
   useAnimatedStyle,
@@ -501,6 +499,16 @@ function ToastContainerItem({
   const stackY = useSharedValue(0);
   const stackScale = useSharedValue(1);
   const stackOpacity = useSharedValue(1);
+  // 0 while the toast arrives, 1 once it rests: a rise from its edge and a fade in.
+  const enter = useSharedValue(animate ? 0 : 1);
+
+  // The entrance runs on the inner view like the stack does, never as a keyframe on the
+  // outer one: on the web, Reanimated pins a view whose custom entering keyframe has
+  // finished to the place it ended, and a pinned toast no longer follows its stack.
+  useEffect(() => {
+    // Once at rest it stays: a rerun eases 1 to 1.
+    if (animate) enter.set(withTiming(1, { duration: normal, easing: Easing.out(Easing.cubic) }));
+  }, [animate, enter, normal]);
 
   // Behind toasts step away from the edge and, collapsed, shrink; past the visible few
   // they fade. An ease-out curve, not a spring: nothing overshoots its place.
@@ -557,28 +565,22 @@ function ToastContainerItem({
   });
 
   const stackStyle = useAnimatedStyle(() => ({
-    opacity: stackOpacity.get() * (1 - Math.min(Math.abs(dragX.get()) / 320, 1)),
+    opacity: enter.get() * stackOpacity.get() * (1 - Math.min(Math.abs(dragX.get()) / 320, 1)),
     transform: [
       { translateX: dragX.get() },
-      { translateY: dragY.get() + stackY.get() },
+      { translateY: dragY.get() + stackY.get() + (1 - enter.get()) * toward * ENTER_RISE },
       { scale: stackScale.get() },
     ],
   }));
 
-  // Rises a little from its edge as it fades in, and fades back toward it as it leaves.
-  const entering = !animate
-    ? undefined
-    : (edge === 'top' ? FadeInDown : FadeInUp)
-        .duration(normal)
-        .easing(Easing.out(Easing.cubic))
-        .withInitialValues({ opacity: 0, transform: [{ translateY: toward * ENTER_RISE }] });
+  // Fades back toward its edge as it leaves. A built-in exit is safe on the web: the view
+  // is gone once it ends.
   const exiting = !animate ? undefined : (edge === 'top' ? FadeOutUp : FadeOutDown).duration(fast);
 
   return (
-    // Enters and leaves on the outer view; the swipe and the stack move the inner one, so
-    // the layout animations never overwrite the gesture's transform.
+    // Leaves on the outer view; the entrance, the swipe and the stack move the inner one,
+    // so the exit animation never overwrites the gesture's transform.
     <Animated.View
-      entering={entering}
       exiting={exiting}
       // Every toast sits at the edge; the stack moves each one away from it.
       className={cn('absolute left-0 right-0 items-center', edge === 'top' ? 'top-0' : 'bottom-0')}
@@ -658,9 +660,9 @@ export function ToastContainer({
         const known = prev[id];
         if (known && known.width === size.width && known.height === size.height) return prev;
         // Keep only the toasts still here.
-        const live = ids.split(' ');
+        const live = new Set(ids.split(' '));
         const next: Record<string, Size> = {};
-        for (const key of Object.keys(prev)) if (live.includes(key)) next[key] = prev[key];
+        for (const key of Object.keys(prev)) if (live.has(key)) next[key] = prev[key];
         next[id] = size;
         return next;
       }),
@@ -726,7 +728,9 @@ export function ToastContainer({
       <GestureHandlerRootView
         className={wide ? 'w-full' : 'w-full max-w-md self-center'}
         style={{ height: stackHeight }}
-        pointerEvents="box-none"
+        // In a desktop corner the stack's whole box is the hover target, the gaps between
+        // open toasts included, so moving from one toast to the next keeps it open.
+        pointerEvents={wide ? 'auto' : 'box-none'}
       >
         {toasts.map((toast, index) => {
           const depth = toasts.length - 1 - index;

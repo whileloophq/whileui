@@ -12,6 +12,13 @@ type error, so read the whole list before upgrading.
 
 ## Breaking changes
 
+- **Uniwind 1.14.0 or later is required** (was 1.12.0). It is the release WhileUI is
+  tested against. It also stops Uniwind rewriting a `ScopedVariables` scope's variables
+  on every read, which slowed every themed component under one on the web (fixed in
+  1.13.1), and resolves `light-dark()` under a scoped theme on native. Upgrade
+  `uniwind` to 1.14.0. Since 1.13.0, React Native follows CSS cascade order when two of
+  your classes set the same property, so check any screen that relied on the old order.
+
 - **`@thewhileloop/whileui/core` replaces `@thewhileloop/whileui/tokens`**, which is
   removed. `./core` holds everything that needs no renderer: the theme and visual
   contracts, the presets, `themeFromSeeds`, `themePresetToCss`, `checkThemeContrast`, the
@@ -249,6 +256,16 @@ type error, so read the whole list before upgrading.
   `<name>-light` and `<name>-dark` themes, the default also as `light` and `dark`; name
   each in the Metro config's extra themes.
 
+- **`trackRadius` sets the corner of every track**: a `Switch`'s, a `Progress` bar's, a
+  `UsageBar`'s and a `Slider`'s. 999, the default, keeps the pill; 0 squares them. A
+  Switch's thumb follows it; a Slider's handle stays round. A preset that lists every
+  visual token needs the new key.
+
+- **`SmartImage` takes `objectPosition`**, the part of the picture a crop keeps, as CSS
+  `object-position` takes it, so a subject off centre stays in frame. It also takes
+  `priority`: `'high'` for the picture a screen opens on, fetched first and, on the web,
+  at once instead of lazily, so the first screen's largest paint does not wait for it.
+
 - **Font faces.** `FontFamilyMap` takes optional `font-display` and `font-mono` keys.
   `Text`'s `heading` and `display` variants draw in the display face and `code` in the
   mono face; the `font-display` and `font-mono` classes pick them anywhere. A map without
@@ -291,6 +308,62 @@ type error, so read the whole list before upgrading.
   - `Pagination` wraps its controls under the count on a narrow screen.
   - `SmartImage` and `ProductCard`'s image show on iOS and Android.
   - A single-line field never carries a line height.
+
+- **A `Switch` that is off shows on every theme.** Its track keeps the `input` fill inside
+  an outline in `muted-foreground`, which a theme already keeps readable on its surfaces,
+  so the track no longer vanishes on a card where `input` sits close to the page. Off, the
+  thumb is smaller and drawn in `muted-foreground` where that stands 3:1 from the fill
+  (WCAG 1.4.11), otherwise in whichever of `foreground` and `background` stands further
+  from it, as on a theme whose fields are filled in its ink. On, the thumb is
+  `primary-foreground`, so it shows on a light brand colour. Nothing to change at the call
+  site; check a custom theme's off switches on the page.
+
+- **A frosted surface on the web blurs within its own corners.** Chromium does not clip a
+  child's `backdrop-filter` to a parent's rounded overflow, so a frosted `Card`, sheet or
+  popover showed the blur's square corners past its own. The blur layer now takes the
+  surface's corners. The lit edge, a solid bar with a hard lower edge, is now a sheen in
+  `surface-highlight` that fades in from the edge and follows the corners. Nothing to
+  change at the call site; `--ui-frosted-highlight-height` still scales the sheen, and 0
+  turns it off.
+
+- **`themeFromSeeds` derives a focus ring that shows.** The ring starts from the brand
+  colour and is darkened or lifted until it reaches 3:1 on the page, so a light brand such
+  as yellow no longer leaves keyboard focus invisible. The brand colour itself is still
+  used as given for buttons, and `checkThemeContrast` still reports where it is too light
+  to read as text. A theme generated before this keeps its old ring until it is generated
+  again.
+
+- **A link stays readable on a pale brand colour.** A `Button variant="link"` and a link
+  in `Markdown` take the brand colour where it reads on the page at 4.5:1, and the ink,
+  still underlined, where it does not, as with yellow on cream. Nothing to change at the
+  call site; a `className` colour on `ButtonText` still wins.
+
+- **One light for the interface: `--ui-light-angle`.** The new visual token `lightAngle`
+  says where the light comes from, in degrees clockwise from the top. Shadows fall away
+  from it, and a frosted surface's sheen lights each edge as directly as that edge faces
+  it. The default, 0, is light from above, so shadows and frosted surfaces look as they
+  did. `lightOnEdge` and `shadowOffset` in `@thewhileloop/whileui/core` are the same maths,
+  for art of your own. A preset that lists every visual token needs the new key.
+
+- **Theme reads cost half as much, or less.** `useThemeColors` read every colour under both
+  of its names, `--color-*` and the `--app-color-*` fallback, on every render. It now
+  reads the fallback only for a colour whose first value does not parse (Android still
+  prefers the fallback), which halves the style lookups each themed component makes per
+  render on the web. Components also read their theme once: a frosted `Surface`, a
+  popover or a sheet read its visual tokens and colours two or three times, once per
+  recipe, and now read them at the top and pass them on. The colours and sizes that come
+  back are the same; nothing to change.
+
+- **An optional web patch for `uniwind@1.14.0` ships in `patches/`.** Uniwind looks up
+  every theme variable again on each read, so on a slow phone a slider that restyles a
+  page of cards can stall for as long as half a second. The patch keeps each themed
+  section's reads until a theme, colour scheme, direction, stylesheet, variable update or
+  media query changes. It is opt-in: pin `uniwind` to `1.14.0`, copy the file, and add it
+  to `patchedDependencies` (`docs/reference.md` > Theme reads on the web). It is temporary,
+  until a Uniwind release keeps the reads itself.
+
+- **`Progress` draws its track in `muted`**, as `Slider` does, rather than `secondary`,
+  which on a theme with a bright secondary colour read as a second value.
 
 - **Behaviour.**
   - A controlled `NumericInput` keeps a typed decimal point.

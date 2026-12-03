@@ -25,8 +25,8 @@ import { CountPill, navItemName } from './nav-badge';
 import { OverlayHost } from '../../parts/overlay-host';
 import { useOverlayPresence } from '../../lib/overlay-presence';
 import {
-  useFrostedSurface,
-  useFrostedBackdrop,
+  getFrostedSurface,
+  getFrostedBackdrop,
   type FrostedSurfaceProps,
 } from '../../parts/frosted-surface';
 
@@ -263,14 +263,14 @@ export function DrawerMenu({
   const colors = useThemeColors();
   const interaction = useInteractionTokens();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,
     defaultTintToken: 'surfaceTranslucent',
     defaultBlurPreset: 'medium',
   });
-  const frostedBackdrop = useFrostedBackdrop({
+  const frostedBackdrop = getFrostedBackdrop(visual, colors, {
     frosted,
     blurIntensity: resolveBackdropBlur(blurIntensity, visual.frostedBackdropBlurScale),
     tintColor: colors.overlay,

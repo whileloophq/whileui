@@ -4,34 +4,21 @@ import { dirname, join } from 'node:path';
 /**
  * A canary for the workaround in `metro.cjs`.
  *
- * On iOS and Android, Uniwind rewrites every `from 'react-native'` to its own wrapper,
- * a hand-written list of getters. An export missing from that list arrives as
- * `undefined` with no build error. `expo-asset` imports `AssetRegistry`, which is on no
- * list, and every icon glyph silently disappears; `withWhileUIMetro` routes such
- * packages to the real `react-native`.
+ * On iOS and Android, Uniwind rewrites every `from 'react-native'` to its own wrapper.
+ * Before 1.13.0 that wrapper was a hand-written list of getters, and an export missing
+ * from it arrived as `undefined` with no build error: `expo-asset` imports
+ * `AssetRegistry`, which was on no list, and every icon glyph silently disappeared, so
+ * `withWhileUIMetro` routes such packages to the real `react-native`. Since 1.13.0 the
+ * wrapper forwards every export it does not wrap.
  *
  * This test records the gap between the two lists, so either change fails it:
  * Uniwind closing the gap means the workaround can shrink, and an upgrade opening a new
  * gap means some package may already be broken. Both happen only on a dependency bump,
  * which is exactly when this should be read.
  */
-const KNOWN_GAP = [
-  'AssetRegistry',
-  'EventEmitter',
-  'PushNotificationIOS',
-  'unstable_DEFAULT_INITIAL_NUM_TO_RENDER',
-  'unstable_NativeText',
-  'unstable_NativeView',
-  'unstable_VirtualArray',
-  'unstable_VirtualColumn',
-  'unstable_VirtualColumnGenerator',
-  'unstable_VirtualRow',
-  'unstable_createVirtualCollectionView',
-  'unstable_getScrollParent',
-  'useAnimatedColor',
-  'useAnimatedValueXY',
-  'usePressability',
-];
+// The exemption in `metro.cjs` stays until an iOS run with `@expo/vector-icons` and
+// `withUniwindConfig` alone draws the icons (TODO.md).
+const KNOWN_GAP: string[] = [];
 
 function getters(file: string): Set<string> {
   const source = readFileSync(file, 'utf8');
@@ -43,12 +30,16 @@ const packageDir = (name: string) => dirname(require.resolve(`${name}/package.js
 describe("Uniwind's react-native wrapper", () => {
   it('drops the same React Native exports as when the Metro workaround was last checked', () => {
     const reactNative = getters(join(packageDir('react-native'), 'index.js'));
-    const wrapper = getters(join(packageDir('uniwind'), 'src/components/index.ts'));
+    const wrapperFile = join(packageDir('uniwind'), 'src/components/index.ts');
+    const wrapper = getters(wrapperFile);
+    const forwardsTheRest = /Object\.keys\(ReactNative\)\.forEach/.test(
+      readFileSync(wrapperFile, 'utf8')
+    );
     // Guards the parsing itself: an empty read would report every export as fixed.
     expect(reactNative.size).toBeGreaterThan(50);
-    expect(wrapper.size).toBeGreaterThan(50);
+    expect(wrapper.size).toBeGreaterThan(forwardsTheRest ? 15 : 50);
 
-    const gap = [...reactNative].filter((name) => !wrapper.has(name));
+    const gap = forwardsTheRest ? [] : [...reactNative].filter((name) => !wrapper.has(name));
     const closed = KNOWN_GAP.filter((name) => !gap.includes(name));
     const opened = gap.filter((name) => !KNOWN_GAP.includes(name));
 

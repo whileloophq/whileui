@@ -2,13 +2,15 @@ import React from 'react';
 import { View, type ViewInstance, type ViewProps } from 'react-native';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import {
-  useShadowStyle,
-  useSurfaceRecipe,
+  shadowStyle,
+  surfaceRecipe,
   type ShadowTier,
   type SurfacePaddingSize,
 } from '../../lib/recipes';
+import { useThemeColors } from '../../lib/theme-colors';
+import { useVisualTokens } from '../../lib/visual-tokens';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 export type SurfaceLevel = 'base' | 'raised' | 'overlay';
@@ -62,13 +64,15 @@ const Surface: ForwardRefComponent<ViewInstance, SurfaceProps> = React.forwardRe
     },
     ref
   ) => {
+    const visual = useVisualTokens();
+    const colors = useThemeColors();
     // The caller's `p-6` or `rounded-full` wins over the preset's padding and radius.
     const recipe = withoutClassOverrides(
-      useSurfaceRecipe({ padding, radius, bordered }),
+      surfaceRecipe(visual, { padding, radius, bordered }),
       className
     );
-    const depth = useShadowStyle(shadow ?? LEVEL_SHADOW[level]);
-    const frost = useFrostedSurface({
+    const depth = shadowStyle(visual, colors, shadow ?? LEVEL_SHADOW[level]);
+    const frost = getFrostedSurface(visual, colors, {
       frosted,
       blurIntensity,
       blurTintToken,

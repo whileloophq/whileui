@@ -33,6 +33,15 @@ describe('shadowStyle', () => {
     expect(String(shadow!.color)).toContain(String(DEFAULT_VISUAL_TOKENS.shadowOpacitySm));
   });
 
+  it("falls away from the theme's light", () => {
+    const fromTheRight = { ...DEFAULT_VISUAL_TOKENS, lightAngle: 90 };
+    const style = shadowStyle(fromTheRight, WHILEUI_LIGHT_THEME_COLORS, 'md');
+    if (!Array.isArray(style.boxShadow)) throw new Error('expected a box shadow list');
+    const [shadow] = style.boxShadow;
+    expect(shadow!.offsetX).toBe(-DEFAULT_VISUAL_TOKENS.shadowOffsetYMd);
+    expect(shadow!.offsetY).toBe(0);
+  });
+
   it('is empty for the none tier', () => {
     expect(shadowStyle(DEFAULT_VISUAL_TOKENS, WHILEUI_LIGHT_THEME_COLORS, 'none')).toEqual({});
   });

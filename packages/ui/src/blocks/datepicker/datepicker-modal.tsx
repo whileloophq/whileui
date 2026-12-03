@@ -13,9 +13,9 @@ import { cn } from '../../lib/cn';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { CalendarHeader } from './calendar-header';
-import { useCalendarTheme, type CalendarTheme } from './use-calendar-theme';
+import { useCalendarThemeFrom, type CalendarTheme } from './use-calendar-theme';
 import { AgentHidden } from '../../lib/agent-control';
 import { AgentPickerDraft, agentDate, useAgentPicker } from './agent-picker';
 
@@ -74,14 +74,14 @@ function DatePickerModalSession({
   const { theme } = useUniwind();
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,
     defaultTintToken: 'surfaceTranslucent',
     defaultBlurPreset: 'medium',
   });
-  const calendarTheme = useCalendarTheme(customTheme);
+  const calendarTheme = useCalendarThemeFrom(colors, customTheme);
   const [draftDate, setDraftDate] = useState<string | null>(value ?? null);
 
   const markedDates = useMemo(() => {

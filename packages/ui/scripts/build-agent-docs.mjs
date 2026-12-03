@@ -79,6 +79,14 @@ function guide(title) {
 const namesIn = (title) =>
   title.split(/\s*(?:\/|,| and )\s*/).map((part) => part.replace(/[`()]/g, '').trim());
 
+// The first heading that documents each name.
+const headingByName = new Map();
+for (const heading of headings) {
+  for (const name of namesIn(heading.title)) {
+    if (!headingByName.has(name)) headingByName.set(name, heading);
+  }
+}
+
 // Every `| **Name** | … |` row between "Components" and the end of the block tables.
 const first = headings.findIndex((h) => h.title === 'Components');
 const last = headings.findIndex((h) => h.title === 'Layout primitives (Stack, Row)');
@@ -90,7 +98,7 @@ for (let h = first; h < last; h++) {
     const row = /^\|\s*\*\*([A-Za-z]+)\*\*\s*\|(.*)\|\s*$/.exec(lines[i]);
     if (!row) continue;
     const cells = row[2].split('|').map((cell) => cell.trim());
-    const docs = headings.find((heading) => namesIn(heading.title).includes(row[1]));
+    const docs = headingByName.get(row[1]);
     components.push({
       name: row[1],
       category: category.title.replace(/\s*\(.*\)$/, ''),
@@ -138,10 +146,12 @@ if (phantom.length > 0) {
 
 // API tables are generated from the props types; a table that differs is stale.
 const reader = createApiReader();
-for (const { file, text } of docFiles) {
-  if ((await syncApiTables(text, reader, file)) !== text) {
-    throw new Error(`${file} API tables differ from the props types. Run: bun run docs:api`);
-  }
+const synced = await Promise.all(
+  docFiles.map(({ file, text }) => syncApiTables(text, reader, file))
+);
+const staleTables = docFiles.find(({ text }, index) => synced[index] !== text);
+if (staleTables) {
+  throw new Error(`${staleTables.file} API tables differ from the props types. Run: bun run docs:api`);
 }
 
 // Agents copy the examples exactly, so an example must not teach an unnamed control.

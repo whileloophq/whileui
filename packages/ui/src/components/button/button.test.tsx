@@ -1,5 +1,6 @@
 import React, { createRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { render, screen, userEvent } from '../../test/render';
 import { Text } from '../text';
 import { Button, ButtonIcon, ButtonText } from './button';
@@ -138,6 +139,42 @@ describe('Button', () => {
       </Button>
     );
     expect(screen.getByRole('link', { name: 'Terms' })).toBeOnTheScreen();
+  });
+
+  describe('link colour', () => {
+    const theme = (values: Record<string, string>) =>
+      jest
+        .mocked(useCSSVariable)
+        .mockImplementation((names: string[]) => names.map((name) => values[name]));
+    afterEach(() => {
+      jest
+        .mocked(useCSSVariable)
+        .mockImplementation((names: string[]) => names.map(() => undefined));
+    });
+    const link = async () => {
+      await render(
+        <Button variant="link">
+          <ButtonText>Invoices</ButtonText>
+        </Button>
+      );
+      return String(screen.getByText('Invoices').props.className);
+    };
+
+    it('wears the brand colour where it reads on the page', async () => {
+      theme({ '--color-primary': '#4338CA', '--color-background': '#FFF8EF' });
+      const className = await link();
+      expect(className).toContain('text-primary');
+      expect(className).toContain('underline');
+    });
+
+    it('falls back to the ink where the brand is too pale to read', async () => {
+      // Yellow on cream is about 1.3:1: a link in it is unreadable.
+      theme({ '--color-primary': '#FFD60A', '--color-background': '#FFF8EF' });
+      const className = await link();
+      expect(className).toContain('text-foreground');
+      expect(className).not.toContain('text-primary');
+      expect(className).toContain('underline');
+    });
   });
 
   it('lets ButtonText inherit the variant from its Button', async () => {

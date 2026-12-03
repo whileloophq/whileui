@@ -42,11 +42,16 @@ export async function syncApiTables(markdown, reader = createApiReader(), filepa
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reader = createApiReader();
   let stale = 0;
-  for (const file of DOC_FILES) {
-    const text = readFileSync(file, 'utf8');
-    const synced = await syncApiTables(text, reader, file);
+  const write = process.argv.includes('--write');
+  const texts = DOC_FILES.map((file) => readFileSync(file, 'utf8'));
+  const results = await Promise.all(
+    DOC_FILES.map((file, index) => syncApiTables(texts[index], reader, file))
+  );
+  for (const [index, file] of DOC_FILES.entries()) {
+    const text = texts[index];
+    const synced = results[index];
     const name = relative(ROOT, file);
-    if (process.argv.includes('--write')) {
+    if (write) {
       writeFileSync(file, synced);
       console.log(`${name}: API tables regenerated`);
     } else if (synced !== text) {

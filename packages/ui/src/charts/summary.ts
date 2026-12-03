@@ -6,8 +6,9 @@
 
 export type FormatValue = (value: number) => string;
 
-export const defaultFormat: FormatValue = (value) =>
-  new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+export const defaultFormat: FormatValue = (value) => NUMBER.format(value);
 
 export interface LabelledValue {
   label?: string;

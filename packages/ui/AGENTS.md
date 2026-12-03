@@ -40,6 +40,9 @@ change.
 - Radii, control heights and padding come from the preset through the recipes:
   `controlRecipe(visual, size)` for controls, `surfaceRadius(visual, 'lg')` for overlays,
   `surfaceRadius(visual, 'xl')` with `surfacePadding` for cards. Never a literal.
+- A component reads its theme once: `useVisualTokens()` and `useThemeColors()` at the top,
+  passed to the recipes and to `getFrostedSurface`, because each read costs a pass over
+  every variable on the web. `scripts/theme-reads.test.mjs` fails a second read.
 - Every inline token style goes through `withoutClassOverrides(tokenStyle, className)` with
   the caller's raw `className`, and the caller's `style` goes last, so a class beats the
   theme's value for the same property. A file with no such part says why:

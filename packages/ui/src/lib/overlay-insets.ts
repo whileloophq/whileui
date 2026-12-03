@@ -1,5 +1,5 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useVisualTokens } from './visual-tokens';
+import type { VisualTokens } from './visual-tokens';
 
 export interface OverlayInsets {
   top: number;
@@ -18,9 +18,8 @@ export interface OverlayInsets {
  * Safe area plus a margin, so the result clears the hardware and still leaves the panel
  * looking placed rather than jammed. Callers can override per instance.
  */
-export function useOverlayInsets(): OverlayInsets {
+export function useOverlayInsets(visual: VisualTokens): OverlayInsets {
   const safeArea = useSafeAreaInsets();
-  const visual = useVisualTokens();
   const margin = visual.surfacePaddingSm;
 
   return {

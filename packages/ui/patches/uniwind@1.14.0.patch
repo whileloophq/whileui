@@ -1,0 +1,181 @@
+Optional web speed-up for uniwind@1.14.0, shipped by WhileUI. Apply it only with
+uniwind pinned to exactly 1.14.0; delete it when a Uniwind release keeps variable reads
+itself. See docs/reference.md > Theme reads on the web.
+
+It changes three files of Uniwind's ES-module build, the one Expo web and Vite load:
+- getVariableValue.js keeps each scope's variable reads until something that can change
+  a variable moves: theme, colour scheme, direction, a stylesheet, updateCSSVariables,
+  or a media query switching.
+- cssListener.js counts media query switches for that check.
+- getWebStyles.js writes a scope to its hidden probe element only when the scope changes.
+
+The changed lines are Uniwind's code, under its licence:
+
+  MIT License
+  
+  Copyright (c) 2026 Uniwind
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+  
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+diff --git a/dist/module/core/web/cssListener.js b/dist/module/core/web/cssListener.js
+index 590cfe215c1f4af4dbf419f285149ee60c18987a..a5f0af309f870f9be17371310c01b523620bccb6 100644
+--- a/dist/module/core/web/cssListener.js
++++ b/dist/module/core/web/cssListener.js
+@@ -3,6 +3,9 @@ import { UniwindListener } from "../listener.js";
+ const MAX_CLASS_NAME_CACHE_SIZE = 500;
+ class CSSListenerBuilder {
+   activeRules = /* @__PURE__ */ new Set();
++  // Moves whenever a media query around a rule changes, so a cached variable read can
++  // tell that a width, orientation or colour-scheme query has switched its value.
++  mediaRevision = 0;
+   classNameRules = /* @__PURE__ */ new Map();
+   classNameMediaQueryListeners = /* @__PURE__ */ new Map();
+   listeners = /* @__PURE__ */ new Map();
+@@ -212,6 +215,7 @@ class CSSListenerBuilder {
+     return sheet !== null && Array.from(document.styleSheets).includes(sheet);
+   }
+   toggleRule(mqList, rule) {
++    this.mediaRevision++;
+     this.classNameRules.clear();
+     if (mqList.matches && this.isRuleLive(rule)) {
+       this.activeRules.add(rule);
+diff --git a/dist/module/core/web/getWebStyles.js b/dist/module/core/web/getWebStyles.js
+index fe8792ffdcdc81803dca4ade87a7db9b4f7e6696..8ad10bee0e5a883dbef6f5804f38bb648e9a2b46 100644
+--- a/dist/module/core/web/getWebStyles.js
++++ b/dist/module/core/web/getWebStyles.js
+@@ -9,6 +9,39 @@ if (dummyParent && dummy) {
+   document.body.appendChild(dummyParent);
+   dummyParent.appendChild(dummy);
+ }
++// The hidden parent keeps the scope last written to it. Reads come in runs from one scope
++// (a component reads its variables together), so a read repeats the write only when the
++// scope changes, rather than rewriting every scoped variable for every variable read.
++let appliedVariables;
++let appliedClass;
++let appliedDir;
++const prepareParent = (uniwindContext) => {
++  if (!dummyParent) {
++    return;
++  }
++  const nextClass = uniwindContext.scopedTheme;
++  if (nextClass !== appliedClass) {
++    if (nextClass !== null) {
++      dummyParent.setAttribute("class", nextClass);
++    } else {
++      dummyParent.removeAttribute("class");
++    }
++    appliedClass = nextClass;
++  }
++  const nextDir = uniwindContext.rtl === null ? null : uniwindContext.rtl ? "rtl" : "ltr";
++  if (nextDir !== appliedDir) {
++    if (nextDir !== null) {
++      dummyParent.setAttribute("dir", nextDir);
++    } else {
++      dummyParent.removeAttribute("dir");
++    }
++    appliedDir = nextDir;
++  }
++  if (uniwindContext.variables !== appliedVariables) {
++    applyScopedVariables(uniwindContext);
++    appliedVariables = uniwindContext.variables;
++  }
++};
+ const applyScopedVariables = (uniwindContext) => {
+   if (!dummyParent) {
+     return;
+@@ -57,17 +90,7 @@ export const getWebStyles = (className, componentProps, uniwindContext) => {
+   if (!dummy) {
+     return {};
+   }
+-  if (uniwindContext.scopedTheme !== null) {
+-    dummyParent?.setAttribute("class", uniwindContext.scopedTheme);
+-  } else {
+-    dummyParent?.removeAttribute("class");
+-  }
+-  if (uniwindContext.rtl !== null) {
+-    dummyParent?.setAttribute("dir", uniwindContext.rtl ? "rtl" : "ltr");
+-  } else {
+-    dummyParent?.removeAttribute("dir");
+-  }
+-  applyScopedVariables(uniwindContext);
++  prepareParent(uniwindContext);
+   dummy.className = className;
+   const dataSet = generateDataSet(componentProps ?? {});
+   try {
+@@ -101,17 +124,7 @@ export const getWebVariable = (name, uniwindContext) => {
+   if (!dummyParent) {
+     return void 0;
+   }
+-  if (uniwindContext.scopedTheme !== null) {
+-    dummyParent.setAttribute("class", uniwindContext.scopedTheme);
+-  } else {
+-    dummyParent.removeAttribute("class");
+-  }
+-  if (uniwindContext.rtl !== null) {
+-    dummyParent.setAttribute("dir", uniwindContext.rtl ? "rtl" : "ltr");
+-  } else {
+-    dummyParent.removeAttribute("dir");
+-  }
+-  applyScopedVariables(uniwindContext);
++  prepareParent(uniwindContext);
+   const variable = window.getComputedStyle(dummyParent).getPropertyValue(name);
+   return parseCSSValue(variable);
+ };
+diff --git a/dist/module/hooks/useCSSVariable/getVariableValue.js b/dist/module/hooks/useCSSVariable/getVariableValue.js
+index 206296a627d6eb492f4b012f81518f37feabea84..079e5362d3053f924663bce58efd40ec36a72afa 100644
+--- a/dist/module/hooks/useCSSVariable/getVariableValue.js
++++ b/dist/module/hooks/useCSSVariable/getVariableValue.js
+@@ -1,2 +1,37 @@
+-import { getWebVariable } from "../../core/web/index.js";
+-export const getVariableValue = getWebVariable;
++import { StyleDependency } from "../../common/consts.js";
++import { UniwindListener } from "../../core/listener.js";
++import { CSSListener, getWebVariable } from "../../core/web/index.js";
++// Every component in a scope reads the same variables, and each read is a computed-style
++// lookup, so a read is kept per scope and shared until something that can change a
++// variable moves Uniwind's revision: a theme, colour scheme or direction change, a
++// stylesheet loading, or updateCSSVariables. A scope whose variables change is a new
++// context object, so it starts with nothing kept.
++const DEPENDENCIES = [
++  StyleDependency.Theme,
++  StyleDependency.ColorScheme,
++  StyleDependency.AdaptiveThemes,
++  StyleDependency.Rtl,
++  StyleDependency.Variables
++];
++let revision = "";
++let kept = /* @__PURE__ */ new WeakMap();
++export const getVariableValue = (name, uniwindContext) => {
++  // A variable set inside a media query changes without moving those revisions, so a
++  // media query switching starts afresh too.
++  const current = `${UniwindListener.getSnapshot(DEPENDENCIES)}:${CSSListener.mediaRevision}`;
++  if (current !== revision) {
++    revision = current;
++    kept = /* @__PURE__ */ new WeakMap();
++  }
++  let values = kept.get(uniwindContext);
++  if (!values) {
++    values = /* @__PURE__ */ new Map();
++    kept.set(uniwindContext, values);
++  }
++  if (values.has(name)) {
++    return values.get(name);
++  }
++  const value = getWebVariable(name, uniwindContext);
++  values.set(name, value);
++  return value;
++};

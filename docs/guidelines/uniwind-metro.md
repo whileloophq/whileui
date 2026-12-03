@@ -23,8 +23,9 @@ takes the config first and is not curried.
   carries the `@source` that points Tailwind at the package; Tailwind skips `node_modules`.
 - **Uniwind rewrites every `from 'react-native'` to `uniwind/components` on native.**
   That is how `className` reaches the primitives, and it exempts only importers inside
-  `react-native` itself. The wrapper re-exports most of React Native's API, not all of it,
-  and a missing export arrives as `undefined`. The canary test lists which ones.
+  `react-native` itself. Since Uniwind 1.13.0 the wrapper forwards every export it does
+  not wrap; before, a missing export arrived as `undefined`. The canary test fails if a
+  bump opens that gap again.
 - **`withWhileUIMetro` sends the icon and asset packages to Metro's own resolver.**
   Symptom:
   `@expo/vector-icons` glyphs render in the browser and nowhere on iOS or Android, and
@@ -65,3 +66,14 @@ takes the config first and is not curried.
   it with `@variant name` under `@layer theme`. Android translucent surfaces usually need
   denser tint than iOS or web: tune `--ui-frosted-android-tint-alpha-scale` (default
   `1.18`) before reaching for an Android-only override.
+- **On the web, every theme read is a style lookup, so a re-rendered themed subtree is
+  slow.** Symptom: a slider that changes one scoped variable stutters, and the profile
+  sits in Uniwind's `getWebStyles.js`. Cause: `useCSSVariable` looks every variable up
+  again on each render, and under `ScopedVariables` it also checks each scoped variable
+  per read, so the cost grows with components × variables × scoped variables. Fix: for a
+  fixed palette, register a theme (`extraThemes`) and use `ScopedTheme`; for one made at
+  run time, scope only the variables that differ; on `uniwind@1.14.0`, apply
+  `packages/ui/patches/uniwind@1.14.0.patch` (`docs/reference.md` > Theme reads on the
+  web). Check by counting `getPropertyValue` calls on computed styles per render. Gate:
+  `packages/ui/src/uniwind-patch.dom.test.ts` holds the patch's correctness and
+  `packages/ui/scripts/dependency-pins.test.mjs` its version.

@@ -18,10 +18,10 @@ export, then regenerate.
 | Families (component directories, exported block files, charts) | 115   |
 | Shipped in a production application (Tier 1)                   | 31    |
 | Not in Tier 1                                                  | 84    |
-| Component families with a contract suite                       | 51/62 |
+| Component families with a contract suite                       | 52/62 |
 | Block families with a contract suite                           | 40/48 |
 | Chart families with a contract suite                           | 5/5   |
-| Qualifying as `candidate` (Tier 1 with a suite)                | 24    |
+| Qualifying as `candidate` (Tier 1 with a suite)                | 25    |
 
 <!-- /stability:headline -->
 

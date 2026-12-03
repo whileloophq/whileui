@@ -5,7 +5,6 @@ import {
   WHILEUI_DARK_THEME_COLORS,
   WHILEUI_LIGHT_THEME_COLORS,
   THEME_TOKEN_SPECS,
-  THEME_TOKEN_VARIABLES,
   type ThemeColors,
 } from '../core/theme-contract';
 import {
@@ -33,53 +32,73 @@ function parseThemeColor(value: string | number | undefined): string | undefined
   return (parsed.alpha ?? 1) < 1 ? formatRgb(parsed) : formatHex(parsed);
 }
 
-function resolveThemeToken(
-  cssValue: string | number | undefined,
-  appValue: string | number | undefined
-): string | undefined {
-  if (Platform.OS === 'android') {
-    return parseThemeColor(appValue) ?? parseThemeColor(cssValue);
-  }
-  return parseThemeColor(cssValue) ?? parseThemeColor(appValue);
-}
+// Each token has two names: `--color-*`, which the stylesheet sets, and `--app-color-*`,
+// a fallback in a form React Native can draw. Android prefers the fallback; the web and
+// iOS use it only where the first value does not parse. Reading both for every token
+// doubled the hook's cost on every render, and on the web each read is a style lookup, so
+// the second name is read only for the tokens whose first value failed.
+const PREFERS_APP_COLORS = Platform.OS === 'android';
+const FIRST_NAMES = THEME_TOKEN_SPECS.map((spec) =>
+  PREFERS_APP_COLORS ? spec.appVar : spec.cssVar
+);
+const SECOND_NAMES = THEME_TOKEN_SPECS.map((spec) =>
+  PREFERS_APP_COLORS ? spec.cssVar : spec.appVar
+);
+const NO_NAMES: string[] = [];
 
-// Every themed component calls this hook on every render, and parsing 104 colour
-// strings plus deriving the palette cost about 0.16 ms per call in Node, several times
-// that under Hermes. The inputs only change with the theme, so the result is derived
-// once per distinct snapshot and shared: the same object comes back until the CSS
-// variables change, which also keeps it stable for downstream memoisation.
+type FirstPass = { parsed: (string | undefined)[]; missing: string[] };
+
+// Every themed component calls this hook on every render. The inputs only change with the
+// theme, so each step is done once per distinct snapshot and shared: the same object comes
+// back until the CSS variables change, which also keeps it stable for downstream memoisation.
+const firstPasses = new Map<string, FirstPass>();
 const resolvedThemeColors = new Map<string, ThemeColors>();
 const RESOLVED_THEME_LIMIT = 8;
 
+function remember<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.size >= RESOLVED_THEME_LIMIT) cache.delete(cache.keys().next().value as string);
+  cache.set(key, value);
+  return value;
+}
+
+function firstPass(values: ReadonlyArray<string | number | undefined>, key: string): FirstPass {
+  const cached = firstPasses.get(key);
+  if (cached) return cached;
+  const parsed = values.map(parseThemeColor);
+  const missing = SECOND_NAMES.filter((_, index) => parsed[index] === undefined);
+  return remember(firstPasses, key, { parsed, missing: missing.length ? missing : NO_NAMES });
+}
+
 export function useThemeColors(): ThemeColors {
   const { theme } = useUniwind();
-  const values = useCSSVariable(THEME_TOKEN_VARIABLES);
   const scheme = colorSchemeOf(theme);
-  const key = `${scheme}\u0001${values.join('\u0001')}`;
+  const firstValues = useCSSVariable(FIRST_NAMES);
+  const firstKey = `${scheme}\u0001${firstValues.join('\u0001')}`;
+  const first = firstPass(firstValues, firstKey);
+  const secondValues = useCSSVariable(first.missing);
+  const key = `${firstKey}\u0002${secondValues.join('\u0001')}`;
   const cached = resolvedThemeColors.get(key);
   if (cached) return cached;
 
-  const resolved = resolveThemeColors(values, scheme);
-  if (resolvedThemeColors.size >= RESOLVED_THEME_LIMIT) {
-    resolvedThemeColors.delete(resolvedThemeColors.keys().next().value as string);
-  }
-  resolvedThemeColors.set(key, resolved);
-  return resolved;
+  const second = new Map(first.missing.map((name, index) => [name, secondValues[index]]));
+  const tokens = THEME_TOKEN_SPECS.map(
+    (_, index) => first.parsed[index] ?? parseThemeColor(second.get(SECOND_NAMES[index]!))
+  );
+  return remember(resolvedThemeColors, key, resolveThemeColors(tokens, scheme));
 }
 
 function resolveThemeColors(
-  values: ReadonlyArray<string | number | undefined>,
+  tokens: ReadonlyArray<string | undefined>,
   scheme: 'light' | 'dark'
 ): ThemeColors {
   const fallbackPalette =
     scheme === 'dark' ? WHILEUI_DARK_THEME_COLORS : WHILEUI_LIGHT_THEME_COLORS;
 
   const defined: Partial<Record<keyof ThemeColors, string>> = {};
-  let index = 0;
-  for (const token of THEME_TOKEN_SPECS) {
-    const value = resolveThemeToken(values[index++], values[index++]);
+  THEME_TOKEN_SPECS.forEach((token, index) => {
+    const value = tokens[index];
     if (value) defined[token.key] = value;
-  }
+  });
 
   // Tokens the app left out are derived from its own base palette, not taken
   // from the default one — a missing soft tint must not turn the brand purple.

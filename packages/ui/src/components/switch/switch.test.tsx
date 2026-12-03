@@ -1,5 +1,6 @@
 import { createRef, useState } from 'react';
 import { StyleSheet, View, type PressableInstance } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { render, screen, userEvent } from '../../test/render';
 import { Switch } from './switch';
 
@@ -73,6 +74,98 @@ describe('naming an unlabelled control', () => {
     const control = screen.getByRole('switch');
     expect(control.props.accessibilityLabel).toBe('Dark mode');
     expect(screen.getByTestId('dark')).toBe(control);
+  });
+});
+
+describe('how Switch draws', () => {
+  type Drawn = { props: { className?: string }; children: Drawn[] };
+  const parts = () => {
+    const [track] = screen.getByRole('switch').children as unknown as Drawn[];
+    const [thumb] = track!.children;
+    return { track: track!.props.className ?? '', thumb: thumb?.props.className ?? '' };
+  };
+
+  const theme = (values: Record<string, string>) =>
+    jest
+      .mocked(useCSSVariable)
+      .mockImplementation((names: string[]) => names.map((name) => values[name]));
+  afterEach(() => {
+    jest.mocked(useCSSVariable).mockImplementation((names: string[]) => names.map(() => undefined));
+  });
+
+  it('outlines the off track in the quiet ink, so it shows on any surface', async () => {
+    await render(<Switch />);
+    const { track, thumb } = parts();
+    expect(track).toContain('bg-input');
+    expect(track).toContain('border-muted-foreground');
+    expect(thumb).toContain('bg-muted-foreground');
+  });
+
+  it('turns the off thumb to the page where the field fill is the ink', async () => {
+    // A dark theme whose fields are filled in its ink: the quiet ink and the ink both
+    // vanish into the track, so the thumb takes the page.
+    theme({
+      '--color-background': '#111110',
+      '--color-foreground': '#ECEAE3',
+      '--color-muted-foreground': '#A7AAAE',
+      '--color-input': '#ECEAE3',
+    });
+    await render(<Switch />);
+    expect(parts().thumb).toContain('bg-background');
+  });
+
+  it('turns the off thumb to the ink where the quiet ink is too close to the fill', async () => {
+    theme({
+      '--color-background': '#FFFFFF',
+      '--color-foreground': '#111111',
+      '--color-muted-foreground': '#B0B0B0',
+      '--color-input': '#EEEEEE',
+    });
+    await render(<Switch />);
+    expect(parts().thumb).toContain('bg-foreground');
+  });
+
+  it('sets the thumb against the brand colour when on', async () => {
+    await render(<Switch defaultChecked />);
+    const { track, thumb } = parts();
+    expect(track).toContain('bg-primary');
+    expect(thumb).toContain('bg-primary-foreground');
+    expect(thumb).toContain('border-primary');
+  });
+});
+
+describe("Switch's shape", () => {
+  const radii = () => {
+    const [track] = screen.getByRole('switch').children as unknown as {
+      props: { style: unknown };
+      children: { props: { style: unknown } }[];
+    }[];
+    const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
+    return {
+      track: flat(track!.props.style).borderRadius,
+      thumb: flat(track!.children[0]!.props.style).borderRadius,
+    };
+  };
+
+  afterEach(() => {
+    jest.mocked(useCSSVariable).mockImplementation((names: string[]) => names.map(() => undefined));
+  });
+
+  it('is a pill unless the theme says otherwise', async () => {
+    await render(<Switch />);
+    const { track, thumb } = radii();
+    expect(track).toBeGreaterThan(10);
+    expect(thumb).toBeGreaterThan(8);
+  });
+
+  it('squares its track and thumb for a theme that sets trackRadius to 0', async () => {
+    jest
+      .mocked(useCSSVariable)
+      .mockImplementation((names: string[]) =>
+        names.map((name) => (name === '--ui-track-radius' ? '0px' : undefined))
+      );
+    await render(<Switch />);
+    expect(radii()).toEqual({ track: 0, thumb: 0 });
   });
 });
 

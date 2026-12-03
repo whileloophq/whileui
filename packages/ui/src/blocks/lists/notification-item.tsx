@@ -5,7 +5,7 @@ import { Text } from '../../components/text';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/avatar';
 import { Skeleton, SkeletonGroup } from '../../components/skeleton/skeleton';
 import { cn } from '../../lib/cn';
-import { useVisualTokens } from '../../lib/visual-tokens';
+import { useVisualTokens, type VisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 
@@ -22,8 +22,7 @@ export interface NotificationItemProps extends Omit<PressableProps, 'children'> 
   loading?: boolean;
 }
 
-function useNotificationRowStyle(): ViewStyle {
-  const visual = useVisualTokens();
+function notificationRowStyle(visual: VisualTokens): ViewStyle {
   return {
     paddingHorizontal: surfacePadding(visual, 'sm'),
     paddingVertical: visual.controlPaddingYDefault,
@@ -31,7 +30,7 @@ function useNotificationRowStyle(): ViewStyle {
 }
 
 function NotificationItemSkeleton({ className }: { className?: string }) {
-  const rowStyle = useNotificationRowStyle();
+  const rowStyle = notificationRowStyle(useVisualTokens());
 
   return (
     <SkeletonGroup
@@ -65,7 +64,7 @@ export function NotificationItem({
   ...props
 }: NotificationItemProps) {
   const visual = useVisualTokens();
-  const rowStyle = useNotificationRowStyle();
+  const rowStyle = notificationRowStyle(visual);
 
   if (loading) {
     return <NotificationItemSkeleton className={className} />;

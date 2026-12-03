@@ -67,11 +67,11 @@ export function UsageBar({ label, used, limit, variant, className, ...props }: U
         accessibilityLabel={label}
         accessibilityValue={{ min: 0, max: limit, now: used, text: `${used} of ${limit}` }}
         className="h-2 overflow-hidden bg-muted"
-        style={{ borderRadius: visual.radiusSm }}
+        style={{ borderRadius: visual.trackRadius }}
       >
         <View
           className={cn('h-full', progressClass)}
-          style={{ borderRadius: visual.radiusSm, width: `${clamped}%` }}
+          style={{ borderRadius: visual.trackRadius, width: `${clamped}%` }}
         />
       </View>
     </View>

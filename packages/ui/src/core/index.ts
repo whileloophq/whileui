@@ -33,6 +33,7 @@ export {
   type ThemePreset,
 } from './theme-presets';
 export { THEME_BASE_TOKEN_KEYS, deriveThemeColors, type ThemeBaseColors } from './theme-derive';
+export { lightOnEdge, shadowOffset, type Edge } from './light';
 export {
   checkThemeContrast,
   themeFromSeeds,

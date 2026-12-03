@@ -66,6 +66,17 @@ export interface SmartImageProps
   onLoad?: () => void;
   onError?: () => void;
   fallbackSource?: ImageProps['source'];
+  /**
+   * Which part of the picture a crop keeps, as CSS `object-position` takes it: `'right'`,
+   * `'top'`, `'70% 40%'` or `{ right: 0, top: '20%' }`. Centre by default.
+   */
+  objectPosition?: ImageProps['contentPosition'];
+  /**
+   * `'high'` for the picture a screen opens on: it is fetched first and, on the web, at
+   * once rather than when it nears the viewport, so the first screen does not wait on it.
+   * `'low'` for pictures that can wait. Normal by default, and lazy on the web.
+   */
+  priority?: 'low' | 'normal' | 'high';
 }
 
 const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.forwardRef(
@@ -79,6 +90,8 @@ const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.for
       transition = 200,
       radius,
       objectFit,
+      objectPosition,
+      priority,
       onLoad,
       onError,
       fallbackSource,
@@ -126,6 +139,9 @@ const SmartImage: ForwardRefComponent<ViewInstance, SmartImageProps> = React.for
           onLoad={handleLoad}
           onError={handleError}
           contentFit={objectFit ?? 'cover'}
+          contentPosition={objectPosition}
+          priority={priority}
+          loading={priority === 'high' ? 'eager' : undefined}
           style={IMAGE_FILL}
         />
         {skeleton && phase === 'loading' && (

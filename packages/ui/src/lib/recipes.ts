@@ -1,5 +1,6 @@
 import { Platform, type Insets, type TextStyle, type ViewStyle } from 'react-native';
 import { formatRgb, parseColor } from '../core/color';
+import { shadowOffset } from '../core/light';
 import { useThemeColors, type ThemeColors } from './theme-colors';
 import { useVisualTokens, type VisualTokens } from './visual-tokens';
 
@@ -196,11 +197,13 @@ export function shadowStyle(
   // translucent surface. Elevation and the legacy `shadow*` props draw under the whole
   // view, which greyed every translucent card on Android. CSS blur is twice the
   // Core Animation radius the tokens were tuned for.
+  // The token's offset is its length; the theme's light sets which way it falls.
+  const offset = shadowOffset(visual.lightAngle, offsetY);
   return {
     boxShadow: [
       {
-        offsetX: 0,
-        offsetY,
+        offsetX: offset.x,
+        offsetY: offset.y,
         blurRadius: radius * 2,
         color: colorWithOpacity(colors.shadow, opacity),
       },

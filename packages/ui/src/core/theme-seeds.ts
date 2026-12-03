@@ -16,7 +16,10 @@ export interface ThemeSeeds {
   background: string;
   /** Body text. */
   foreground: string;
-  /** Brand colour: primary buttons, links, focus ring. */
+  /**
+   * Brand colour, kept as given for primary buttons and links. The focus ring starts from
+   * it and is darkened or lifted until it shows on the page.
+   */
   primary: string;
   /** Second voice for highlights and selected states. Derived from `primary` if left out. */
   accent?: string;
@@ -49,6 +52,8 @@ function toward(a: string, b: string, t: number): string {
 
 /** Move `color` away from `against` in lightness until it reaches `min` contrast. */
 function ensureContrast(color: string, against: string, min: number): string {
+  // A colour that already reads is returned as given, not re-encoded.
+  if (contrastRatio(color, against) >= min) return color;
   const c = oklch(color);
   const darker = oklch(against).l > 0.5;
   for (let l = c.l; l >= 0 && l <= 1; l += darker ? -0.01 : 0.01) {
@@ -102,7 +107,9 @@ function themeBaseFromSeeds(seeds: ThemeSeeds): ThemeBaseColors {
     mutedForeground: ensureContrast(toward(foreground, background, 0.42), muted, 4.5),
     border: toward(background, foreground, dark ? 0.16 : 0.13),
     input: muted,
-    ring: primary,
+    // Derived, so it must pass: the brand colour, darkened or lifted until it shows on
+    // the page (WCAG 1.4.11), where a light brand on a light page would vanish.
+    ring: ensureContrast(primary, background, 3),
     destructive,
     destructiveForeground: onFill(destructive, fills),
     success,

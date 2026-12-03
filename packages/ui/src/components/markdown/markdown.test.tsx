@@ -1,3 +1,4 @@
+import { useCSSVariable } from 'uniwind';
 import { render, screen, userEvent } from '../../test/render';
 import { Markdown } from './markdown';
 
@@ -18,5 +19,24 @@ describe('Markdown', () => {
     await user.press(screen.getByRole('link', { name: 'Docs' }));
 
     expect(onLinkPress).toHaveBeenCalledWith('https://example.com');
+  });
+
+  it('writes a link in the ink where the brand is too pale to read on the page', async () => {
+    jest
+      .mocked(useCSSVariable)
+      .mockImplementation((names: string[]) =>
+        names.map(
+          (name) =>
+            ({ '--color-primary': '#FFD60A', '--color-background': '#FFF8EF' })[name] as string
+        )
+      );
+    await render(<Markdown onLinkPress={jest.fn()}>{'[Docs](https://example.com)'}</Markdown>);
+    const className = String(screen.getByRole('link', { name: 'Docs' }).props.className);
+    expect(className).toContain('text-foreground');
+    expect(className).toContain('underline');
+  });
+
+  afterEach(() => {
+    jest.mocked(useCSSVariable).mockImplementation((names: string[]) => names.map(() => undefined));
   });
 });

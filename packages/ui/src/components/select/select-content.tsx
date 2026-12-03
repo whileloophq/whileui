@@ -16,7 +16,7 @@ import { SearchField } from '../search-field';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
-import { useFrostedSurface } from '../../parts/frosted-surface';
+import { getFrostedSurface } from '../../parts/frosted-surface';
 import { OverlayBackdrop } from '../../parts/overlay-backdrop';
 import { OverlayHost, useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useOverlayInsets } from '../../lib/overlay-insets';
@@ -113,7 +113,7 @@ function SelectSheet({
   const interaction = useInteractionTokens();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,
@@ -273,21 +273,21 @@ const SelectPopover: ForwardRefComponent<SelectPrimitive.ContentRef, SelectConte
       },
       ref
     ) => {
-      const frostedSurface = useFrostedSurface({
+      const visual = useVisualTokens();
+      const colors = useThemeColors();
+      const frostedSurface = getFrostedSurface(visual, colors, {
         frosted,
         blurIntensity,
         blurTintToken,
         defaultTintToken: 'popover',
         defaultBlurPreset: 'subtle',
       });
-      const visual = useVisualTokens();
-      const colors = useThemeColors();
       const { open, onOpenChange } = SelectPrimitive.useRootContext();
       const portalTarget = useOverlayPortalTarget(portalHost);
       useNestedOverlay(open, () => onOpenChange(false));
       // Keeps the listbox off the screen edge and clear of the notch and home indicator
       // without every caller reading the safe area itself.
-      const defaultInsets = useOverlayInsets();
+      const defaultInsets = useOverlayInsets(visual);
       const resolvedInsets = { ...defaultInsets, ...insets };
       // A list longer than the screen ran under the status bar with nothing to scroll, so
       // the options get a scroll owner bounded by the insets.

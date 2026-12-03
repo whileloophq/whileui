@@ -3,7 +3,7 @@ import { StyleSheet, type ViewStyle } from 'react-native';
 import * as PopoverPrimitive from '@rn-primitives/popover';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
-import { useFrostedSurface } from '../../parts/frosted-surface';
+import { getFrostedSurface } from '../../parts/frosted-surface';
 import { useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useOverlayInsets } from '../../lib/overlay-insets';
 import { useKeyboardHeight } from '../../lib/keyboard-height';
@@ -34,20 +34,20 @@ export const PopoverContent: ForwardRefComponent<PopoverPrimitive.ContentRef, Po
       },
       ref
     ) => {
-      const frostedSurface = useFrostedSurface({
+      const visual = useVisualTokens();
+      const colors = useThemeColors();
+      const frostedSurface = getFrostedSurface(visual, colors, {
         frosted,
         blurIntensity,
         blurTintToken,
         defaultTintToken: 'popover',
         defaultBlurPreset: 'subtle',
       });
-      const visual = useVisualTokens();
-      const colors = useThemeColors();
       const { open, onOpenChange } = PopoverPrimitive.useRootContext();
       const portalTarget = useOverlayPortalTarget(portalHost);
       useNestedOverlay(open, () => onOpenChange(false));
       // Keeps the panel off the screen edge and out from under the notch.
-      const defaultInsets = useOverlayInsets();
+      const defaultInsets = useOverlayInsets(visual);
       // A field inside the popover brings up the keyboard, which covered the popover when it
       // opened below its trigger: the keyboard counts as the bottom edge it stays inside.
       const keyboardHeight = useKeyboardHeight();

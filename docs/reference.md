@@ -293,6 +293,40 @@ Both can be mixed: every path leads to the same files, so nothing loads twice. M
 app's own bundle with `EXPO_ATLAS=true npx expo export`, then `npx expo-atlas
 .expo/atlas.jsonl`.
 
+## Theme reads on the web
+
+Components read their colours and sizes from the theme's CSS variables through Uniwind's
+`useCSSVariable`, each component once per render. On the web, Uniwind 1.14 answers every
+read with a computed-style lookup, and it checks every variable of a themed section on
+each one, so a screen that re-renders many components at once can drop frames on a slow
+phone: a slider that restyles a page of cards, for example.
+
+WhileUI ships an optional patch for `uniwind@1.14.0` that keeps each section's reads until
+something that can change them happens: a theme, colour scheme or direction change, a
+stylesheet loading, `Uniwind.updateCSSVariables`, or a media query switching. On a page of
+cards restyled by a slider it cut the computed-style reads per step from about 16,000 to
+300, and the worst stall on a laptop slowed to a quarter of its speed from as much as
+500 ms to under 170 ms. It changes nothing on iOS or Android.
+
+To use it with Bun, pin Uniwind exactly and copy the file from the installed package:
+
+```bash
+mkdir -p patches
+cp node_modules/@thewhileloop/whileui/patches/uniwind@1.14.0.patch patches/
+```
+
+```json
+{
+  "dependencies": { "uniwind": "1.14.0" },
+  "patchedDependencies": { "uniwind@1.14.0": "patches/uniwind@1.14.0.patch" }
+}
+```
+
+Then run `bun install`. The file is a plain diff, which other package managers' patch
+support also reads, but only Bun is tested. The patch is temporary: when a Uniwind release
+keeps these reads itself, WhileUI will require that release and drop the patch, and so
+should your app.
+
 ## Vite and React Native Web
 
 Use the WhileUI Vite compatibility helper in any Vite app. It:
@@ -468,6 +502,8 @@ anywhere JavaScript does once bundled, and under Bun as built; plain Node cannot
 because its module loader wants file extensions the build does not write. It holds:
 
 - the theme and visual contracts, the presets, `themeFromSeeds` and the colour maths;
+- `lightOnEdge(angle, edge)` and `shadowOffset(angle, distance)`, the maths behind
+  `--ui-light-angle`, for art of your own that should agree with the shadows and lit edges;
 - `deriveThemeColors(base, scheme)`, which takes the 25 base colours an app defines and
   returns all 52 with the default presets' ratios. `useThemeColors()` uses it too, so a
   missing `--color-primary-soft` derives from the app's own primary;
@@ -489,6 +525,10 @@ import { registerFrostedBlurView } from '@thewhileloop/whileui';
 registerFrostedBlurView(BlurView);
 ```
 
+One light falls on the whole interface: `--ui-light-angle` says where it comes from, 0
+above and 90 from the right. Every shadow falls away from it, and a frosted surface lights
+each edge as directly as that edge faces it, so the default lights only the top.
+
 For a frosted look across a whole theme, make `surface-elevated`, `surface-border` and
 `surface-highlight` translucent, in your light and dark variants or in a separate theme.
 The tuning tokens:
@@ -498,7 +538,8 @@ The tuning tokens:
 | `--ui-blur-intensity-subtle` / `-medium` / `-strong`                      | 18 / 26 / 34 | The three blur presets                                         |
 | `--ui-frosted-android-tint-alpha-scale`                                   | 1.18         | Android needs denser tint; `1` matches iOS and web             |
 | `--ui-frosted-android-experimental-blur`                                  | 1            | Uses `expo-blur`'s experimental Android blur; `0` turns it off |
-| `--ui-frosted-highlight-height`                                           | 2            | Top sheen in px; `0` removes it                                |
+| `--ui-frosted-highlight-height`                                           | 2            | Lit-edge sheen in px; `0` removes it                           |
+| `--ui-light-angle`                                                        | 0            | Where the light comes from, in degrees clockwise from the top  |
 | `--ui-blur-saturation-pct`                                                | 145          | Web saturation multiplier                                      |
 | `--ui-frosted-backdrop-blur-intensity`, `-scale`                          | 22, 0.72     | Backdrop blur, and its ratio when a component overrides blur   |
 | `--ui-drawer-frosted-inset`, `-radius`, `--ui-drawer-content-top-padding` | 10, 34, 0    | Frosted drawer shell                                           |
@@ -3902,19 +3943,21 @@ import { SmartImage } from '@thewhileloop/whileui';
 
 <!-- api:SmartImage -->
 
-| Prop              | Type                                               | Default   | Description |
-| ----------------- | -------------------------------------------------- | --------- | ----------- |
-| className         | `string`                                           | —         |             |
-| source (required) | `ImageProps['source']`                             | —         |             |
-| alt (required)    | `string`                                           | —         |             |
-| skeleton          | `boolean`                                          | `true`    |             |
-| skeletonClassName | `string`                                           | —         |             |
-| transition        | `number`                                           | `200`     |             |
-| onLoad            | `() => void`                                       | —         |             |
-| onError           | `() => void`                                       | —         |             |
-| fallbackSource    | `ImageProps['source']`                             | —         |             |
-| radius            | `'none' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'md'`    |             |
-| objectFit         | `'fill' \| 'cover' \| 'contain' \| 'scale-down'`   | `'cover'` |             |
+| Prop              | Type                                               | Default   | Description                                                                                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className         | `string`                                           | —         |                                                                                                                                                                                                                                                       |
+| source (required) | `ImageProps['source']`                             | —         |                                                                                                                                                                                                                                                       |
+| alt (required)    | `string`                                           | —         |                                                                                                                                                                                                                                                       |
+| skeleton          | `boolean`                                          | `true`    |                                                                                                                                                                                                                                                       |
+| skeletonClassName | `string`                                           | —         |                                                                                                                                                                                                                                                       |
+| transition        | `number`                                           | `200`     |                                                                                                                                                                                                                                                       |
+| onLoad            | `() => void`                                       | —         |                                                                                                                                                                                                                                                       |
+| onError           | `() => void`                                       | —         |                                                                                                                                                                                                                                                       |
+| fallbackSource    | `ImageProps['source']`                             | —         |                                                                                                                                                                                                                                                       |
+| objectPosition    | `ImageProps['contentPosition']`                    | —         | Which part of the picture a crop keeps, as CSS `object-position` takes it: `'right'`, `'top'`, `'70% 40%'` or `{ right: 0, top: '20%' }`. Centre by default.                                                                                          |
+| priority          | `'low' \| 'normal' \| 'high'`                      | —         | `'high'` for the picture a screen opens on: it is fetched first and, on the web, at once rather than when it nears the viewport, so the first screen does not wait on it. `'low'` for pictures that can wait. Normal by default, and lazy on the web. |
+| radius            | `'none' \| 'sm' \| 'md' \| 'lg' \| 'xl' \| 'full'` | `'md'`    |                                                                                                                                                                                                                                                       |
+| objectFit         | `'fill' \| 'cover' \| 'contain' \| 'scale-down'`   | `'cover'` |                                                                                                                                                                                                                                                       |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:SmartImage -->

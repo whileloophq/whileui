@@ -17,15 +17,19 @@ import {
   type TypographyRole,
 } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
+import { linkInk } from '../../lib/link-ink';
 
 interface ButtonContextValue {
   variant: VariantProps<typeof buttonVariants>['variant'];
   size: VariantProps<typeof buttonVariants>['size'];
+  /** The colour class a link's text takes in this theme. */
+  linkInk: string;
 }
 
 const ButtonContext = createContext<ButtonContextValue>({
   variant: 'default',
   size: 'default',
+  linkInk: 'text-primary',
 });
 
 const buttonVariants = tv({
@@ -156,7 +160,11 @@ const Button: ForwardRefComponent<PressableInstance, ButtonProps> = React.forwar
       getButtonStyleTokens(visual, size, variant),
       className
     );
-    const contextValue = useMemo(() => ({ variant, size }), [size, variant]);
+    const link = linkInk(colors);
+    const contextValue = useMemo(
+      () => ({ variant, size, linkInk: link.className }),
+      [size, variant, link.className]
+    );
     // While loading, the children are hidden under the spinner, and a screen reader skips a
     // hidden view; the button carries the name they gave it, unless the caller named it.
     const loadingName =
@@ -171,7 +179,7 @@ const Button: ForwardRefComponent<PressableInstance, ButtonProps> = React.forwar
           : variant === 'secondary'
             ? colors.secondaryForeground
             : variant === 'link'
-              ? colors.primary
+              ? link.color
               : colors.foreground;
 
     return (
@@ -235,7 +243,11 @@ function ButtonText({
   const visual = useVisualTokens();
   const variant = variantProp ?? context.variant;
   const size = sizeProp ?? context.size;
-  const resolved = cn(buttonTextVariants({ variant, size }), className);
+  const resolved = cn(
+    buttonTextVariants({ variant, size }),
+    variant === 'link' && context.linkInk,
+    className
+  );
   const font = useResolveFontFamily(resolved);
   const typography = withoutClassOverrides(
     typographyStyle(visual, BUTTON_TEXT_ROLE[size ?? 'default'] ?? 'label'),

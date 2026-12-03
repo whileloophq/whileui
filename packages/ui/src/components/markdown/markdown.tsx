@@ -4,6 +4,8 @@ import MarkdownIt from 'markdown-it';
 import { CodeBlock } from '../code-block';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { linkInk } from '../../lib/link-ink';
+import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 
 // class-overrides: none -- token styles sit only on internal blockquotes; the caller's class goes to the root, which has no token style
@@ -56,6 +58,7 @@ function Markdown({
   ...props
 }: MarkdownProps) {
   const visual = useVisualTokens();
+  const link = linkInk(useThemeColors());
   const nodes = useMemo(() => toTree(parser.parse(children, {})), [children]);
 
   const renderInline = (node: TokenNode, key: string): React.ReactNode => {
@@ -95,7 +98,7 @@ function Markdown({
       return (
         <Text
           key={key}
-          className="text-primary underline"
+          className={cn(link.className, 'underline')}
           accessibilityRole={onLinkPress ? 'link' : undefined}
           onPress={href && onLinkPress ? () => onLinkPress(href) : undefined}
         >

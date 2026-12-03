@@ -35,8 +35,8 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import {
-  useFrostedSurface,
-  useFrostedBackdrop,
+  getFrostedSurface,
+  getFrostedBackdrop,
   type FrostedSurfaceProps,
 } from '../../parts/frosted-surface';
 import {
@@ -117,14 +117,14 @@ export function Sheet({
   const onClose = useCallback(() => onOpenChange(false), [onOpenChange]);
   const fill = typeof maxHeight !== 'number';
   const contextValue = useMemo(() => ({ onClose, fill }), [onClose, fill]);
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,
     defaultTintToken: 'surfaceTranslucent',
     defaultBlurPreset: 'medium',
   });
-  const frostedBackdrop = useFrostedBackdrop({
+  const frostedBackdrop = getFrostedBackdrop(visual, colors, {
     frosted,
     blurIntensity:
       typeof blurIntensity === 'number' && Number.isFinite(blurIntensity)

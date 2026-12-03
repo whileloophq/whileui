@@ -10,7 +10,7 @@ import { OverlayHost } from '../../parts/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { usePendingAction } from '../../lib/pending-action';
 
 export type ConfirmActionSheetActionVariant = 'default' | 'destructive' | 'cancel';
@@ -65,7 +65,7 @@ export function ConfirmActionSheet({
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,

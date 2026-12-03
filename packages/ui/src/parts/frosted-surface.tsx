@@ -2,8 +2,9 @@ import React from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { formatRgb, parseColor } from '../core/color';
-import { type ThemeColors, useThemeColors } from '../lib/theme-colors';
-import { type VisualTokens, useVisualTokens } from '../lib/visual-tokens';
+import { lightOnEdge, type Edge } from '../core/light';
+import type { ThemeColors } from '../lib/theme-colors';
+import type { VisualTokens } from '../lib/visual-tokens';
 import { colorSchemeOf } from '../core/color-scheme';
 
 export type FrostedTintToken = 'surfaceElevated' | 'surfaceTranslucent' | 'card' | 'popover';
@@ -18,7 +19,7 @@ export interface FrostedSurfaceProps {
   blurTintToken?: FrostedTintToken;
 }
 
-interface UseFrostedSurfaceOptions extends FrostedSurfaceProps {
+interface FrostedSurfaceOptions extends FrostedSurfaceProps {
   defaultTintToken: FrostedTintToken;
   defaultBlurPreset?: FrostedBlurPreset;
 }
@@ -121,6 +122,65 @@ function getInsetAbsoluteFillStyle(): ViewStyle {
   };
 }
 
+/** How far the lit edge's sheen reaches into the surface, per unit of its height token. */
+const SHEEN_REACH = 14;
+
+/** Each edge, and the way its sheen fades in from it. */
+const EDGES = [
+  ['top', 'bottom'],
+  ['right', 'left'],
+  ['bottom', 'top'],
+  ['left', 'right'],
+] as const satisfies readonly (readonly [Edge, Edge])[];
+
+/**
+ * The lit edges of glass: a sheen on each edge that faces the theme's light, as strong as
+ * the edge faces it, fading to nothing a little way in. With the default light, from
+ * above, only the top is lit.
+ *
+ * The layer is square and reaches out over the border: every frosted surface clips its
+ * children, so the clip gives it the surface's corners. A rounded layer of its own drew a
+ * second curve beside the border's.
+ */
+function Highlight({
+  color,
+  height,
+  inset,
+  lightAngle,
+}: {
+  color: string;
+  height: number;
+  inset: number;
+  lightAngle: number;
+}) {
+  const parsed = parseColor(color);
+  // Fades to the same colour at no opacity, not to `transparent`, which some engines blend
+  // through black and grey the sheen.
+  const clear = parsed ? formatRgb({ ...parsed, alpha: 0 }) : 'transparent';
+  const reach = height * SHEEN_REACH + inset;
+  const sheens = EDGES.flatMap(([edge, inward]) => {
+    const light = lightOnEdge(lightAngle, edge);
+    if (light <= 0) return [];
+    const start =
+      light >= 1 || !parsed ? color : formatRgb({ ...parsed, alpha: (parsed.alpha ?? 1) * light });
+    return [`linear-gradient(to ${inward}, ${start}, ${clear} ${reach}px)`];
+  });
+  if (!sheens.length) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: -inset,
+        right: -inset,
+        bottom: -inset,
+        left: -inset,
+        backgroundImage: sheens.join(', '),
+      }}
+    />
+  );
+}
+
 function FrostedOverlay({
   intensity,
   tintColor,
@@ -128,6 +188,8 @@ function FrostedOverlay({
   saturationPct,
   highlightHeight,
   androidExperimentalBlurEnabled,
+  borderWidth,
+  lightAngle,
 }: {
   intensity: number;
   tintColor: string;
@@ -135,6 +197,8 @@ function FrostedOverlay({
   saturationPct: number;
   highlightHeight: number;
   androidExperimentalBlurEnabled: boolean;
+  borderWidth: number;
+  lightAngle: number;
 }) {
   const { theme } = useUniwind();
   const BlurView = getBlurViewComponent();
@@ -143,34 +207,35 @@ function FrostedOverlay({
     Platform.OS === 'android' && androidExperimentalBlurEnabled
       ? ({ experimentalBlurMethod: 'dimezisBlurView' } as const)
       : undefined;
-  const showHighlight = highlightHeight > 0;
   const blurFill = getInsetAbsoluteFillStyle();
   const tintFill = StyleSheet.absoluteFill as ViewStyle;
-  const highlightInset = Math.max(0, StyleSheet.hairlineWidth);
+  // The tint is a layer of its own, which the surface's clip shapes. On the web's blur
+  // layer it took the outer corner inside the border and left a sliver of the page at
+  // each corner.
+  const tint = <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />;
+  const highlight =
+    highlightHeight > 0 ? (
+      <Highlight
+        color={highlightColor}
+        height={highlightHeight}
+        inset={borderWidth}
+        lightAngle={lightAngle}
+      />
+    ) : null;
 
   if (!BlurView && Platform.OS === 'web') {
     const webStyle = {
       backdropFilter: `blur(${intensity}px) saturate(${saturationPct}%)`,
       WebkitBackdropFilter: `blur(${intensity}px) saturate(${saturationPct}%)`,
+      // A parent's rounded overflow does not clip a child's backdrop filter in Chromium,
+      // so the blur takes the surface's own corners, or its square ones show past them.
+      borderRadius: 'inherit',
     } as ViewStyle;
     return (
       <>
-        <View pointerEvents="none" style={[tintFill, webStyle, { backgroundColor: tintColor }]} />
-        {showHighlight ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: highlightInset,
-              left: highlightInset,
-              right: highlightInset,
-              height: highlightHeight,
-              backgroundColor: highlightColor,
-              borderTopLeftRadius: 999,
-              borderTopRightRadius: 999,
-            }}
-          />
-        ) : null}
+        <View pointerEvents="none" style={[tintFill, webStyle]} />
+        {tint}
+        {highlight}
       </>
     );
   }
@@ -178,22 +243,8 @@ function FrostedOverlay({
   if (!BlurView) {
     return (
       <>
-        <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />
-        {showHighlight ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: highlightInset,
-              left: highlightInset,
-              right: highlightInset,
-              height: highlightHeight,
-              backgroundColor: highlightColor,
-              borderTopLeftRadius: 999,
-              borderTopRightRadius: 999,
-            }}
-          />
-        ) : null}
+        {tint}
+        {highlight}
       </>
     );
   }
@@ -210,22 +261,8 @@ function FrostedOverlay({
         {...blurProps}
         style={blurFill}
       />
-      <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />
-      {showHighlight ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: highlightInset,
-            left: highlightInset,
-            right: highlightInset,
-            height: highlightHeight,
-            backgroundColor: highlightColor,
-            borderTopLeftRadius: 999,
-            borderTopRightRadius: 999,
-          }}
-        />
-      ) : null}
+      {tint}
+      {highlight}
     </>
   );
 }
@@ -282,16 +319,21 @@ function FrostedBackdropOverlay({
   );
 }
 
-export function useFrostedSurface({
-  frosted = false,
-  blurIntensity,
-  blurTintToken,
-  defaultTintToken,
-  defaultBlurPreset = 'medium',
-}: UseFrostedSurfaceOptions): FrostedSurfaceResult {
-  const colors = useThemeColors();
-  const visualTokens = useVisualTokens();
-
+/**
+ * The glass a frosted surface draws, from the theme its component has already read: a
+ * component reads its colours and visual tokens once and passes them to every recipe.
+ */
+export function getFrostedSurface(
+  visualTokens: VisualTokens,
+  colors: ThemeColors,
+  {
+    frosted = false,
+    blurIntensity,
+    blurTintToken,
+    defaultTintToken,
+    defaultBlurPreset = 'medium',
+  }: FrostedSurfaceOptions
+): FrostedSurfaceResult {
   if (!frosted) {
     return {
       frosted: false,
@@ -322,6 +364,8 @@ export function useFrostedSurface({
         highlightHeight={highlightHeight}
         saturationPct={saturationPct}
         androidExperimentalBlurEnabled={androidExperimentalBlurEnabled}
+        borderWidth={visualTokens.borderWidthHairline}
+        lightAngle={visualTokens.lightAngle}
       />
     ),
     surfaceStyle: {
@@ -331,20 +375,18 @@ export function useFrostedSurface({
   };
 }
 
-interface UseFrostedBackdropOptions {
+interface FrostedBackdropOptions {
   frosted?: boolean;
   blurIntensity?: number;
   tintColor?: string;
 }
 
-export function useFrostedBackdrop({
-  frosted = false,
-  blurIntensity,
-  tintColor,
-}: UseFrostedBackdropOptions): React.ReactNode {
-  const colors = useThemeColors();
-  const visualTokens = useVisualTokens();
-
+/** The blurred backdrop behind a frosted overlay, from the theme its component read. */
+export function getFrostedBackdrop(
+  visualTokens: VisualTokens,
+  colors: ThemeColors,
+  { frosted = false, blurIntensity, tintColor }: FrostedBackdropOptions
+): React.ReactNode {
   if (!frosted) return null;
 
   const intensity =

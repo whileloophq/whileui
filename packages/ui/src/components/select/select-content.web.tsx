@@ -5,7 +5,7 @@ import * as SelectPrimitive from '@rn-primitives/select';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
-import { useFrostedSurface } from '../../parts/frosted-surface';
+import { getFrostedSurface } from '../../parts/frosted-surface';
 import { useMotionPolicy } from '../../lib/motion-policy';
 import { useNestedOverlay, useOverlayPortalTarget } from '../../parts/overlay-host';
 import { useOverlayInsets } from '../../lib/overlay-insets';
@@ -72,15 +72,15 @@ export const SelectContent: ForwardRefComponent<SelectPrimitive.ContentRef, Sele
       },
       ref
     ) => {
-      const frostedSurface = useFrostedSurface({
+      const visual = useVisualTokens();
+      const colors = useThemeColors();
+      const frostedSurface = getFrostedSurface(visual, colors, {
         frosted,
         blurIntensity,
         blurTintToken,
         defaultTintToken: 'popover',
         defaultBlurPreset: 'subtle',
       });
-      const visual = useVisualTokens();
-      const colors = useThemeColors();
       const { open, onOpenChange } = SelectPrimitive.useRootContext();
       const portalTarget = useOverlayPortalTarget(portalHost);
       useNestedOverlay(open, () => onOpenChange(false));
@@ -92,7 +92,7 @@ export const SelectContent: ForwardRefComponent<SelectPrimitive.ContentRef, Sele
         labelledBy: [field.labelId, valueId].filter(Boolean).join(' '),
       });
       const composedRef = useComposedRefs(entranceRef, nameRef, ref);
-      const defaultInsets = useOverlayInsets();
+      const defaultInsets = useOverlayInsets(visual);
       const resolvedInsets = { ...defaultInsets, ...insets };
       // Radix applies its collision variables to the listbox wrapper, while
       // @rn-primitives renders our visual surface one level inside it. Keep the sizing

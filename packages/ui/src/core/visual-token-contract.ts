@@ -16,6 +16,12 @@ export interface VisualTokens {
   surfacePaddingDefault: number;
   surfacePaddingLg: number;
   badgeRadius: number;
+  /**
+   * The corner of a track: a `Switch`'s, a `Progress` bar's, a `UsageBar`'s and a
+   * `Slider`'s. 999 is a pill, 0 a square; a Switch's thumb follows it, a Slider's handle
+   * stays round.
+   */
+  trackRadius: number;
   badgePaddingX: number;
   badgePaddingY: number;
   fontSizeXs: number;
@@ -35,6 +41,11 @@ export interface VisualTokens {
   borderWidthControl: number;
   borderWidthEmphasis: number;
   focusRingWidth: number;
+  /**
+   * Where the light comes from, in degrees clockwise from the top: 0 above, 90 from the
+   * right. Shadows fall away from it and a frosted surface's lit edges face it.
+   */
+  lightAngle: number;
   shadowOpacitySm: number;
   shadowOpacityMd: number;
   shadowOpacityLg: number;
@@ -201,6 +212,13 @@ export const VISUAL_TOKEN_SPECS: readonly VisualTokenSpec[] = [
     group: 'foundation',
   },
   {
+    key: 'trackRadius',
+    cssVar: '--ui-track-radius',
+    fallback: 999,
+    kind: 'pixel',
+    group: 'foundation',
+  },
+  {
     key: 'badgePaddingX',
     cssVar: '--ui-badge-padding-x',
     fallback: 10,
@@ -324,6 +342,13 @@ export const VISUAL_TOKEN_SPECS: readonly VisualTokenSpec[] = [
     cssVar: '--ui-focus-ring-width',
     fallback: 2,
     kind: 'scalar',
+    group: 'depth',
+  },
+  {
+    key: 'lightAngle',
+    cssVar: '--ui-light-angle',
+    fallback: 0,
+    kind: 'number',
     group: 'depth',
   },
   {

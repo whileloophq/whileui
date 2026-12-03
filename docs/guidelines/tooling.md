@@ -79,6 +79,13 @@ after `--`. Most entries here describe why one of those gates is shaped the way 
   gesture callbacks use `.get()` and `.set()`, which the React Compiler lint rules accept;
   `.value =` there fails `react-hooks/immutability`. Only Metro's log and the device's
   warning toast show the copy.
+- **No custom `entering` keyframe on a view placed by its edges.** On the web, once a
+  custom entering animation ends (`withInitialValues`, a `Keyframe`), Reanimated writes
+  the view's measured `position`, `top`, `left`, `width` and `height` inline. Those beat
+  `bottom-0`, so the view stays where it arrived when its parent resizes: a toast stack
+  that opens and closes leaves toasts overlapping or below the window. Built-in animations
+  such as `FadeInUp` are not pinned. Run an entrance that needs its own values on an inner
+  view with a shared value, as `Toast` does. Gate: `e2e/toasts.spec.ts`.
 - **`as any` on a style prop hides a real bug.** A `Pressable`-backed component's `style`
   may be `(state) => ...`; dropping a caller's function into a style array makes React
   Native silently ignore it. Resolve it inside a state callback instead.

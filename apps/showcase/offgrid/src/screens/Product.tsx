@@ -335,7 +335,7 @@ export function ProductScreen({ product }: { product: Product }) {
   const gallery = galleryOf(product);
   const [img, setImg] = useState(0);
   const [colour, setColour] = useState(product.colours[0].name);
-  const [size, setSize] = useState(firstAvailableSize(product));
+  const [size, setSize] = useState(() => firstAvailableSize(product));
   const isSaved = saved.includes(product.id);
   const colourIndex = product.colours.findIndex((c) => c.name === colour);
   const first = product.name.split(' ')[0];

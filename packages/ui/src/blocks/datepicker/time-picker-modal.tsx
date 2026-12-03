@@ -22,7 +22,7 @@ import { OverlayHost } from '../../parts/overlay-host';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { surfacePadding, touchHitSlop, surfaceRadius, typographyStyle } from '../../lib/recipes';
-import { useFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from '../../parts/frosted-surface';
 import { AgentHidden } from '../../lib/agent-control';
 import { AgentPickerDraft, agentTime, useAgentPicker } from './agent-picker';
 
@@ -58,8 +58,15 @@ const WHEEL_PADDING = ITEM_HEIGHT * Math.floor(VISIBLE_ROWS / 2);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
+let localeCycle: HourCycle | undefined;
+
 /** The locale's clock, so a US device gets AM/PM and most of the world does not. */
 function localeHourCycle(): HourCycle {
+  // Read once: building a date formatter on every render of the picker costs a lookup.
+  return (localeCycle ??= readLocaleHourCycle());
+}
+
+function readLocaleHourCycle(): HourCycle {
   try {
     const cycle = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions()
       .hourCycle;
@@ -246,7 +253,7 @@ function TimePickerModalSession({
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const visual = useVisualTokens();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,

@@ -11,7 +11,7 @@ import { Pressable, type PressableProps } from '../components/pressable';
 import { cn } from '../lib/cn';
 import { withoutClassOverrides } from '../lib/class-overrides';
 import { composeEventHandlers } from '../lib/compose-event-handlers';
-import { useFrostedSurface, type FrostedSurfaceProps } from './frosted-surface';
+import { getFrostedSurface, type FrostedSurfaceProps } from './frosted-surface';
 import { useRovingFocus } from '../behavior/roving-focus';
 import { OverlayBackdrop } from './overlay-backdrop';
 import { OverlayHost } from './overlay-host';
@@ -75,7 +75,7 @@ export function MenuSheetContent({
   const { open, setOpen, triggerId } = useMenuSheet();
   const visual = useVisualTokens();
   const colors = useThemeColors();
-  const frostedSurface = useFrostedSurface({
+  const frostedSurface = getFrostedSurface(visual, colors, {
     frosted,
     blurIntensity,
     blurTintToken,

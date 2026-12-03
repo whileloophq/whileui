@@ -32,6 +32,27 @@ describe('SmartImage', () => {
     expect(image.props.contentFit).toBe('contain');
   });
 
+  it('keeps the part of the picture its caller names in the crop', async () => {
+    const result = await render(
+      <SmartImage source={{ uri: 'a.png' }} alt="Pizza" objectPosition={{ right: 0, top: '20%' }} />
+    );
+    expect(imageIn(result).props.contentPosition).toEqual({ right: 0, top: '20%' });
+  });
+
+  it('fetches a high-priority picture first and at once', async () => {
+    const result = await render(
+      <SmartImage source={{ uri: 'a.png' }} alt="Hero" priority="high" />
+    );
+    const image = imageIn(result);
+    expect(image.props.priority).toBe('high');
+    expect(image.props.loading).toBe('eager');
+  });
+
+  it('leaves a picture lazy unless its caller asks for it first', async () => {
+    const result = await render(<SmartImage source={{ uri: 'a.png' }} alt="Later" />);
+    expect(imageIn(result).props.loading).toBeUndefined();
+  });
+
   it('keeps the image’s own props still as it loads, so iOS does not load it again', async () => {
     const result = await render(<SmartImage source={{ uri: 'a.png' }} alt="Bowl" />);
     const before = imageIn(result).props.style;
