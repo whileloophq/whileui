@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { render, screen, userEvent } from '../../test/render';
+import { StyleSheet, View } from 'react-native';
+import { fireEvent, render, screen, userEvent } from '../../test/render';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -156,5 +156,98 @@ describe('SegmentedControl classes', () => {
       groupAround(screen.getByRole('radio', { name: 'One way' }), 'radiogroup').props.style
     );
     expect(track.backgroundColor).toBeUndefined();
+  });
+});
+
+// `wrap="auto"` reads the boxes of its segments before the first paint. The test renderer
+// lays nothing out, so these tests give the mocked host `View` a box: the track is `width`
+// wide with a 4px inset, segments sit 4px apart, and each is as wide as its label at
+// 8px a character plus 16px of padding a side.
+describe('SegmentedControl wrap="auto"', () => {
+  const host = View as unknown as { prototype: { getBoundingClientRect?: unknown } };
+  const textOf = (node: unknown): string => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    const props = (node as { props?: { children?: unknown } } | null)?.props;
+    return props ? textOf(props.children) : '';
+  };
+  function layOut(width: number) {
+    let cursor = 0;
+    host.prototype.getBoundingClientRect = function (this: { props: Record<string, unknown> }) {
+      if (this.props.role === 'radiogroup') {
+        cursor = 4;
+        return { x: 0, width };
+      }
+      const box = { x: cursor, width: textOf(this.props.children).length * 8 + 32 };
+      cursor += box.width + 4;
+      return box;
+    };
+  }
+  afterEach(() => {
+    delete host.prototype.getBoundingClientRect;
+  });
+
+  const sizes = (labels: string[]) => (
+    <SegmentedControl defaultValue={labels[0]}>
+      {labels.map((label) => (
+        <SegmentedControlItem key={label} value={label}>
+          {label}
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
+  );
+  const wrapped = (name: string) =>
+    StyleSheet.flatten(screen.getByRole('radio', { name }).props.style).flexBasis !== undefined;
+
+  it('keeps four short labels on one row when they fit', async () => {
+    layOut(360);
+    await render(sizes(['S', 'M', 'L', 'XL']));
+    expect(wrapped('XL')).toBe(false);
+  });
+
+  it('wraps when one label would not fit its equal share', async () => {
+    layOut(360);
+    await render(sizes(['Bank transfer', 'Card', 'Cash', 'Voucher code']));
+    expect(wrapped('Card')).toBe(true);
+  });
+
+  it('wraps once the control narrows, and returns to one row when it widens', async () => {
+    layOut(360);
+    await render(sizes(['S', 'M', 'L', 'XL']));
+    const track = groupAround(screen.getByRole('radio', { name: 'S' }), 'radiogroup');
+
+    await fireEvent(track, 'layout', { nativeEvent: { layout: { width: 150, height: 44 } } });
+    expect(wrapped('S')).toBe(true);
+
+    await fireEvent(track, 'layout', { nativeEvent: { layout: { width: 360, height: 44 } } });
+    expect(wrapped('S')).toBe(false);
+  });
+
+  it('measures again when its labels change', async () => {
+    layOut(360);
+    const result = await render(sizes(['S', 'M', 'L', 'XL']));
+    expect(wrapped('S')).toBe(false);
+
+    await result.rerender(sizes(['Small', 'Medium', 'Large', 'Extra large']));
+    expect(wrapped('Small')).toBe(true);
+  });
+
+  it('wraps above three segments where layout cannot be read, as before', async () => {
+    const result = await render(sizes(['S', 'M', 'L', 'XL']));
+    expect(wrapped('S')).toBe(true);
+
+    await result.rerender(sizes(['S', 'M', 'L']));
+    expect(wrapped('S')).toBe(false);
+  });
+
+  it('leaves an explicit wrap alone', async () => {
+    layOut(360);
+    await render(
+      <SegmentedControl defaultValue="S" wrap>
+        <SegmentedControlItem value="S">S</SegmentedControlItem>
+        <SegmentedControlItem value="M">M</SegmentedControlItem>
+      </SegmentedControl>
+    );
+    expect(wrapped('S')).toBe(true);
   });
 });

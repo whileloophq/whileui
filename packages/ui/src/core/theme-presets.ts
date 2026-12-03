@@ -306,6 +306,72 @@ function utilityVariables(preset: ThemePreset): Record<string, string> {
   };
 }
 
+/**
+ * Several presets as one stylesheet, for an app with more than one look. Each becomes two
+ * Uniwind themes, `<name>-light` and `<name>-dark`, holding its colours, its visual tokens
+ * and the radii and control heights utility classes read, so
+ * `Uniwind.setTheme('<name>-dark')` restyles every component and the app's own
+ * `rounded-md` together. The preset named by `default`, or the first, also fills the
+ * built-in `light` and `dark`, so the app opens in it. Name every theme in Metro's
+ * `extraThemes`: Uniwind compiles only the ones it is told about.
+ */
+export function themePresetsToCss(
+  presets: readonly ThemePreset[],
+  options: { default?: string } = {}
+): string {
+  const names = presets.map((preset) => preset.name);
+  const duplicate = names.find((name, index) => names.indexOf(name) !== index);
+  if (duplicate) throw new Error(`themePresetsToCss: two presets are named "${duplicate}"`);
+  const fallback =
+    options.default === undefined
+      ? presets[0]
+      : presets.find((preset) => preset.name === options.default);
+  if (!fallback) {
+    throw new Error(
+      presets.length === 0
+        ? 'themePresetsToCss: no presets'
+        : `themePresetsToCss: no preset is named "${options.default}"`
+    );
+  }
+
+  const renderVars = (vars: Record<string, string>, indent: string) =>
+    Object.entries(vars)
+      .map(([name, value]) => `${indent}${name}: ${value};`)
+      .join('\n');
+  const variant = (name: string, preset: ThemePreset, scheme: 'light' | 'dark') => {
+    const variables = themePresetToCssVariables(preset);
+    return [
+      `    @variant ${name} {`,
+      renderVars(variables[scheme], '      '),
+      renderVars(variables.visual, '      '),
+      renderVars(utilityVariables(preset), '      '),
+      `    }`,
+    ].join('\n');
+  };
+
+  const blocks: string[] = [];
+  for (const preset of presets) {
+    for (const scheme of ['light', 'dark'] as const) {
+      blocks.push(variant(`${preset.name}-${scheme}`, preset, scheme));
+      if (preset === fallback) blocks.push(variant(scheme, preset, scheme));
+    }
+  }
+
+  return [
+    `/* WhileUI presets: ${names.join(', ')}. The default, ${fallback.name}, also fills light and dark. */`,
+    `@theme {`,
+    renderVars(themePresetToCssVariables(fallback).visual, '  '),
+    `}`,
+    ``,
+    `@layer theme {`,
+    `  :root {`,
+    blocks.join('\n'),
+    `  }`,
+    `}`,
+    ``,
+  ].join('\n');
+}
+
 /** Render a preset as ready-to-paste CSS blocks. */
 export function themePresetToCss(preset: ThemePreset): string {
   const { light, dark, visual } = themePresetToCssVariables(preset);

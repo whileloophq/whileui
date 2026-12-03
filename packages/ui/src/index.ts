@@ -179,6 +179,7 @@ export {
   WHILEUI_THEME_PRESETS,
   themePresetToCssVariables,
   themePresetToCss,
+  themePresetsToCss,
   type ThemePreset,
 } from './core/theme-presets';
 export {

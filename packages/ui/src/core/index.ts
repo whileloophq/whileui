@@ -29,6 +29,7 @@ export {
   createThemePreset,
   themePresetToCss,
   themePresetToCssVariables,
+  themePresetsToCss,
   type ThemePreset,
 } from './theme-presets';
 export { THEME_BASE_TOKEN_KEYS, deriveThemeColors, type ThemeBaseColors } from './theme-derive';

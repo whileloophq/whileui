@@ -12,9 +12,9 @@ const textVariants = tv({
   variants: {
     variant: {
       default: 'font-normal',
-      heading: 'font-bold tracking-tight',
+      heading: 'font-display font-bold tracking-tight',
       /** An amount, a total or a metric that leads its screen. */
-      display: 'font-bold tracking-tight',
+      display: 'font-display font-bold tracking-tight',
       title: 'font-semibold',
       subtitle: 'font-medium',
       body: 'font-normal',

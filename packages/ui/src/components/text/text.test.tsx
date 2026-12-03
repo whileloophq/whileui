@@ -82,3 +82,65 @@ describe('Text classes', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+// A look's voice is more than its weights: a face for headlines and one for code. Both
+// keys are optional, so an app that names neither draws exactly as before.
+describe('Text faces', () => {
+  const weights = {
+    'font-normal': 'Body_400Regular',
+    'font-medium': 'Body_500Medium',
+    'font-semibold': 'Body_600SemiBold',
+    'font-bold': 'Body_700Bold',
+  };
+  const familyOf = (text: string) =>
+    StyleSheet.flatten(screen.getByText(text).props.style).fontFamily;
+
+  it('draws display and heading text in the display face', async () => {
+    await render(
+      <FontProvider value={{ ...weights, 'font-display': 'Poster_400Regular' }}>
+        <Text variant="display">$73,328</Text>
+        <Text variant="heading">Accounts</Text>
+        <Text variant="title">Recent</Text>
+        <Text className="font-display">Drop 07</Text>
+      </FontProvider>
+    );
+    expect(familyOf('$73,328')).toBe('Poster_400Regular');
+    expect(familyOf('Accounts')).toBe('Poster_400Regular');
+    expect(familyOf('Recent')).toBe('Body_600SemiBold');
+    expect(familyOf('Drop 07')).toBe('Poster_400Regular');
+    expect(screen.getByText('Accounts').props.className).not.toContain('font-display');
+  });
+
+  it('draws code in the mono face', async () => {
+    await render(
+      <FontProvider value={{ ...weights, 'font-mono': 'Code_400Regular' }}>
+        <Text variant="code">npx whileui doctor</Text>
+      </FontProvider>
+    );
+    expect(familyOf('npx whileui doctor')).toBe('Code_400Regular');
+  });
+
+  it('keeps the weight families when the map names no faces', async () => {
+    await render(
+      <FontProvider value={weights}>
+        <Text variant="display">$73,328</Text>
+        <Text variant="heading">Accounts</Text>
+        <Text variant="code">npx whileui doctor</Text>
+      </FontProvider>
+    );
+    expect(familyOf('$73,328')).toBe('Body_700Bold');
+    expect(familyOf('Accounts')).toBe('Body_700Bold');
+    expect(familyOf('npx whileui doctor')).toBe('Body_400Regular');
+  });
+
+  it("lets a caller's family class replace the display face", async () => {
+    await render(
+      <FontProvider value={{ ...weights, 'font-display': 'Poster_400Regular' }}>
+        <Text variant="heading" className="font-sans">
+          Accounts
+        </Text>
+      </FontProvider>
+    );
+    expect(familyOf('Accounts')).toBe('Body_700Bold');
+  });
+});

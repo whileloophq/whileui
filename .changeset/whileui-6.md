@@ -96,6 +96,10 @@ type error, so read the whole list before upgrading.
     control height, and `Header`'s right actions at least that size.
   - A default `Sheet` (`maxHeight="full"`) opens at full height, and a numeric `maxHeight`
     sizes the sheet to its content up to that ceiling.
+  - `SegmentedControl wrap="auto"` (the default) measures its labels instead of counting
+    them: four or more short labels stay on one row, and two or three long ones wrap when
+    one would not fit its share of the width. Pass `wrap={false}` or `wrap` to fix the
+    layout either way.
 
 - **Roles that change what tests and screen readers find.**
   - On the web a `SelectTrigger` is a `combobox`, named by the value it shows after its
@@ -241,6 +245,14 @@ type error, so read the whole list before upgrading.
   `ThemeBridge` and `useThemeBridge` take `themes={{ light, dark }}` to switch between
   named Uniwind themes; `colorSchemeOf(theme)` reads a theme name ending in `-dark` as
   dark. `colorWithOpacity(color, opacity)` puts a theme colour at an opacity.
+  `themePresetsToCss(presets, { default })` writes several presets into one stylesheet as
+  `<name>-light` and `<name>-dark` themes, the default also as `light` and `dark`; name
+  each in the Metro config's extra themes.
+
+- **Font faces.** `FontFamilyMap` takes optional `font-display` and `font-mono` keys.
+  `Text`'s `heading` and `display` variants draw in the display face and `code` in the
+  mono face; the `font-display` and `font-mono` classes pick them anywhere. A map without
+  these keys renders as before.
 
 ## Fixed
 
@@ -271,7 +283,8 @@ type error, so read the whole list before upgrading.
   - The web Select listbox and Popover dialog have names.
 
 - **App font.** Every part that draws words takes the `FontProvider` font, and a weight
-  class on a field draws that weight.
+  class on a field draws that weight. `Text variant="code"` draws in the map's
+  `font-mono` face rather than the body font.
 
 - **Layout.**
   - On the web, an `Input` at a large text size no longer pushes its row past the screen.

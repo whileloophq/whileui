@@ -8,6 +8,7 @@ import {
   createThemePreset,
   themePresetToCss,
   themePresetToCssVariables,
+  themePresetsToCss,
 } from './theme-presets';
 
 /** A palette stated only as base tokens — the shape an app actually has. */
@@ -162,5 +163,58 @@ describe('dark-only visual tokens', () => {
   it('add nothing to the dark block when unset', () => {
     const preset = createThemePreset({ name: 'plain', description: '', light: base, dark: base });
     expect(themePresetToCss(preset)).not.toMatch(/@variant dark \{[^}]*--ui-/);
+  });
+});
+
+describe('themePresetsToCss', () => {
+  const soft = WHILEUI_PRESET_SOFT;
+  const atelier = WHILEUI_PRESET_ATELIER;
+  const variantNames = (css: string) =>
+    [...css.matchAll(/@variant ([\w-]+) \{/g)].map((match) => match[1]);
+  const variantBody = (css: string, name: string) =>
+    css.split(`@variant ${name} {`)[1]!.split('    }')[0]!;
+
+  it('writes a light and a dark theme for each look, and the default as light and dark', () => {
+    const css = themePresetsToCss([soft, atelier], { default: atelier.name });
+    expect(variantNames(css)).toEqual([
+      `${soft.name}-light`,
+      `${soft.name}-dark`,
+      `${atelier.name}-light`,
+      'light',
+      `${atelier.name}-dark`,
+      'dark',
+    ]);
+    expect(variantBody(css, 'dark')).toBe(variantBody(css, `${atelier.name}-dark`));
+  });
+
+  it("gives every theme the look's own colours, tokens and utility radii", () => {
+    const css = themePresetsToCss([soft, atelier]);
+    const { light, visual } = themePresetToCssVariables(atelier);
+    const body = variantBody(css, `${atelier.name}-light`);
+    for (const [name, value] of [...Object.entries(light), ...Object.entries(visual)]) {
+      expect(body).toContain(`${name}: ${value};`);
+    }
+    expect(body).toContain(`--radius-md: ${atelier.visual.radiusMd ?? 8}px;`);
+  });
+
+  it('defines the same variables in every theme, as Uniwind requires', () => {
+    const css = themePresetsToCss([soft, atelier]);
+    const namesIn = (name: string) =>
+      [...variantBody(css, name).matchAll(/(--[\w-]+):/g)].map((match) => match[1]).sort();
+    const first = namesIn('light');
+    for (const name of variantNames(css)) expect(namesIn(name)).toEqual(first);
+  });
+
+  it('opens in the first look unless told otherwise', () => {
+    const css = themePresetsToCss([soft, atelier]);
+    expect(variantBody(css, 'light')).toBe(variantBody(css, `${soft.name}-light`));
+  });
+
+  it('refuses no looks, two looks with one name, and a default it does not have', () => {
+    expect(() => themePresetsToCss([])).toThrow('no presets');
+    expect(() => themePresetsToCss([soft, soft])).toThrow(`two presets are named "${soft.name}"`);
+    expect(() => themePresetsToCss([soft], { default: 'missing' })).toThrow(
+      'no preset is named "missing"'
+    );
   });
 });

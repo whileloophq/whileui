@@ -97,7 +97,8 @@ shapes, spacing and type from the reference and reproduce them.
   rest), so dialogs, sheets and pickers come out in the brand without per-part styling. A
   design with a light look only calls `Uniwind.setTheme('light')` at startup.
 - Load each weight of the design's font and wrap the app in `<FontProvider value={map}>`;
-  every WhileUI part that draws words follows it.
+  every WhileUI part that draws words follows it. A headline face goes in `'font-display'`
+  (display and heading text) and a code face in `'font-mono'`, not in a weight's slot.
 - Build a control the library does not draw on `Pressable`. A row of tabs of your own is
   one Tab stop with `useRovingFocus` and `rovingTabIndex`; one choice among several is a
   `ToggleGroup type="single"` shaped with classes.
@@ -192,7 +193,9 @@ When an app uses pictures, they read as designed only as one set:
 Build a palette from three colours with `themeFromSeeds`, render it with
 `themePresetToCss`, and check any palette — generated or hand-written — with
 `checkThemeContrast` (all from `@thewhileloop/whileui/core`). Seeds are kept as given;
-a failing brand colour is reported, never changed, so show the user the failures.
+a failing brand colour is reported, never changed, so show the user the failures. An app
+with several looks writes them into one file with `themePresetsToCss`, as
+`<name>-light` and `<name>-dark`, and names every one in the Metro config's extra themes.
 
 ## Check your work
 

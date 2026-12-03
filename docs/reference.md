@@ -409,6 +409,18 @@ the device in `system`:
 <ThemeBridge mode={mode} themes={{ light: `${look}-light`, dark: `${look}-dark` }} />
 ```
 
+`themePresetsToCss` writes those looks into one file. Each preset becomes `<name>-light`
+and `<name>-dark` with its colours, visual tokens and utility radii, and the default (the
+first, or `default`) also fills the built-in `light` and `dark`, so the app opens in it.
+List every name in `extraThemes`:
+
+```ts
+import { themePresetsToCss } from '@thewhileloop/whileui/core';
+
+writeFileSync('theme.generated.css', themePresetsToCss([paper, dusk], { default: 'paper' }));
+// metro.config.js: extraThemes: ['paper-light', 'paper-dark', 'dusk-light', 'dusk-dark']
+```
+
 The full token list, with each default, is in `theme-contract.ts`, and agents can read it
 from the MCP server's `get_theme_tokens`.
 
@@ -1279,6 +1291,22 @@ const fonts: FontFamilyMap = {
 <FontProvider value={fonts}>{app}</FontProvider>;
 ```
 
+Two optional faces sit beside the weights. `'font-display'` draws `display` and `heading`
+text, and any `Text` with the `font-display` class: a serif or a poster face for
+headlines while the interface stays in the text face. `'font-mono'` draws
+`variant="code"` and any `Text` with `font-mono`. A face wins over the weight beside it;
+leave a key out and that text keeps the family of its weight, as before.
+
+```tsx
+const fonts: FontFamilyMap = {
+  'font-normal': 'Geist_400Regular',
+  'font-semibold': 'Geist_600SemiBold',
+  'font-bold': 'Geist_700Bold',
+  'font-display': 'InstrumentSerif_400Regular',
+  'font-mono': 'GeistMono_500Medium',
+};
+```
+
 <!-- api:Text -->
 
 | Prop      | Type                                                                                                                    | Default     | Description |
@@ -1581,22 +1609,25 @@ import {
 </SegmentedControl>;
 ```
 
+By default (`wrap="auto"`) the segments share one row while every label fits its equal
+share, and wrap onto more rows when one would not. The control measures its labels before
+it first paints, and decides again when its width, its labels or the text size change.
 When the labels do not fit a phone, `wrap="scroll"` keeps them on one row at full width
 and scrolls sideways, fading the edge that has more past it, instead of wrapping or
 truncating them.
 
 <!-- api:SegmentedControl -->
 
-| Prop          | Type                            | Default     | Description                                                                                                                                                                                                                                                                                                                  |
-| ------------- | ------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value         | `string`                        | —           |                                                                                                                                                                                                                                                                                                                              |
-| defaultValue  | `string`                        | `''`        |                                                                                                                                                                                                                                                                                                                              |
-| onValueChange | `(value: string) => void`       | —           |                                                                                                                                                                                                                                                                                                                              |
-| variant       | `'default' \| 'pill'`           | `'default'` | Pill = rounded-full items.                                                                                                                                                                                                                                                                                                   |
-| wrap          | `boolean \| 'auto' \| 'scroll'` | `'auto'`    | `true` wraps segments onto more rows; `false` keeps one row and shares its width. `'scroll'` keeps one row with each segment as wide as its label and scrolls sideways when they do not fit, fading the edge with more past it (`ScrollFade`) — for labels a phone cannot show in full. `'auto'` wraps above three segments. |
-| size          | `'default' \| 'compact'`        | `'default'` |                                                                                                                                                                                                                                                                                                                              |
-| disabled      | `boolean`                       | `false`     |                                                                                                                                                                                                                                                                                                                              |
-| className     | `string`                        | —           |                                                                                                                                                                                                                                                                                                                              |
+| Prop          | Type                            | Default     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------- | ------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value         | `string`                        | —           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| defaultValue  | `string`                        | `''`        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| onValueChange | `(value: string) => void`       | —           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| variant       | `'default' \| 'pill'`           | `'default'` | Pill = rounded-full items.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| wrap          | `boolean \| 'auto' \| 'scroll'` | `'auto'`    | `true` wraps segments onto more rows; `false` keeps one row and shares its width. `'scroll'` keeps one row with each segment as wide as its label and scrolls sideways when they do not fit, fading the edge with more past it (`ScrollFade`) — for labels a phone cannot show in full. `'auto'` keeps one row while every label fits its equal share of the width, and wraps when one would not: it measures the labels before the first paint and decides again when the control's width changes. |
+| size          | `'default' \| 'compact'`        | `'default'` |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| disabled      | `boolean`                       | `false`     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| className     | `string`                        | —           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:SegmentedControl -->

@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react';
 
 /**
  * Map of Tailwind font-weight class names to the actual font family name
- * registered via expo-font / useFonts.
+ * registered via expo-font / useFonts, plus two optional faces of their own: one for
+ * display and heading text, and a monospaced one for code.
  *
  * Consumers provide this via <FontProvider> at the app root.
  */
@@ -16,7 +17,21 @@ export interface FontFamilyMap {
   'font-bold'?: string;
   'font-extrabold'?: string;
   'font-black'?: string;
+  /**
+   * The face for `Text` variants `display` and `heading`, and any `Text` with the
+   * `font-display` class. Without it they take the family of their weight.
+   */
+  'font-display'?: string;
+  /**
+   * The monospaced face for `Text variant="code"` and any `Text` with the `font-mono`
+   * class. Without it they take the family of their weight.
+   */
+  'font-mono'?: string;
 }
+
+/** The two faces chosen by role rather than weight; either wins over a weight class. */
+const isFaceClass = (cls: string): cls is 'font-display' | 'font-mono' =>
+  cls === 'font-display' || cls === 'font-mono';
 
 export interface ResolvedFont {
   fontFamily: string;
@@ -60,19 +75,24 @@ export function useResolveFontFamily(className?: string): ResolvedFontResult | u
     };
 
   const classes = className.split(/\s+/);
-  let resolved: ResolvedFont = { fontFamily: map['font-normal'] };
-  for (let i = classes.length - 1; i >= 0; i--) {
-    const cls = classes[i] as keyof FontFamilyMap;
-    const mapped = map[cls];
-    if (mapped) {
-      resolved = { fontFamily: mapped };
-      break;
+  // The last class with a family wins, and a face named by role wins over any weight:
+  // `heading` is `font-display font-bold`, and the display face draws it.
+  const lastMapped = (candidates: string[]) => {
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const family = map[candidates[i] as keyof FontFamilyMap];
+      if (family) return family;
     }
-  }
+    return undefined;
+  };
+  const fontFamily =
+    lastMapped(classes.filter(isFaceClass)) ?? lastMapped(classes) ?? map['font-normal'];
 
   return {
-    style: resolved,
-    className: className
+    style: { fontFamily },
+    // A mapped face class goes too: left in, Uniwind would draw its own family over it.
+    className: classes
+      .filter((cls) => !(isFaceClass(cls) && map[cls]))
+      .join(' ')
       .replace(FONT_WEIGHT_RE, '')
       .replace(/\s{2,}/g, ' ')
       .trim(),

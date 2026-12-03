@@ -1,5 +1,20 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { StyleSheet, type TextProps, type ViewProps, type ViewStyle } from 'react-native';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  StyleSheet,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type TextProps,
+  type ViewProps,
+  type ViewStyle,
+} from 'react-native';
 import { Text } from '../text';
 import * as RadioGroupPrimitive from '@rn-primitives/radio-group';
 import {
@@ -15,6 +30,7 @@ import { Pressable, type PressableProps } from '../pressable';
 import { ScrollFade } from '../scroll-fade';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
+import { useResolveFontFamily } from '../../lib/font-context';
 import { controlHitSlop, typographyStyle } from '../../lib/recipes';
 
 const segmentedControlVariants = tv({
@@ -135,13 +151,29 @@ function getSegmentedItemStyle(
   };
 }
 
+/** A host node whose box can be read during layout: an element on the web, and on the New Architecture. */
+type Measurable = { getBoundingClientRect?: () => { x: number; width: number } };
+
+/**
+ * What `wrap="auto"` learned from one pass with every segment as wide as its label: the
+ * width the control needs to show them in one row at equal widths. `key` names what the
+ * labels were measured with, so new labels, type or size measure again.
+ */
+interface RowFit {
+  key: string;
+  needs: number;
+}
+
 interface SegmentedControlContextValue {
   value: string;
   variant: 'default' | 'pill';
   size: 'default' | 'compact';
   wrap: boolean;
+  /** Each segment as wide as its label: under `wrap="scroll"`, and while `auto` measures. */
   scroll: boolean;
   disabled: boolean;
+  /** Under `wrap="auto"`, each segment hands its node in to be measured. */
+  measure?: (value: string, node: Measurable | null) => void;
 }
 
 const SegmentedControlContext = createContext<SegmentedControlContextValue>({
@@ -152,6 +184,11 @@ const SegmentedControlContext = createContext<SegmentedControlContextValue>({
   scroll: false,
   disabled: false,
 });
+
+/** The box of a host node, when the platform can read it while laying out. */
+function boxOf(node: Measurable | null | undefined) {
+  return typeof node?.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null;
+}
 
 interface SegmentedControlItemContextValue {
   selected: boolean;
@@ -174,7 +211,9 @@ export interface SegmentedControlProps extends ViewProps {
    * `'scroll'` keeps one row with each segment as wide as its label and scrolls
    * sideways when they do not fit, fading the edge with more past it (`ScrollFade`) —
    * for labels a phone cannot show in full.
-   * `'auto'` wraps above three segments.
+   * `'auto'` keeps one row while every label fits its equal share of the width, and wraps
+   * when one would not: it measures the labels before the first paint and decides again
+   * when the control's width changes.
    * @default 'auto'
    */
   wrap?: boolean | 'auto' | 'scroll';
@@ -210,12 +249,88 @@ function SegmentedControl({
   const colors = useThemeColors();
   const [internalValue, setInternalValue] = useState(defaultValue);
   const value = controlledValue ?? internalValue;
-  const itemCount = useMemo(
-    () => React.Children.toArray(children).filter((child) => React.isValidElement(child)).length,
+  const items = useMemo(
+    () =>
+      React.Children.toArray(children).filter(
+        (
+          child
+        ): child is React.ReactElement<{
+          value?: string;
+          children?: React.ReactNode;
+          'aria-label'?: string;
+          accessibilityLabel?: string;
+        }> => React.isValidElement(child)
+      ),
     [children]
   );
-  const scroll = wrap === 'scroll';
-  const shouldWrap = wrap === 'auto' ? itemCount > 3 : wrap === true;
+  const itemCount = items.length;
+
+  // `auto`: one pass lays each segment out as wide as its label, reads the boxes before the
+  // first paint, and settles on one row or wrapping. Anything that changes a label's width
+  // (its words, the type, the text size setting, the control's size) is in the key, so it
+  // measures again; a change of width alone decides again from what was measured.
+  const auto = wrap === 'auto';
+  const { fontScale } = useWindowDimensions();
+  const labelFont = useResolveFontFamily('font-medium')?.style.fontFamily;
+  const labelType = typographyStyle(visual, size === 'compact' ? 'caption' : 'label');
+  const fitKey = auto
+    ? JSON.stringify([
+        items.map((item) => [item.props.value, agentNameOf(item.props)]),
+        size,
+        fontScale,
+        labelFont,
+        labelType,
+        size === 'compact' ? visual.controlPaddingXSm : visual.controlPaddingXDefault,
+      ])
+    : '';
+  const [fit, setFit] = useState<RowFit | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  const needs = fit?.key === fitKey ? fit.needs : null;
+  const measuring = auto && needs === null;
+  const rootRef = useRef<Measurable>(null);
+  const nodes = useRef(new Map<string, Measurable>());
+  const measure = useCallback((itemValue: string, node: Measurable | null) => {
+    if (node) nodes.current.set(itemValue, node);
+    else nodes.current.delete(itemValue);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!measuring) return;
+    const root = boxOf(rootRef.current);
+    const boxes = [...nodes.current.values()]
+      .map(boxOf)
+      .filter((box) => box !== null)
+      .sort((a, b) => a.x - b.x);
+    if (!root || boxes.length !== itemCount || itemCount === 0) {
+      // Nothing to read layout from (a test renderer, or no segments): the rule before
+      // measuring existed, wrapping above three segments.
+      setFit({ key: fitKey, needs: itemCount > 3 ? Number.POSITIVE_INFINITY : 0 });
+      return;
+    }
+    const first = boxes[0]!;
+    const last = boxes[boxes.length - 1]!;
+    const widest = Math.max(...boxes.map((box) => box.width));
+    const labels = boxes.reduce((sum, box) => sum + box.width, 0);
+    const gaps = last.x + last.width - first.x - labels;
+    const inset = first.x - root.x;
+    setFit({ key: fitKey, needs: widest * itemCount + gaps + 2 * inset });
+    setWidth(root.width);
+  }, [fitKey, itemCount, measuring]);
+
+  const { onLayout } = props;
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      setWidth(event.nativeEvent.layout.width);
+      onLayout?.(event);
+    },
+    [onLayout]
+  );
+
+  const scroll = wrap === 'scroll' || measuring;
+  const shouldWrap = auto
+    ? needs !== null &&
+      (needs === Number.POSITIVE_INFINITY || (width !== null && width + 0.5 < needs))
+    : wrap === true;
 
   const handleValueChange = useCallback(
     (nextValue: string) => {
@@ -243,8 +358,9 @@ function SegmentedControl({
       wrap: shouldWrap,
       scroll,
       disabled,
+      measure: auto ? measure : undefined,
     }),
-    [disabled, scroll, shouldWrap, size, value, variant]
+    [auto, disabled, measure, scroll, shouldWrap, size, value, variant]
   );
 
   // One Tab stop, with the arrow keys moving the selection: the radio group pattern,
@@ -254,8 +370,10 @@ function SegmentedControl({
       value={value}
       onValueChange={handleValueChange}
       disabled={disabled}
+      ref={rootRef as never}
       className={cn(
-        segmentedControlVariants({ variant, wrap: shouldWrap, scroll, size }),
+        // While measuring, the row keeps its full width so the box read is the one to fill.
+        segmentedControlVariants({ variant, wrap: shouldWrap, scroll: wrap === 'scroll', size }),
         className
       )}
       // Flattened: on web the primitive's Radix root spreads this into an object, and a style
@@ -265,6 +383,7 @@ function SegmentedControl({
         styleProp,
       ])}
       {...props}
+      onLayout={auto ? handleLayout : onLayout}
     >
       <AgentChoicesProvider value={choices}>{children}</AgentChoicesProvider>
     </RadioGroupPrimitive.Root>
@@ -285,8 +404,13 @@ function SegmentedControlItem({
   style: styleProp,
   ...props
 }: SegmentedControlItemProps) {
-  const { value, variant, size, wrap, scroll, disabled } = useContext(SegmentedControlContext);
+  const { value, variant, size, wrap, scroll, disabled, measure } =
+    useContext(SegmentedControlContext);
   const selected = value === itemValue;
+  const register = useCallback(
+    (node: Measurable | null) => measure?.(itemValue, node),
+    [itemValue, measure]
+  );
   const finalDisabled = disabled || Boolean(itemDisabled);
   useAgentChoice({
     id: itemValue,
@@ -308,6 +432,7 @@ function SegmentedControlItem({
     <SegmentedControlItemContext.Provider value={contextValue}>
       <RadioGroupPrimitive.Item value={itemValue} disabled={finalDisabled} asChild>
         <Pressable
+          ref={measure ? (register as never) : undefined}
           className={cn(
             segmentedControlItemVariants({
               variant,
