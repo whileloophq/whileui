@@ -7,6 +7,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import {
+  AgentChoiceSection,
   AgentChoicesProvider,
   agentNameOf,
   useAgentChoice,
@@ -162,7 +163,7 @@ function AccordionTrigger({ className, children, onPress, ...props }: AccordionT
 }
 
 function AccordionContent({ className, children, style, ...props }: AccordionContentProps) {
-  const { isOpen } = useContext(AccordionItemContext);
+  const { value, isOpen } = useContext(AccordionItemContext);
   const interaction = useInteractionTokens();
   const opacity = useSharedValue(isOpen ? 1 : 0);
 
@@ -185,7 +186,7 @@ function AccordionContent({ className, children, style, ...props }: AccordionCon
       {...props}
       style={[animatedStyle, style]}
     >
-      {children}
+      <AgentChoiceSection id={value}>{children}</AgentChoiceSection>
     </Animated.View>
   );
 }

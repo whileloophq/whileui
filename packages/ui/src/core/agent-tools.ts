@@ -16,12 +16,12 @@ export interface AgentTool {
 export const agentTools: readonly AgentTool[] = [
   {
     name: 'snapshot',
-    description: `Lists every control a person can reach on screen now, with its ref, label, the section of the screen it is in, state, the actions it accepts, and confirm when a person must approve acting on it. An open overlay comes first, as a dialog whose label is its title and whose state holds its description. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Lists every control a person can reach on screen now, with its ref, label, the section of the screen it is in, state, the actions it accepts, and confirm when a person must approve acting on it. An open overlay comes first, as a dialog whose label is its title and whose state holds its description. When tabs, accordion sections or collapsibles are closed, a last entry of kind "closed" names them in state.places; a step reaches what is inside by naming the place in front of the label. Call it when the task depends on what the screen holds now; a task that names its controls needs no snapshot before act. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
     name: 'query',
-    description: `Lists the controls whose label, section, or any of whose items' labels, contains the text, ignoring case. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Lists the controls whose label, section, or any of whose items' labels, contains the text, ignoring case, and the closed places whose names contain it. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: {
       type: 'object',
       properties: { text: { type: 'string' } },
@@ -41,7 +41,7 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'act',
     description:
-      'Runs steps in order, each after the previous one has rendered, and stops at the first that fails. A step names its control by ref, or by label when an earlier step mounts it; when a label names several controls, put the section in front, as in "Sign in > Email". A label on no control on screen is looked for behind closed tabs, accordion sections and collapsibles, and the one place that holds it is opened; the result lists it in "opened". Every control also takes `expect` with one argument, the state to check, such as {"value": 3}: it passes when the state holds those values, waiting briefly, so end with it to confirm the result. A step that sets a control to the state it already has fails. A step refused because it waits for the person to approve it is theirs to do: tell them and stop.',
+      'Runs steps in order, each after the previous one has rendered, and stops at the first that fails; the steps before it stay done. Do a whole task in one call: write every step from the task\'s own words, the step that saves or submits last, with an expect on what matters just before it, so the save runs only when everything is in place. A step names its control by label, as a person would read it, or by a ref from a snapshot. Put the section in front when the task says where, or when a label names several controls: "Sign in > Email". A tab, accordion section or collapsible counts as a section, closed or open: "Settings > Billing > Card name" opens the Billing tab when it is closed, and the result lists what it opened in "opened". A label on no control on screen is also looked for behind closed places. A step that names nothing fails with the names on screen that share a word with it, so fix that step and send the rest again. Every control also takes `expect` with one argument, the state to check, such as {"value": 3}: it passes when the state holds those values, waiting briefly, and changes nothing. A step that sets a control to the state it already has fails. A step refused because it waits for the person to approve it is theirs to do: tell them and stop.',
     inputSchema: {
       type: 'object',
       properties: {

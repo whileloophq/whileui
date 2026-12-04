@@ -1093,7 +1093,7 @@ describe('closed places', () => {
     const invoices = await run([{ label: 'Invoice email', action: 'set', args: ['a@b.co'] }]);
     expect(invoices.results[0]).toMatchObject({
       ok: true,
-      opened: ['Settings > Billing', 'Billing help > Invoices'],
+      opened: ['Settings > Billing', 'Settings > Billing > Billing help > Invoices'],
     });
     const fees = await run([{ label: 'Fee note', action: 'set', args: ['None'] }]);
     expect(fees.results[0]).toMatchObject({ ok: true, opened: ['Show fees'] });
@@ -1144,6 +1144,9 @@ describe('closed places', () => {
         '"Email" is behind 2 closed places: "Accounts > Work", "Accounts > Shared". Open one first.',
     });
     expect(agentQuery('accounts')[0]!.state.value).toBe('home');
+    // Naming the place picks one, closed as it is.
+    const named = await run([{ label: 'Shared > Email', action: 'set', args: ['x'] }]);
+    expect(named.results[0]).toMatchObject({ ok: true, opened: ['Accounts > Shared'] });
   });
 
   it('asks the guard before each opening, and keeps a refused place closed', async () => {
@@ -1205,9 +1208,56 @@ describe('closed places', () => {
     const outcome = await run([{ label: 'Card name', action: 'expect', args: [{ value: '' }] }]);
     expect(outcome.results[0]).toMatchObject({
       ok: false,
-      error: 'No control is labelled "Card name".',
+      error: expect.stringMatching(/^No control is labelled "Card name"\./),
     });
     expect(onTab).not.toHaveBeenCalled();
+  });
+
+  it('names what a closed place holds after it, and opens it for a step that does', async () => {
+    await render(<Settings />);
+    const outcome = await run([
+      { label: 'Billing > Card name', action: 'set', args: ['Ana Lima'] },
+      { label: 'Show fees > Fee note', action: 'set', args: ['None'] },
+    ]);
+    expect(outcome.results.map((result) => result.ok && result.opened)).toEqual([
+      ['Settings > Billing'],
+      ['Show fees'],
+    ]);
+    expect(agentQuery('card name')[0]).toMatchObject({ section: 'Settings > Billing' });
+    expect(agentQuery('fee note')[0]).toMatchObject({ section: 'Show fees' });
+    // The look for the fee note opened only the place its step names, so the Billing tab
+    // never unmounted and kept what the first step typed. The sections given may skip one.
+    const skipped = await run([
+      { label: 'Settings > Card name', action: 'expect', args: [{ value: 'Ana Lima' }] },
+    ]);
+    expect(skipped.ok).toBe(true);
+  });
+
+  it('ends the snapshot with the closed places, and a query finds them', async () => {
+    await render(<Settings />);
+    expect(agentSnapshot().at(-1)).toEqual({
+      ref: 'closed',
+      kind: 'closed',
+      label: 'Closed places',
+      actions: [],
+      state: { places: ['Settings > Billing', 'Settings > Team', 'Show fees'] },
+    });
+    await run([{ label: 'Settings', action: 'select', args: ['billing'] }]);
+    await waitFor(() =>
+      expect(agentQuery('billing').at(-1)).toMatchObject({
+        kind: 'closed',
+        state: { places: ['Settings > Billing > Billing help > Invoices'] },
+      })
+    );
+  });
+
+  it('says what is on screen when a step names nothing', async () => {
+    await render(<Settings />);
+    const outcome = await run([{ label: 'Profile > Name', action: 'set', args: ['Ana'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('On screen: "Settings > Profile > Display name".'),
+    });
   });
 
   it('puts back an accordion that always keeps one section open', async () => {

@@ -86,6 +86,12 @@ after `--`. Most entries here describe why one of those gates is shaped the way 
   that opens and closes leaves toasts overlapping or below the window. Built-in animations
   such as `FadeInUp` are not pinned. Run an entrance that needs its own values on an inner
   view with a shared value, as `Toast` does. Gate: `e2e/toasts.spec.ts`.
+- **`getAnimations()` does not see Reanimated on the web.** Symptom: an axe run fails now
+  and then on contrast, measuring a toast at 3.8:1 that settles at well over 4.5:1. Cause:
+  Reanimated writes inline styles each frame, so `waitForAnimations` reports a fade still
+  running as settled. Fix: before measuring, also wait for inline styles to stop changing
+  (`waitForStillStyles` in `e2e/showcase.ts`, which `expectNoAxeViolations` calls). Gate:
+  `e2e/apps/*.spec.ts`.
 - **`as any` on a style prop hides a real bug.** A `Pressable`-backed component's `style`
   may be `(state) => ...`; dropping a caller's function into a style array makes React
   Native silently ignore it. Resolve it inside a state callback instead.

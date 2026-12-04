@@ -32,7 +32,8 @@ export interface AgentStep {
   ref?: string;
   /**
    * The control's label, ignoring case, with its section in front when the label alone
-   * names more than one control: `Sign in > Email`. The section may leave out outer parts.
+   * names more than one control: `Sign in > Email`. The sections given must come in order
+   * but may leave parts out: `Settings > Card name` names `Settings > Billing > Card name`.
    */
   label?: string;
   action: string;
@@ -392,24 +393,43 @@ function describe(ref: string, control: AgentControl): AgentControlSnapshot {
   };
 }
 
-/** Every mounted control, in the order they registered. */
+/**
+ * Every control a person can reach, in the order they registered. When the screen has
+ * closed places a step can open, a last entry of kind `closed` names them in `state.places`,
+ * as a step names what is inside: `Settings > Billing` holds `Settings > Billing > Card name`.
+ */
 export function agentSnapshot(): AgentControlSnapshot[] {
-  return [...controls]
-    .filter(([, control]) => reachable(control))
-    .map(([ref, control]) => describe(ref, control));
+  const reached = [...controls].filter(([, control]) => reachable(control));
+  const listed = reached.map(([ref, control]) => describe(ref, control));
+  const places = reached.flatMap(([, control]) =>
+    control.places && !control.confirm
+      ? control.places.closed().map((place) => placeName(control, place))
+      : []
+  );
+  if (places.length === 0) return listed;
+  return [
+    ...listed,
+    { ref: 'closed', kind: 'closed', label: 'Closed places', actions: [], state: { places } },
+  ];
 }
 
 /**
  * The controls whose label, section, or any of whose items' labels, contains `text`,
- * ignoring case. Cheaper for an agent than a full snapshot on a busy screen.
+ * ignoring case, then the `closed` entry with the closed places whose names contain it.
+ * Cheaper for an agent than a full snapshot on a busy screen.
  */
 export function agentQuery(text: string): AgentControlSnapshot[] {
   const needle = text.toLowerCase();
-  return agentSnapshot().filter((control) =>
-    JSON.stringify([control.section, control.label, control.state.items])
-      .toLowerCase()
-      .includes(needle)
-  );
+  return agentSnapshot().flatMap((control) => {
+    if (control.kind === 'closed') {
+      const places = (control.state.places as string[]).filter((place) =>
+        place.toLowerCase().includes(needle)
+      );
+      return places.length > 0 ? [{ ...control, state: { places } }] : [];
+    }
+    const said = JSON.stringify([control.section, control.label, control.state.items]);
+    return said.toLowerCase().includes(needle) ? [control] : [];
+  });
 }
 
 /** What changed in the snapshot since the last report: controls by ref. */
@@ -532,8 +552,31 @@ function qualified(control: AgentControl): string {
 }
 
 /**
+ * A closed place's name: its owner's, then its own, as `Settings > Billing`. The controls
+ * inside carry it as their section once it opens.
+ */
+function placeName(owner: AgentControl, place: AgentPlace): string {
+  return [qualified(owner), place.label].filter(Boolean).join(IN_SECTION) || place.id;
+}
+
+/**
+ * Up to five controls on screen whose names share a word with `label`, so a step that
+ * names nothing comes back with what it may have meant rather than a second call.
+ */
+function nearby(label: string): string[] {
+  const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  const wanted = new Set(words(label).filter((word) => word.length > 2));
+  if (wanted.size === 0) return [];
+  return [...controls]
+    .filter(([, control]) => control.label && reachable(control))
+    .map(([, control]) => qualified(control))
+    .filter((name) => words(name).some((word) => wanted.has(word)))
+    .slice(0, 5);
+}
+
+/**
  * The controls a step's label names: by the label alone, or, when none has it, by
- * `Section > Label`, where the sections given end the control's own.
+ * `Section > Label`, where the sections given appear in the control's own, in order.
  */
 function byName(label: string): [string, AgentControl][] {
   const wanted = label.toLowerCase();
@@ -545,10 +588,9 @@ function byName(label: string): [string, AgentControl][] {
   return all.filter(([, control]) => {
     if (control.label?.toLowerCase() !== name) return false;
     const path = control.section?.toLowerCase().split(IN_SECTION) ?? [];
-    return (
-      parts.length <= path.length &&
-      parts.every((part, at) => path[path.length - parts.length + at] === part)
-    );
+    let at = 0;
+    for (const part of path) if (part === parts[at]) at += 1;
+    return at === parts.length;
   });
 }
 
@@ -594,9 +636,12 @@ async function findMounted(
     await new Promise((resolve) => setTimeout(resolve, 50));
     found = find(step);
   }
-  if ('error' in found && found.missing && looked) {
-    const places = looked === 1 ? 'closed place' : 'closed places';
-    return { ...found, error: `${found.error} Looked behind ${looked} ${places}.` };
+  if ('error' in found && found.missing && step.label !== undefined) {
+    const places = looked ? ` Looked behind ${looked} closed place${looked === 1 ? '' : 's'}.` : '';
+    const near = nearby(step.label);
+    const hint =
+      near.length > 0 ? ` On screen: ${near.map((name) => `"${name}"`).join(', ')}.` : '';
+    return { ...found, error: `${found.error}${places}${hint}` };
   }
   return found;
 }
@@ -631,6 +676,10 @@ interface Look {
  * place is opened again and stays open. Each opening is a move the guard decides on, as
  * any step is; a place it refuses, a disabled one, or one whose control waits for a person
  * to approve it, stays closed.
+ *
+ * A label with sections in front looks first only in the places those sections name, and
+ * in the rest only when none holds it: opening another tab unmounts the open one, and with
+ * it what an earlier step typed into a field there that keeps its own state.
  */
 async function lookBehind(
   label: string,
@@ -640,8 +689,18 @@ async function lookBehind(
   let looked = 0;
   const until = Date.now() + LOOK_BUDGET_MS;
   const here = () => byName(label).some(([, control]) => reachable(control));
+  const sections = new Set(label.toLowerCase().split(IN_SECTION).slice(0, -1));
+  const named = (place: string) =>
+    place
+      .toLowerCase()
+      .split(IN_SECTION)
+      .some((part) => sections.has(part));
 
-  async function search(path: Look[], seen: ReadonlySet<string>): Promise<void> {
+  async function search(
+    path: Look[],
+    seen: ReadonlySet<string>,
+    only?: (place: string) => boolean
+  ): Promise<void> {
     const owners = [...controls].filter(
       ([ref, control]) => control.places && reachable(control) && !seen.has(ref)
     );
@@ -651,22 +710,22 @@ async function lookBehind(
         if (looked >= MAX_LOOKS || Date.now() >= until || signal?.aborted) return;
         const control = controls.get(ref);
         if (!control?.places || control.confirm) break;
+        if (only && !only(placeName(control, place))) continue;
         const move = control.places.opening(place.id);
         if (!(await allowed(ref, control, move, signal, true))) continue;
         const before = control.read();
         if (!perform(control, move)) continue;
         looked += 1;
         await settle();
-        const name = qualified(control);
         const look: Look = {
           ref,
           kind: control.kind,
-          owner: name,
+          owner: qualified(control),
           id: place.id,
-          name: [name, place.label].filter(Boolean).join(IN_SECTION) || place.id,
+          name: placeName(control, place),
         };
         if (here()) hits.push([...path, look]);
-        else if (path.length + 1 < MAX_DEPTH) await search([...path, look], within);
+        else if (path.length + 1 < MAX_DEPTH) await search([...path, look], within, only);
         await putBack(ref, before);
       }
     }
@@ -674,7 +733,8 @@ async function lookBehind(
 
   looking = true;
   try {
-    await search([], new Set());
+    if (sections.size > 0) await search([], new Set(), named);
+    if (hits.length === 0) await search([], new Set());
   } finally {
     looking = false;
     if (missed) {
@@ -684,7 +744,8 @@ async function lookBehind(
   }
   if (signal?.aborted) return { error: CANCELLED };
   if (hits.length > 1) {
-    const places = hits.map((path) => `"${path.map((look) => look.name).join(IN_SECTION)}"`);
+    // The innermost place's name holds the outer ones: `Settings > Billing > Billing help > Invoices`.
+    const places = hits.map((path) => `"${path[path.length - 1]!.name}"`);
     return {
       error: `"${label}" is behind ${hits.length} closed places: ${places.join(', ')}. Open one first.`,
     };

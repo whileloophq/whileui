@@ -1082,14 +1082,21 @@ import { AgentSection } from '@thewhileloop/whileui';
 
 Name a section after the heading a person sees over it. `SectionedList` names each run of
 rows after its heading, and `ListItem` names the control in its `action` slot after the
-row's `title`, so `Ama Mensah > Mute` reaches one row's button. An overlay starts its
-sections afresh: it is a window of its own.
+row's `title`, so `Ama Mensah > Mute` reaches one row's button. A tab's panel, an accordion
+section and a collapsible's content are sections too, named after their group and trigger:
+the `Card name` field in a `Tabs` labelled `Settings` is `Settings > Billing > Card name`.
+A name known only after mount takes a function as `label`, read each time an agent asks;
+keep it stable with `useCallback`. An overlay starts its sections afresh: it is a window of
+its own.
 
 It answers three calls. `snapshot()` lists every reachable control with a `ref`, its
-`label`, its `section`, its `state` and the `actions` it accepts. `query(text)` returns the
-controls whose label, section or item labels contain `text`. `act(steps)` runs `{ ref | label, action, args }`
-steps in order, each after the previous one has rendered, so one call can open a screen,
-fill the fields it mounts and save:
+`label`, its `section`, its `state` and the `actions` it accepts. When the screen has
+closed tabs, accordion sections or collapsibles, its last entry, of kind `closed`, names
+them in `state.places`, so an agent can plan steps for what it cannot see yet.
+`query(text)` returns the controls whose label, section or item labels contain `text`, and
+the closed places whose names do. `act(steps)` runs `{ ref | label, action, args }` steps in
+order, each after the previous one has rendered, so one call can open a screen, fill the
+fields it mounts and save:
 
 ```json
 [
@@ -1213,8 +1220,11 @@ waits for a save to land, or follows a person's edits, without polling. A contro
 changes while out of reach is not reported; reaching it or leaving reach is. Nothing is
 watched while nothing subscribes.
 
-A step named by a label that no control on screen has looks behind the screen's closed
-places, as find in page does: the closed tabs of a `Tabs`, the closed sections of an
+A step that names a closed place in front of its label, as `Settings > Billing > Card name`
+or just `Billing > Card name`, opens that place; one whose label names nothing on screen
+looks for it. A step that still names nothing fails with up to five names on screen that
+share a word with it, so the agent can fix that one step without another snapshot. The
+search looks behind the screen's closed places, as find in page does: the closed tabs of a `Tabs`, the closed sections of an
 `Accordion`, a closed `Collapsible`, and one level inside each, at most 24 places or 3
 seconds. It waits for the screen to stay still a moment first, so it never searches a
 screen still mounting; an `expect` step never looks, as it only reads. Each place it opens
@@ -1239,6 +1249,11 @@ A look has limits to design around:
   another client, sees the place it has open.
 - A place that cannot close again, such as the open section of an `Accordion` with
   `collapsible={false}` when none was open before, stays open.
+- Opening another tab unmounts the open one for a moment, as a person switching tabs does,
+  and a field there that keeps its own state loses what was typed. A step that names its
+  place, as `Show fees > Fee note`, looks only in places with those names first, so it
+  leaves the rest alone; keep a form's values in its owner's state when an agent fills it
+  across tabs.
 
 `read()` returns the text a person can see: the open overlay's when one is open,
 otherwise the screen's, grouped by section in the order each section first appears, top to

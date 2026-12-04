@@ -52,3 +52,35 @@ export async function waitForAnimations(page: Page) {
     { timeout: 5_000 }
   );
 }
+
+/**
+ * Waits until no inline style has changed for 150 ms. Reanimated moves things by writing
+ * inline styles each frame, which `getAnimations` does not see, so a toast still fading in
+ * passes `waitForAnimations` and reads as low contrast. Gives up after 3 s, so a loop that
+ * never ends, such as a spinner, only delays the check.
+ */
+export async function waitForStillStyles(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let quiet: ReturnType<typeof setTimeout>;
+        const observer = new MutationObserver(() => {
+          clearTimeout(quiet);
+          quiet = setTimeout(done, 150);
+        });
+        const cap = setTimeout(done, 3_000);
+        function done() {
+          observer.disconnect();
+          clearTimeout(cap);
+          clearTimeout(quiet);
+          resolve();
+        }
+        observer.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['style'],
+          subtree: true,
+        });
+        quiet = setTimeout(done, 150);
+      })
+  );
+}

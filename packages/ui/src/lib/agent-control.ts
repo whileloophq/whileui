@@ -7,7 +7,9 @@ import {
   createElement,
   Fragment,
   isValidElement,
+  useCallback,
   useContext,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -93,27 +95,42 @@ export function AgentHidden({ children, hidden = true }: AgentHiddenProps) {
   return createElement(AgentHiddenContext.Provider, { value: outer || hidden }, children);
 }
 
-const AgentSectionContext = createContext<string | undefined>(undefined);
+// The section path where a control or text sits, read when an agent asks: a part's name
+// may only be known after mount, as a tab panel's is once its trigger has rendered.
+type SectionPath = () => string | undefined;
+const AgentSectionContext = createContext<SectionPath | undefined>(undefined);
 
 /** Starts a new section path, as an overlay does: its controls are in a window of their own. */
 export const AgentSectionRoot = ({ children }: { children: React.ReactNode }) =>
   createElement(AgentSectionContext.Provider, { value: undefined }, children);
 
 export interface AgentSectionProps {
-  /** The part's name, as its heading shows it: `Sign in`, `Notifications`. */
-  label: string | undefined;
+  /**
+   * The part's name, as its heading shows it: `Sign in`, `Notifications`. A function when
+   * the name is only known after mount, read each time an agent asks; keep it stable with
+   * `useCallback`, as a new one re-registers every control inside.
+   */
+  label: string | (() => string | undefined) | undefined;
   children: React.ReactNode;
 }
 
 /**
  * Names a part of the screen for agents, as a heading names it for a reader. The controls
- * inside carry it as their `section`, so a step tells two `Email` fields apart as
+ * and text inside carry it as their `section`, so a step tells two `Email` fields apart as
  * `Sign in > Email` and `Create an account > Email`. Sections nest; one without a label
- * adds nothing. `SectionedList` headings and `ListItem` rows name theirs already.
+ * adds nothing. `SectionedList` headings, `ListItem` rows, tab panels, accordion sections
+ * and collapsibles name theirs already.
  */
 export function AgentSection({ label, children }: AgentSectionProps) {
   const outer = useContext(AgentSectionContext);
-  const path = label ? (outer ? `${outer} > ${label}` : label) : outer;
+  const path = useMemo<SectionPath>(
+    () => () => {
+      const own = typeof label === 'function' ? label() : label;
+      const before = outer?.();
+      return own ? (before ? `${before} > ${own}` : own) : before;
+    },
+    [label, outer]
+  );
   return createElement(AgentSectionContext.Provider, { value: path }, children);
 }
 
@@ -151,7 +168,9 @@ export function useAgentControl(option: AgentControlOptions | null): void {
     return registerAgentControl({
       kind,
       layer,
-      section,
+      get section() {
+        return section?.();
+      },
       ambient,
       reselect,
       get label() {
@@ -226,7 +245,15 @@ function useRegisteredText(words: string | undefined, heading: boolean, off: boo
     () =>
       silent
         ? undefined
-        : registerAgentText({ text: () => latest.current, order, layer, section, heading }),
+        : registerAgentText({
+            text: () => latest.current,
+            order,
+            layer,
+            get section() {
+              return section?.();
+            },
+            heading,
+          }),
     [heading, layer, order, section, silent]
   );
 }
@@ -440,6 +467,8 @@ export interface AgentChoice {
 
 interface AgentChoiceList {
   add: (choice: AgentChoice) => () => void;
+  /** The name of the part a choice opens, as a step names it: `Settings > Billing`. */
+  placeName: (id: string) => string | undefined;
 }
 
 const AgentChoicesContext = createContext<AgentChoiceList | null>(null);
@@ -451,6 +480,17 @@ export const AgentChoicesProvider = AgentChoicesContext.Provider;
 export function useAgentChoice({ id, label, disabled }: AgentChoice): void {
   const list = useContext(AgentChoicesContext);
   useEffect(() => list?.add({ id, label, disabled }), [list, id, label, disabled]);
+}
+
+/**
+ * Names the part of the screen a choice opens, a tab's panel or an accordion section, after
+ * its group and its item: the controls inside are `Settings > Billing > Card name`, as a
+ * step that opens the closed place names them.
+ */
+export function AgentChoiceSection({ id, children }: { id: string; children: React.ReactNode }) {
+  const list = useContext(AgentChoicesContext);
+  const label = useCallback(() => list?.placeName(id), [list, id]);
+  return createElement(AgentSection, { label, children });
 }
 
 export interface AgentChoiceGroupOptions {
@@ -495,12 +535,22 @@ export function useAgentChoiceGroup({
   opensInPlace = false,
 }: AgentChoiceGroupOptions): AgentChoiceList {
   const [mounted] = useState(() => new Set<AgentChoice>());
+  const named = useRef({ label, choices });
+  useLayoutEffect(() => {
+    named.current = { label, choices };
+  });
   const [list] = useState<AgentChoiceList>(() => ({
     add: (choice) => {
       mounted.add(choice);
       return () => {
         mounted.delete(choice);
       };
+    },
+    placeName: (id) => {
+      const listed = named.current.choices ?? [...mounted];
+      const item = listed.find((choice) => choice.id === id)?.label;
+      const group = named.current.label?.();
+      return [group, item].filter(Boolean).join(' > ') || undefined;
     },
   }));
   const all = () => choices ?? [...mounted];

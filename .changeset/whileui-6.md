@@ -212,6 +212,16 @@ type error, so read the whole list before upgrading.
     for the opening that stays. An `expect` step never looks. Several places holding the
     control fail the step, naming each. `useDisclosure` takes `inPlace` for a caller-drawn
     disclosure to take part.
+  - Tab panels, accordion sections and collapsible content are sections named after their
+    group and trigger, so a step can name what a closed place holds, `Settings > Billing >
+Card name` or `Billing > Card name`, and an agent can write a whole task as one `act`.
+    The snapshot ends with an entry of kind `closed` naming the closed places, `query`
+    matches them, and a step that names nothing lists the names on screen that share a
+    word with it. `AgentSection` takes a function as `label` for a name known after mount.
+    The sections in a step now come in order but may skip parts, `Settings > Card name`,
+    so a step written for the shorter paths still matches the longer `section` the
+    controls inside those parts carry. A step that names its place looks only there first,
+    leaving other tabs, and what was typed in them, alone.
   - `read()` (`agentRead`, `bun run agent read`, and a fourth tool in `agentTools`) returns
     the text a person can see as `sections`, each a `section` and its `lines`, top to
     bottom, headings marked. It stops at the first line past about a thousand words and

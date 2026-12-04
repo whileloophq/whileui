@@ -1,12 +1,4 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -15,7 +7,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { agentNameOf } from '../../lib/agent-control';
+import { AgentSection, agentNameOf } from '../../lib/agent-control';
 import { useDisclosure } from '../../behavior/disclosure';
 import { cn } from '../../lib/cn';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
@@ -35,7 +27,23 @@ const CollapsibleContext = createContext<CollapsibleContextValue>({
 
 // The trigger's words, which name the disclosure for agents; a ref, so naming it
 // re-renders nothing. Not part of `useCollapsible`.
-const CollapsibleNameContext = createContext<RefObject<string | undefined> | null>(null);
+// The trigger's name, set once it renders: the disclosure is called by it, and the
+// content is the section a step names after it.
+interface TriggerName {
+  get: () => string | undefined;
+  set: (name: string | undefined) => void;
+}
+const CollapsibleNameContext = createContext<TriggerName | null>(null);
+
+function createTriggerName(): TriggerName {
+  let name: string | undefined;
+  return {
+    get: () => name,
+    set: (next) => {
+      name = next;
+    },
+  };
+}
 
 export function useCollapsible() {
   return useContext(CollapsibleContext);
@@ -73,13 +81,13 @@ function Collapsible({
   children,
   ...props
 }: CollapsibleProps) {
-  const triggerName = useRef<string | undefined>(undefined);
+  const [triggerName] = useState(createTriggerName);
   const disclosure = useDisclosure({
     open: controlledOpen,
     defaultOpen,
     onOpenChange,
     disabled,
-    label: () => triggerName.current,
+    label: triggerName.get,
     inPlace: true,
   });
   const { open: isOpen, toggle } = disclosure;
@@ -104,11 +112,11 @@ function CollapsibleTrigger({
   ...props
 }: CollapsibleTriggerProps) {
   const { isOpen, toggle, disabled } = useContext(CollapsibleContext);
-  const triggerNameRef = useContext(CollapsibleNameContext);
+  const triggerName = useContext(CollapsibleNameContext);
   const name = agentNameOf({ ...props, children });
   useEffect(() => {
-    if (triggerNameRef) triggerNameRef.current = name;
-  }, [name, triggerNameRef]);
+    triggerName?.set(name);
+  }, [name, triggerName]);
 
   const handlePress = (e: GestureResponderEvent) => {
     onPress?.(e);
@@ -152,6 +160,7 @@ function CollapsibleContent({
   ...props
 }: CollapsibleContentProps) {
   const { isOpen } = useContext(CollapsibleContext);
+  const triggerName = useContext(CollapsibleNameContext);
   const opacity = useSharedValue(isOpen ? 1 : 0);
   // Mounted but closed content leaves the layout once its fade ends, and comes back in the
   // render that opens it, so the fade in has something to show.
@@ -197,7 +206,8 @@ function CollapsibleContent({
       // The collapse goes after the caller's style: a closed panel must not show again.
       style={[animatedStyle, style, !isOpen && collapsed ? collapsedStyle : null]}
     >
-      {children}
+      {/* Named after its trigger, as a step that opens it names it: `Show fees > Fee note`. */}
+      <AgentSection label={triggerName?.get}>{children}</AgentSection>
     </Animated.View>
   );
 }

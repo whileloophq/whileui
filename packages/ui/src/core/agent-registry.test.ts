@@ -247,11 +247,18 @@ describe('sections', () => {
         { label: 'Sign in > Email', action: 'expect', args: [{ value: 'a@b.co' }] },
       ]);
       expect(done.ok).toBe(true);
-      // A section that is not the end of the control's own does not name it.
+      // Sections may skip parts, so an outer one alone still names both.
       const wrong = await agentAct([{ label: 'Auth > Email', action: 'set', args: ['x'] }]);
       expect(wrong.results[0]).toMatchObject({
         ok: false,
-        error: 'No control is labelled "Auth > Email".',
+        error: expect.stringMatching(/^"Auth > Email" names 2 controls: /),
+      });
+      // A name that matches nothing says what is on screen, so one more call fixes it.
+      const none = await agentAct([{ label: 'Sign up > Email', action: 'set', args: ['x'] }]);
+      expect(none.results[0]).toMatchObject({
+        ok: false,
+        error:
+          'No control is labelled "Sign up > Email". On screen: "Auth > Sign in > Email", "Auth > Create an account > Email".',
       });
       expect(agentQuery('create an').map(({ section }) => section)).toEqual([
         'Auth > Create an account',

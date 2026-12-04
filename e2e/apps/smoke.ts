@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { waitForAnimations } from '../showcase';
+import { waitForAnimations, waitForStillStyles } from '../showcase';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -25,6 +25,7 @@ export async function openApp(page: Page, url: string, firstScreen: (page: Page)
 export async function expectNoAxeViolations(page: Page) {
   // An entrance still fading in reads as low contrast; measure the settled screen.
   await waitForAnimations(page);
+  await waitForStillStyles(page);
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   const summary = violations.map((v) => `${v.id}(${v.nodes.length}) ${v.help}`).join('\n  ');
   expect(violations, `axe violations:\n  ${summary}`).toEqual([]);

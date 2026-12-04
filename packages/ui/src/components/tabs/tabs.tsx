@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { Platform, StyleSheet, type ViewProps } from 'react-native';
 import * as TabsPrimitive from '@rn-primitives/tabs';
 import {
+  AgentChoiceSection,
   AgentChoicesProvider,
   agentNameOf,
   useAgentChoice,
@@ -245,7 +246,7 @@ function TabsTriggerText({ className, style, ...props }: TabsTriggerTextProps) {
 function TabsContent({ value: tabValue, className, children, ...props }: TabsContentProps) {
   return (
     <TabsPrimitive.Content value={tabValue} className={cn('mt-2', className)} {...props}>
-      {children}
+      <AgentChoiceSection id={tabValue}>{children}</AgentChoiceSection>
     </TabsPrimitive.Content>
   );
 }
