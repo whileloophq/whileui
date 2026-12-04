@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { fireEvent, render, screen } from '../../test/render';
 import { runAgent } from '../../test/agent';
 import { agentQuery } from '../../core/agent-registry';
+import { MotionProvider } from '../../lib/motion-policy';
 import { RangeSlider, Slider } from './slider';
 
 const thumb = (name: string) => screen.getByLabelText(name);
@@ -68,7 +69,7 @@ describe('Slider', () => {
     expect(thumb('Locked').props['aria-disabled']).toBe(true);
   });
 
-  it('is set by an agent to a value on its grid, and refuses one off it', async () => {
+  it('rounds an agent’s value to its step, as a drag does, and refuses one out of range', async () => {
     const onValueCommit = jest.fn();
     await render(<Slider label="Tip" min={0} max={30} step={5} onValueCommit={onValueCommit} />);
     expect(agentQuery('tip')[0]).toMatchObject({
@@ -77,12 +78,48 @@ describe('Slider', () => {
       state: { value: 0, min: 0, max: 30, step: 5 },
     });
     expect(
-      (await runAgent([{ label: 'Tip', action: 'set', args: [12] }])).results[0]
-    ).toMatchObject({ ok: false, error: '"Tip" takes a value from 0 to 30 in steps of 5.' });
-    expect((await runAgent([{ label: 'Tip', action: 'set', args: [40] }])).ok).toBe(false);
-    expect((await runAgent([{ label: 'Tip', action: 'set', args: [15] }])).ok).toBe(true);
+      (await runAgent([{ label: 'Tip', action: 'set', args: [40] }])).results[0]
+    ).toMatchObject({
+      ok: false,
+      error: '"Tip" takes a value from 0 to 30, rounded to steps of 5.',
+    });
+    // The result says where it landed.
+    expect(
+      (await runAgent([{ label: 'Tip', action: 'set', args: [13] }])).results[0]
+    ).toMatchObject({ ok: true, state: { value: 15 } });
     expect(onValueCommit).toHaveBeenCalledWith(15);
     expect(thumb('Tip').props['aria-valuenow']).toBe(15);
+    // A value that rounds to where it is says so, rather than that nothing happened.
+    expect(
+      (await runAgent([{ label: 'Tip', action: 'set', args: [16] }])).results[0]
+    ).toMatchObject({ ok: false, error: '"Tip" rounds 16 to steps of 5: 15, as it is now.' });
+  });
+
+  describe('with motion on', () => {
+    // The module the slider calls into: `import * as` would give this file a copy of it.
+    const reanimated =
+      jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated');
+    let withTiming: jest.SpiedFunction<typeof reanimated.withTiming>;
+    beforeEach(() => {
+      withTiming = jest.spyOn(reanimated, 'withTiming');
+    });
+    afterEach(() => withTiming.mockRestore());
+    // The test wrapper turns motion off so other suites are deterministic; turn it on here.
+    const moving = (slider: ReactElement) => <MotionProvider mode="full">{slider}</MotionProvider>;
+
+    it('glides to the value an agent set', async () => {
+      await render(moving(<Slider label="Tip" defaultValue={0} max={30} step={5} />));
+      expect((await runAgent([{ label: 'Tip', action: 'set', args: [15] }])).ok).toBe(true);
+      expect(withTiming).toHaveBeenCalledTimes(1);
+    });
+
+    it('jumps to a value the app sets after it refused an agent’s', async () => {
+      const { rerender } = await render(moving(<Slider label="Tip" value={0} max={30} step={5} />));
+      expect((await runAgent([{ label: 'Tip', action: 'set', args: [15] }])).ok).toBe(false);
+      await rerender(moving(<Slider label="Tip" value={10} max={30} step={5} />));
+      expect(thumb('Tip').props['aria-valuenow']).toBe(10);
+      expect(withTiming).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -103,7 +140,7 @@ describe('RangeSlider', () => {
       (await runAgent([{ label: 'Hours', action: 'set', args: [18, 9] }])).results[0]
     ).toMatchObject({
       ok: false,
-      error: '"Hours" takes 2 values from 6 to 22 in steps of 1, lowest first.',
+      error: '"Hours" takes 2 values from 6 to 22, rounded to steps of 1, lowest first.',
     });
     await runAgent([{ label: 'Hours', action: 'set', args: [9, 18] }]);
     expect(onValueCommit).toHaveBeenCalledWith([9, 18]);

@@ -22,6 +22,8 @@ export interface AgentControlSnapshot {
   state: Record<string, unknown>;
   /** What a person must approve before an agent acts on it, such as `Delete account`. */
   confirm?: string;
+  /** Set when its state moves on its own, as a playhead's does; see `AgentControl.live`. */
+  live?: true;
 }
 
 /**
@@ -126,6 +128,11 @@ export interface AgentControl {
   reselect?: boolean;
   /** The parts of the screen it opens in place; see `AgentPlaces`. */
   places?: AgentPlaces;
+  /**
+   * Its state moves on its own, many times a second, as a playhead or a timer does.
+   * Subscribers hear of its changes at most twice a second, not every frame.
+   */
+  live?: boolean;
 }
 
 const controls = new Map<string, AgentControl>();
@@ -390,6 +397,7 @@ function describe(ref: string, control: AgentControl): AgentControlSnapshot {
     actions: Object.keys(control.actions),
     state: control.read(),
     ...(confirm ? { confirm } : null),
+    ...(control.live ? { live: true as const } : null),
   };
 }
 
@@ -445,6 +453,11 @@ export interface AgentChange {
 const watchers = new Set<(change: AgentChange) => void>();
 let reported = new Map<string, string>();
 let pending = false;
+/** The least time between two reports of one live control's changes. */
+const LIVE_MS = 500;
+// When each live control's change was last reported, and the report waiting for the next.
+const liveReportedAt = new Map<string, number>();
+let liveDue: ReturnType<typeof setTimeout> | undefined;
 // True while a step looks behind closed places: what opens and shuts again is no change a
 // subscriber should hear of. A report due meanwhile waits for the look to end.
 let looking = false;
@@ -462,17 +475,38 @@ function report(): void {
     return;
   }
   const now = current();
+  const at = Date.now();
   const change: AgentChange = { added: [], changed: [], removed: [] };
   const next = new Map<string, string>();
+  let wait = Infinity;
   for (const [ref, control] of now) {
     const seen = JSON.stringify(control);
-    next.set(ref, seen);
     const before = reported.get(ref);
+    // A live control changing again too soon keeps its last report; a later one sends it.
+    const early = control.live ? (liveReportedAt.get(ref) ?? 0) + LIVE_MS - at : 0;
+    if (before !== undefined && before !== seen && early > 0) {
+      next.set(ref, before);
+      wait = Math.min(wait, early);
+      continue;
+    }
+    next.set(ref, seen);
+    if (before === seen) continue;
+    if (control.live) liveReportedAt.set(ref, at);
     if (before === undefined) change.added.push(control);
-    else if (before !== seen) change.changed.push(control);
+    else change.changed.push(control);
   }
-  for (const ref of reported.keys()) if (!now.has(ref)) change.removed.push(ref);
+  for (const ref of reported.keys()) {
+    if (now.has(ref)) continue;
+    change.removed.push(ref);
+    liveReportedAt.delete(ref);
+  }
   reported = next;
+  if (wait < Infinity && liveDue === undefined) {
+    liveDue = setTimeout(() => {
+      liveDue = undefined;
+      noteAgentChange();
+    }, wait);
+  }
   if (change.added.length || change.changed.length || change.removed.length) {
     watchers.forEach((watcher) => watcher(change));
   }
@@ -497,6 +531,7 @@ export function noteAgentChange(): void {
 export function agentSubscribe(listener: (change: AgentChange) => void): () => void {
   if (watchers.size === 0) {
     reported = new Map([...current()].map(([ref, control]) => [ref, JSON.stringify(control)]));
+    liveReportedAt.clear();
   }
   watchers.add(listener);
   return () => {

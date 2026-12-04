@@ -222,6 +222,13 @@ Card name` or `Billing > Card name`, and an agent can write a whole task as one 
     so a step written for the shorter paths still matches the longer `section` the
     controls inside those parts carry. A step that names its place looks only there first,
     leaving other tabs, and what was typed in them, alone.
+  - An agent's `set` on a `Slider`, `RangeSlider` or `useSlider` rounds to `step`, as a drag
+    does, where it used to refuse a value off the grid, and the thumb glides there unless
+    the motion policy turns animation off. A value that rounds to the current one fails,
+    saying so. Its refusal now reads "rounded to steps of", so a test matching the old
+    wording needs updating.
+  - `useAgentControl` takes `live` for state that moves on its own, as a playhead does:
+    subscribers hear of it at most twice a second, and the snapshot marks it `live`.
   - `read()` (`agentRead`, `bun run agent read`, and a fourth tool in `agentTools`) returns
     the text a person can see as `sections`, each a `section` and its `lines`, top to
     bottom, headings marked. It stops at the first line past about a thousand words and

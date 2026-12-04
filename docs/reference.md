@@ -1220,6 +1220,11 @@ waits for a save to land, or follows a person's edits, without polling. A contro
 changes while out of reach is not reported; reaching it or leaving reach is. Nothing is
 watched while nothing subscribes.
 
+A control whose state moves on its own, many times a second, as a playhead, a timer or an
+upload's progress does, passes `live: true` to `useAgentControl`. Subscribers then hear of
+its changes at most twice a second, always ending on the latest, and the snapshot marks it
+`live`, so an agent reads it rather than waits for it to hold a value.
+
 A step that names a closed place in front of its label, as `Settings > Billing > Card name`
 or just `Billing > Card name`, opens that place; one whose label names nothing on screen
 looks for it. A step that still names nothing fails with up to five names on screen that
@@ -2178,6 +2183,11 @@ Page Up and Page Down a tenth, Home and End to the ends. A screen reader adjusts
 swipes, and hears `formatValue`'s words. A vertical swipe across it still scrolls the
 screen. If `onValueChange` clamps the value, the thumb settles at the clamped value on
 release. `label` is required: a slider has no words of its own.
+
+An agent's `set` rounds to `step`, as a drag does, refuses a value outside `min` and `max`,
+and calls `onValueChange` and `onValueCommit` once with the new value. The thumb glides
+there rather than jumping, so a person sees what changed, unless the motion policy turns
+animation off. A value that rounds to where the thumb already is fails, saying so.
 
 ```tsx
 import { RangeSlider, Slider } from '@thewhileloop/whileui';

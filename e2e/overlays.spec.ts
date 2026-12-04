@@ -192,15 +192,31 @@ test.describe('Picker sheets', () => {
     await minute.hover();
     await page.mouse.wheel(0, rows * 44);
 
-    const expected = String(before + rows).padStart(2, '0');
-    await expect(minute).toHaveAttribute('aria-valuetext', expected);
-    // CSS snapping left the row centred under the band, not between two rows.
+    // How far one turn carries the wheel is the browser's: WebKit's snap takes it a row past
+    // where the turn stopped. What has to hold is that the value is the row the band rests on.
     const wheel = minute.locator('[aria-hidden="true"]').first();
-    await expect
-      .poll(() =>
-        wheel.evaluate((node) => Math.abs(node.scrollTop - Math.round(node.scrollTop / 44) * 44))
-      )
-      .toBeLessThan(1);
+    const rest = await wheel.evaluate(
+      (node) =>
+        new Promise<number>((resolve) => {
+          let quiet = setTimeout(done, 300);
+          const moved = () => {
+            clearTimeout(quiet);
+            quiet = setTimeout(done, 300);
+          };
+          node.addEventListener('scroll', moved);
+          function done() {
+            node.removeEventListener('scroll', moved);
+            resolve(node.scrollTop / 44);
+          }
+        })
+    );
+    // CSS snapping left a row centred under the band, not between two rows.
+    expect(Math.abs(rest - Math.round(rest))).toBeLessThan(1 / 44);
+    const row = Math.round(rest);
+    expect((row - before) * Math.sign(rows)).toBeGreaterThanOrEqual(Math.abs(rows));
+
+    const expected = String(row).padStart(2, '0');
+    await expect(minute).toHaveAttribute('aria-valuetext', expected);
 
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByText(new RegExp(`^\\d{2}:${expected}$`))).toBeVisible();

@@ -282,6 +282,9 @@ describe('sections', () => {
 
 describe('agentSubscribe', () => {
   const frame = () => new Promise((resolve) => setTimeout(resolve, 20));
+  // Half a second between a live control's reports, less the millisecond a timer may fire
+  // early by.
+  const LIVE_GAP = 490;
 
   it('reports what came within reach, what changed and what left, once per frame', async () => {
     const changes: { added: string[]; changed: string[]; removed: string[] }[] = [];
@@ -325,6 +328,43 @@ describe('agentSubscribe', () => {
     await frame();
     // Nothing is reported once unsubscribed.
     expect(changes.at(-1)!.removed).toEqual([]);
+  });
+
+  it('reports a live control at most twice a second, and its latest state', async () => {
+    let position = 0;
+    const unregister = registerAgentControl({
+      kind: 'playhead',
+      label: 'Playhead',
+      live: true,
+      read: () => ({ value: position }),
+      actions: {},
+    });
+    const heard: { value: unknown; at: number }[] = [];
+    const stop = agentSubscribe((change) =>
+      change.changed.forEach((control) =>
+        heard.push({ value: control.state.value, at: Date.now() })
+      )
+    );
+    try {
+      expect(agentSnapshot()[0]).toMatchObject({ label: 'Playhead', live: true });
+      // Every frame moves it: the first change is reported at once, the rest wait their turn.
+      for (let frames = 0; frames < 10; frames += 1) {
+        position += 1;
+        noteAgentChange();
+        await frame();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(heard[0]!.value).toBe(1);
+      // Load only stretches the gaps, so this holds on a slow machine too.
+      heard.slice(1).forEach((report, index) => {
+        expect(report.at - heard[index]!.at).toBeGreaterThanOrEqual(LIVE_GAP);
+      });
+      // Once the half second is up, the latest state follows.
+      expect(heard.at(-1)!.value).toBe(10);
+    } finally {
+      stop();
+      unregister();
+    }
   });
 });
 

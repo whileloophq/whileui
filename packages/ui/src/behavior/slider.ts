@@ -6,9 +6,10 @@ import {
   useTapGesture,
   type ComposedGesture,
 } from 'react-native-gesture-handler';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useAgentControl } from '../lib/agent-control';
+import { useMotionPolicy } from '../lib/motion-policy';
 
 export interface UseSliderProps {
   /** Every thumb's value, supplied by the caller: one for a slider, two for a range. */
@@ -85,7 +86,8 @@ const KEY_STEPS: Record<string, number> = {
  * Slider behavior, one thumb or a range: spread `getThumbProps(i)` on each thumb, put
  * `trackGesture` and `onTrackLayout` on the track, and draw everything from `fractions`.
  * It supplies dragging and tapping, keys on the web, the adjustable role for screen
- * readers, and the agent registration.
+ * readers, and the agent registration. An agent's value is rounded to the step, as a drag
+ * rounds it, and its thumb glides there, so a person sees what changed.
  */
 export function useSlider({
   value,
@@ -121,6 +123,10 @@ export function useSlider({
   const fractions = useSharedValue(values.map(toFraction));
   const dragging = useSharedValue(-1);
   const moved = useSharedValue(false);
+  const motion = useMotionPolicy();
+  // The values an agent's step asked for, which glide in rather than jump, as a hand moves
+  // a thumb. Any other change of value jumps.
+  const glideTo = useRef<string | undefined>(undefined);
 
   // Handlers run after the render that made them; they read the latest values here.
   const latest = useRef({ values, value, onValueChange, onValueCommit });
@@ -134,12 +140,24 @@ export function useSlider({
   const key = values.join(',');
   const [releases, setReleases] = useState(0);
   useEffect(() => {
-    if (dragging.get() === -1) fractions.set(key.split(',').map((v) => toFraction(Number(v))));
+    const gliding = glideTo.current === key && motion.animationsEnabled && !motion.reduceMotion;
+    glideTo.current = undefined;
+    if (dragging.get() !== -1) return;
+    const target = key.split(',').map((v) => toFraction(Number(v)));
+    fractions.set(
+      gliding
+        ? withTiming(target, {
+            duration: motion.durations.normal,
+            easing: Easing.out(Easing.cubic),
+          })
+        : target
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the values
   }, [key, releases]);
 
-  /** Moves thumb `index` to `next`, kept between its neighbours. */
+  /** Moves thumb `index` to `next`, kept between its neighbours, as a person moves it. */
   function place(index: number, next: number, commit: boolean) {
+    glideTo.current = undefined;
     const current = latest.current;
     const lower = index > 0 ? current.values[index - 1]! : min;
     const upper = index < current.values.length - 1 ? current.values[index + 1]! : max;
@@ -245,16 +263,26 @@ export function useSlider({
       set: (...args) => {
         const takes =
           values.length === 1
-            ? `a value from ${min} to ${max} in steps of ${step}`
-            : `${values.length} values from ${min} to ${max} in steps of ${step}, lowest first`;
+            ? `a value from ${min} to ${max}, rounded to steps of ${step}`
+            : `${values.length} values from ${min} to ${max}, rounded to steps of ${step}, lowest first`;
         if (disabled) throw new Error(`"${label}" is disabled.`);
-        const next = args.map(Number);
-        const fits = (input: number) =>
-          Number.isFinite(input) && input >= min && input <= max && snap(input) === input;
-        const ordered = next.every((input, index) => index === 0 || input >= next[index - 1]!);
-        if (next.length !== values.length || !next.every(fits) || !ordered) {
+        const asked = args.map(Number);
+        const fits = (input: number) => Number.isFinite(input) && input >= min && input <= max;
+        if (asked.length !== values.length || !asked.every(fits)) {
           throw new Error(`"${label}" takes ${takes}.`);
         }
+        // Rounded to the step, as a drag rounds it, then checked for order.
+        const next = asked.map(snap);
+        if (!next.every((input, index) => index === 0 || input >= next[index - 1]!)) {
+          throw new Error(`"${label}" takes ${takes}.`);
+        }
+        const to = next.join(',');
+        if (to === key && asked.join(',') !== to) {
+          throw new Error(
+            `"${label}" rounds ${asked.join(', ')} to steps of ${step}: ${next.join(', ')}, as it is now.`
+          );
+        }
+        glideTo.current = to;
         latest.current = { ...latest.current, values: next };
         if (value === undefined) setInternal(next);
         onValueChange?.(next);

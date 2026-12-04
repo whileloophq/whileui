@@ -64,6 +64,12 @@ export interface AgentControlOptions {
    * where it is: never navigation, an overlay, or a choice that changes data.
    */
   places?: AgentPlaces;
+  /**
+   * The state moves on its own, many times a second, as a playhead, a timer or an upload's
+   * progress does. Subscribers then hear of it at most twice a second, and the snapshot
+   * marks it `live`, so an agent reads it rather than waits for it. @default false
+   */
+  live?: boolean;
 }
 
 /**
@@ -156,6 +162,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
   const kind = control?.kind;
   const ambient = control?.ambient ?? false;
   const reselect = control?.reselect ?? false;
+  const live = control?.live ?? false;
   const opens = control?.places !== undefined;
   const names = control ? Object.keys(control.actions).join(' ') : '';
 
@@ -173,6 +180,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
       },
       ambient,
       reselect,
+      live,
       get label() {
         const label = latest.current?.label;
         return typeof label === 'function' ? label() : label;
@@ -196,7 +204,7 @@ export function useAgentControl(option: AgentControlOptions | null): void {
           .map((name) => [name, (...args: unknown[]) => current().actions[name]?.(...args)])
       ),
     });
-  }, [ambient, kind, layer, names, opens, reselect, section]);
+  }, [ambient, kind, layer, live, names, opens, reselect, section]);
 }
 
 // Inside a text that has already told agents its words, which include this one's.

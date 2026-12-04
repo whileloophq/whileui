@@ -76,3 +76,54 @@ test('an agent sets a slider and a range by label', async ({ page }) => {
   await expect(page.getByText('Within 12 km')).toBeVisible();
   await expect(page.getByText('$10 – $45')).toBeVisible();
 });
+
+/**
+ * Sets Distance through the agent bridge while recording the thumb's left edge every
+ * frame for half a second, and returns where it started, ended and passed through.
+ */
+async function agentMoves(page: Page, to: number) {
+  return page.evaluate(async (value) => {
+    const thumb = document.querySelector('[role="slider"][aria-label="Distance"]')!;
+    const left = () => Math.round(thumb.getBoundingClientRect().left);
+    const seen: number[] = [left()];
+    const until = performance.now() + 500;
+    const recording = new Promise<void>((resolve) => {
+      const sample = () => {
+        seen.push(left());
+        if (performance.now() < until) requestAnimationFrame(sample);
+        else resolve();
+      };
+      requestAnimationFrame(sample);
+    });
+    const agent = (
+      window as unknown as { __agent: { act: (steps: unknown[]) => Promise<{ ok: boolean }> } }
+    ).__agent;
+    const { ok } = await agent.act([{ label: 'Distance', action: 'set', args: [value] }]);
+    await recording;
+    return {
+      ok,
+      start: seen[0]!,
+      end: seen.at(-1)!,
+      between: seen.filter((x) => x !== seen[0] && x !== seen.at(-1)).length,
+    };
+  }, to);
+}
+
+// An agent's change glides, as a hand moves the thumb, so a person sees what changed; the
+// value is the new one at once, so the agent's next step reads it.
+test('a thumb an agent sets glides there, and jumps under Reduce Motion', async ({ page }) => {
+  const distance = await openFilters(page);
+  const glide = await agentMoves(page, 25);
+  expect(glide.ok).toBe(true);
+  await expect(distance).toHaveAttribute('aria-valuenow', '25');
+  expect(glide.end).toBeGreaterThan(glide.start);
+  expect(glide.between).toBeGreaterThan(2);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await openFilters(page);
+  const jump = await agentMoves(page, 25);
+  expect(jump.ok).toBe(true);
+  expect(jump.end).toBeGreaterThan(jump.start);
+  expect(jump.between).toBe(0);
+});
