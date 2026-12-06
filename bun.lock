@@ -220,7 +220,7 @@
     },
     "packages/mcp": {
       "name": "@thewhileloop/whileui-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "whileui-mcp": "dist/index.js",
       },
@@ -236,7 +236,7 @@
     },
     "packages/ui": {
       "name": "@thewhileloop/whileui",
-      "version": "5.0.0",
+      "version": "6.0.0",
       "bin": {
         "whileui": "./dist/cli.js",
       },
