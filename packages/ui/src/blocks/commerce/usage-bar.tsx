@@ -65,7 +65,11 @@ export function UsageBar({ label, used, limit, variant, className, ...props }: U
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: limit, now: used, text: `${used} of ${limit}` }}
+        // The aria props, which React Native Web keeps; it drops `accessibilityValue`.
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={used}
+        aria-valuetext={`${used} of ${limit}`}
         className="h-2 overflow-hidden bg-muted"
         style={{ borderRadius: visual.trackRadius }}
       >

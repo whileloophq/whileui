@@ -2,8 +2,8 @@ import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 /**
- * Merge Tailwind CSS classes with proper conflict resolution.
- * Combines clsx for conditional classes with tailwind-merge for deduplication.
+ * Joins class names, conditional ones included, and lets the later of two conflicting
+ * Tailwind classes win.
  *
  * @example
  * cn('px-4 py-2', 'px-8') // => 'py-2 px-8'

@@ -59,9 +59,8 @@ function buildCalendarTheme(c: ThemeColors, fontFamily?: string): CalendarTheme 
 }
 
 /**
- * Returns a theme object for react-native-calendars based on current Uniwind theme.
- * Derived from useThemeColors; apps can override by passing a custom theme.
- * Only defined custom values override base; undefined keys keep base values.
+ * The react-native-calendars theme for the current Uniwind theme. Each key `customTheme`
+ * defines replaces the base value; undefined keys keep it.
  */
 export function useCalendarTheme(customTheme?: CalendarTheme): CalendarTheme {
   return useCalendarThemeFrom(useThemeColors(), customTheme);

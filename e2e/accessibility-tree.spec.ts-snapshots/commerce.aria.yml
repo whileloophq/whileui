@@ -21,13 +21,14 @@
 - heading "Featured classes" [level=2]
 - text: Swipe between them, or use the dots
 - region "Featured classes":
-  - 'group "1 of 3: Saturday wheel workshop"':
-    - text: /Saturday wheel workshop Sat · \d+:\d+ – \d+:\d+ Centre, open and pull your first cylinder\. \$\d+/
-    - button "Book Saturday wheel workshop"
-  - 'group "2 of 3: Glaze chemistry evening"':
-    - text: /Glaze chemistry evening Wed · \d+:\d+ – \d+:\d+ Mix three celadons and fire test tiles\. \$\d+/
-    - button "Book Glaze chemistry evening"
-  - 'group "3 of 3: Raku firing day"'
+  - group "Featured classes slides":
+    - 'group "1 of 3: Saturday wheel workshop"':
+      - text: /Saturday wheel workshop Sat · \d+:\d+ – \d+:\d+ Centre, open and pull your first cylinder\. \$\d+/
+      - button "Book Saturday wheel workshop"
+    - 'group "2 of 3: Glaze chemistry evening"':
+      - text: /Glaze chemistry evening Wed · \d+:\d+ – \d+:\d+ Mix three celadons and fire test tiles\. \$\d+/
+      - button "Book Glaze chemistry evening"
+    - 'group "3 of 3: Raku firing day"'
   - tablist "Featured classes, choose a slide":
     - tab "Slide 1, Saturday wheel workshop" [selected]
     - tab "Slide 2, Glaze chemistry evening"

@@ -79,7 +79,7 @@ export function DatePickerInline({
         theme={calendarTheme as Record<string, unknown>}
         customHeader={CalendarHeader}
         enableSwipeMonths
-        // Days from the next month were disabled yet still Tab stops, with no role.
+        // The library leaves next month's days as disabled Tab stops with no role.
         hideExtraDays
       />
     </View>

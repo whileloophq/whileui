@@ -241,7 +241,7 @@ export function Sheet({
           </Animated.View>
           {/* In the layout, above the panel: it is what holds the panel at the bottom. A
               full-height panel takes the whole column, so this takes none of it; as two
-              `flex-1` siblings they split the screen and a "full" sheet opened at half. */}
+              `flex-1` siblings they would split the screen and open a "full" sheet at half. */}
           <OverlayBackdrop
             onDismiss={onClose}
             className={isFullHeight ? 'relative' : 'relative flex-1'}
@@ -323,7 +323,7 @@ export function SheetHeader({
         <Pressable
           onPress={onClose}
           // 44 px everywhere, since hitSlop does nothing on the web; the negative margin
-          // keeps the header as compact as the old glyph button left it.
+          // keeps the header compact.
           hitSlop={2}
           className="-my-2 -mr-2 h-11 w-11 items-center justify-center rounded-full active:bg-state-pressed"
           accessibilityLabel="Close"

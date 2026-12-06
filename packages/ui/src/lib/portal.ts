@@ -1,8 +1,6 @@
 /**
- * Re-export PortalHost from @rn-primitives/portal
- *
- * PortalHost must be added at the root of your app to support
- * portal rendering for Select, Popover, Tooltip, and HoverCard.
+ * Add `PortalHost` at the root of the app: Select, Popover, Tooltip and HoverCard render
+ * into it.
  *
  * @example
  * ```tsx

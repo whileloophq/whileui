@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
-import { textOfNode } from '../../lib/node-text';
+import { plainTextChildren, textOfNode } from '../../lib/node-text';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
@@ -250,11 +250,9 @@ function AlertDialogContent({
 
     return () => {
       cancelled = true;
-      // Strict Mode (dev) runs this cleanup before the microtask; reset guards so the
-      // remounted effect can schedule Alert.alert again. Safe when open becomes false:
-      // the next effect run also clears these refs. Nothing else re-runs this while the
-      // alert is up: `setOpen` keeps one identity, so an owner's re-render with a new
-      // `onOpenChange` does not show the alert a second time.
+      // Strict Mode (dev) runs this cleanup before the microtask; reset the guards so the
+      // remounted effect can schedule Alert.alert again. `setOpen` keeps one identity, so
+      // an owner's re-render with a new `onOpenChange` does not show the alert twice.
       nativeAlertShownForOpenRef.current = false;
       prevOpenRef.current = false;
     };
@@ -468,7 +466,7 @@ function AlertDialogAction({
       ]}
       onPress={composeEventHandlers(onPress, () => setOpen(false))}
     >
-      {typeof children === 'string' ? (
+      {typeof children !== 'function' && plainTextChildren(children) !== undefined ? (
         <Text
           className={cn(
             'font-medium',
@@ -536,7 +534,7 @@ function AlertDialogCancel({
       ]}
       onPress={composeEventHandlers(onPress, () => setOpen(false))}
     >
-      {typeof children === 'string' ? (
+      {typeof children !== 'function' && plainTextChildren(children) !== undefined ? (
         <Text className="font-medium text-foreground" style={typographyStyle(visual, 'label')}>
           {children}
         </Text>

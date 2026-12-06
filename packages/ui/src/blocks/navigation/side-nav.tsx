@@ -11,7 +11,7 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import type { BottomNavAction, BottomNavItem } from './bottom-nav';
 import { CountPill, navItemName } from './nav-badge';
 import { renderNavIcon } from './nav-icon';
-import { useNavSelection } from './nav-selection';
+import { navLandmark, useNavSelection } from './nav-selection';
 
 /**
  * The rail's arrow keys run up and down. React Native Web emits `aria-orientation`; React
@@ -23,6 +23,8 @@ const VERTICAL = { 'aria-orientation': 'vertical' } as const;
 const RAIL_WIDTH = 256;
 
 export interface SideNavProps extends ViewProps {
+  /** Names the navigation group for assistive technology and agent actions. */
+  'aria-label'?: string;
   /** The same items a `BottomNav` takes, so one list draws both. */
   items: BottomNavItem[];
   /** Key of the selected item. */
@@ -55,6 +57,9 @@ export function SideNav({
   safeArea = false,
   className,
   style,
+  // The tablist's name; the view around it takes it only as a landmark (`navLandmark`).
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: SideNavProps) {
   const visual = useVisualTokens();
@@ -64,7 +69,7 @@ export function SideNav({
     items,
     value,
     onValueChange,
-    label: props['aria-label'] ?? props.accessibilityLabel,
+    label: ariaLabel ?? accessibilityLabel,
     orientation: 'vertical',
   });
   const rowStyle = {
@@ -75,6 +80,7 @@ export function SideNav({
 
   return (
     <View
+      {...navLandmark(ariaLabel ?? accessibilityLabel)}
       className={cn('border-r border-border bg-background py-4', className)}
       style={[
         withoutClassOverrides(

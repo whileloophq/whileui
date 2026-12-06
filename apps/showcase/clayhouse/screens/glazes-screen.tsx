@@ -24,7 +24,6 @@ import {
   useToast,
 } from '@thewhileloop/whileui';
 import { GLAZES, images, type Glaze, type GlazeFamily } from '../data';
-import { mono } from '../fonts';
 import { GUTTER, Reveal, Scrim, ScreenHeader, TabScreen } from '../ui';
 
 type Filter = 'all' | GlazeFamily;
@@ -48,11 +47,7 @@ function BucketLevel({ stock }: { stock: number }) {
           style={{ width: `${stock}%` }}
         />
       </View>
-      <Text
-        size="xs"
-        className={cn('', low ? 'text-warning' : 'text-muted-foreground')}
-        style={mono}
-      >
+      <Text size="xs" className={cn('font-mono', low ? 'text-warning' : 'text-muted-foreground')}>
         {stock}% left
       </Text>
     </View>
@@ -78,8 +73,7 @@ function FeaturedGlaze({ glaze, onPress }: { glaze: Glaze; onPress: () => void }
           <Text
             variant="eyebrow"
             size="xs"
-            className="uppercase tracking-widest text-foreground"
-            style={mono}
+            className="uppercase tracking-widest text-foreground font-mono"
           >
             Glaze of the week
           </Text>
@@ -91,7 +85,7 @@ function FeaturedGlaze({ glaze, onPress }: { glaze: Glaze; onPress: () => void }
           <Text size="base" className="mt-1 text-white/85">
             {glaze.note}
           </Text>
-          <Text size="xs" className="mt-3 text-white/70" style={mono}>
+          <Text size="xs" className="mt-3 text-white/70 font-mono">
             {`${glaze.cone} · ${glaze.atmosphere} · ${glaze.price} / pint`.toUpperCase()}
           </Text>
         </View>
@@ -239,7 +233,7 @@ export function GlazesScreen() {
             radius="xl"
             className="h-44 w-full"
           />
-          <Text variant="eyebrow" size="xs" className="mt-4 uppercase tracking-widest" style={mono}>
+          <Text variant="eyebrow" size="xs" className="mt-4 uppercase tracking-widest font-mono">
             Mix day · Saturday 10:00
           </Text>
           <Text size="2xl" className="mt-1 font-bold text-foreground">

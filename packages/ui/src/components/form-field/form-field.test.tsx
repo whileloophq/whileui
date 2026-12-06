@@ -1,5 +1,11 @@
 import { createRef } from 'react';
-import { Platform, StyleSheet, Text, type TextInputInstance } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  Text,
+  type TextInputInstance,
+} from 'react-native';
 import { fireEvent, render, screen } from '../../test/render';
 import { INTERACTION_TOKENS } from '../../lib/interaction-tokens';
 import { FormControl, FormField, FormHint, FormLabel, FormMessage } from './form-field';
@@ -249,8 +255,8 @@ describe('FormField', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('on iOS, is its label, and VoiceOver does not read the label a second time', async () => {
-      // iOS has no labelled-by: without this the field rotor, a tap into the field and
-      // Voice Control ("tap Email") got the placeholder or nothing.
+      // iOS has no labelled-by, so the field carries the label's text for the rotor, a tap
+      // into the field and Voice Control ("tap Email").
       jest.replaceProperty(Platform, 'OS', 'ios');
       await render(
         <>
@@ -302,7 +308,123 @@ describe('FormField', () => {
     });
   });
 
-  // The disabled dimming was the root's whole `style`, so a caller's style dropped it.
+  // The field points to its hint and its error, so each is read with the field.
+  describe("a field's hint and error message", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    function Email({ error }: { error?: string }) {
+      return (
+        <FormField invalid={Boolean(error)}>
+          <FormLabel>Email</FormLabel>
+          <Input />
+          <FormHint>We send receipts here</FormHint>
+          <FormMessage>{error}</FormMessage>
+        </FormField>
+      );
+    }
+
+    it('on the web, describe every kind of field by id, the message first', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      await render(
+        <>
+          <Email error="Enter an address with an @" />
+          <FormField>
+            <FormLabel>Notes</FormLabel>
+            <Textarea />
+            <FormMessage>Too long</FormMessage>
+          </FormField>
+          <FormField>
+            <FormLabel>Seats</FormLabel>
+            <NumericInput value={2} />
+            <FormHint>Up to 8</FormHint>
+          </FormField>
+        </>
+      );
+
+      const message = screen.getByText('Enter an address with an @');
+      const hint = screen.getByText('We send receipts here');
+      expect(screen.getByLabelText('Email').props['aria-describedby']).toBe(
+        `${message.props.nativeID} ${hint.props.nativeID}`
+      );
+      expect(screen.getByLabelText('Notes').props['aria-describedby']).toBe(
+        screen.getByText('Too long').props.nativeID
+      );
+      expect(screen.getByLabelText('Seats').props['aria-describedby']).toBe(
+        screen.getByText('Up to 8').props.nativeID
+      );
+    });
+
+    it('on iOS and Android, read as the field’s hint, which follows the message', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await render(<Email />);
+      const field = screen.getByLabelText('Email');
+      expect(field.props.accessibilityHint).toBe('We send receipts here');
+
+      await screen.rerender(<Email error="Enter an address with an @" />);
+      expect(screen.getByLabelText('Email').props.accessibilityHint).toBe(
+        'Enter an address with an @. We send receipts here'
+      );
+      await screen.rerender(<Email />);
+      expect(screen.getByLabelText('Email').props.accessibilityHint).toBe('We send receipts here');
+    });
+
+    it('mark the field invalid and colour an invalid hint', async () => {
+      await render(<Email error="Enter an address with an @" />);
+      expect(screen.getByLabelText('Email').props['aria-invalid']).toBe(true);
+      // A colour every theme defines; `text-destructive-muted` is in none.
+      expect(screen.getByText('We send receipts here').props.className).toContain(
+        'text-destructive'
+      );
+      expect(screen.getByText('We send receipts here').props.className).not.toContain(
+        'destructive-muted'
+      );
+    });
+
+    it('on iOS and Android, announce a message that appears or changes, not one already there', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      await render(<Email error="Already wrong" />);
+      expect(announce).not.toHaveBeenCalled();
+
+      await screen.rerender(<Email />);
+      await screen.rerender(<Email error="Enter an address with an @" />);
+      await screen.rerender(<Email error="Enter an address with an @" />);
+      await screen.rerender(<Email error="That address is taken" />);
+      await screen.rerender(<Email />);
+      await screen.rerender(<Email error="That address is taken" />);
+      expect(announce.mock.calls).toEqual([
+        ['Enter an address with an @'],
+        ['That address is taken'],
+        ['That address is taken'],
+      ]);
+    });
+
+    it('on the web, show the message as an alert, which a browser reads as it appears', async () => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      await render(<Email />);
+      await screen.rerender(<Email error="Enter an address with an @" />);
+      expect(screen.getByText('Enter an address with an @').props.role).toBe('alert');
+      // Once on the page: the browser reads the alert itself, so nothing else says it.
+      expect(screen.getAllByText('Enter an address with an @')).toHaveLength(1);
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it("keeps a caller's own description", async () => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      await render(
+        <FormField>
+          <FormLabel>Email</FormLabel>
+          <Input aria-describedby="terms" />
+          <FormHint>We send receipts here</FormHint>
+        </FormField>
+      );
+      expect(screen.getByLabelText('Email').props['aria-describedby']).toBe('terms');
+    });
+  });
+
   it("keeps a disabled field dimmed beside the caller's style", async () => {
     await render(
       <FormField testID="field" disabled style={{ marginTop: 6 }}>

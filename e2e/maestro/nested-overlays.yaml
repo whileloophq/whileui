@@ -1,10 +1,10 @@
 appId: dev.whileloop.showcase
 name: Nested overlays render above their host and dismiss one layer at a time
 ---
-# A Select inside a Sheet used to portal to the app root, beneath the Sheet's native
-# Modal window, so its options never appeared. The host now carries its own portal
-# target. On Android, back closes the Select, then the confirmation, then the Sheet —
-# one layer per press. iOS has no back key, so it closes each layer from inside.
+# A Select inside a Sheet portals to the Sheet's own host: at the app root it would sit
+# beneath the Sheet's native Modal window, and its options would never appear. On
+# Android, back closes the Select, then the confirmation, then the Sheet — one layer per
+# press. iOS has no back key, so it closes each layer from inside.
 - stopApp
 - launchApp
 - extendedWaitUntil:

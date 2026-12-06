@@ -55,10 +55,23 @@ function ensureContrast(color: string, against: string, min: number): string {
   // A colour that already reads is returned as given, not re-encoded.
   if (contrastRatio(color, against) >= min) return color;
   const c = oklch(color);
-  const darker = oklch(against).l > 0.5;
+  // Toward whichever of black and white reads on `against`, judged by WCAG luminance:
+  // OKLCH lightness rates a vivid blue page about half light, though it reads dark.
+  const darker = contrastRatio('#000000', against) > contrastRatio('#ffffff', against);
+  const at = (l: number) => hex(l, c.c ?? 0, c.h ?? 0);
+  const reads = (l: number) => contrastRatio(at(l), against) >= min;
   for (let l = c.l; l >= 0 && l <= 1; l += darker ? -0.01 : 0.01) {
-    const candidate = hex(l, c.c ?? 0, c.h ?? 0);
-    if (contrastRatio(candidate, against) >= min) return candidate;
+    if (!reads(l)) continue;
+    // Back toward where it started, to the least change that reads: muted text moved by a
+    // whole step could pass the page's own text.
+    let fails = darker ? l + 0.01 : l - 0.01;
+    let passes = l;
+    for (let i = 0; i < 8; i++) {
+      const mid = (fails + passes) / 2;
+      if (reads(mid)) passes = mid;
+      else fails = mid;
+    }
+    return at(passes);
   }
   return darker ? '#000000' : '#ffffff';
 }
@@ -89,6 +102,15 @@ function themeBaseFromSeeds(seeds: ThemeSeeds): ThemeBaseColors {
   const warning = status(STATUS_HUES.warning);
   const info = status(STATUS_HUES.info);
   const fills = { background, foreground };
+  // Muted text reads, and stays quieter than the text. Where the text itself sits at the
+  // floor, nothing quieter reads, and a vivid colour clipped to the screen's gamut can land
+  // a hair louder: there the muted text is the text.
+  const quiet = ensureContrast(toward(foreground, background, 0.42), muted, 4.5);
+  const textReads = contrastRatio(foreground, muted) >= 4.5;
+  const mutedForeground =
+    textReads && contrastRatio(quiet, muted) > contrastRatio(foreground, muted)
+      ? foreground
+      : quiet;
 
   return {
     background,
@@ -104,7 +126,7 @@ function themeBaseFromSeeds(seeds: ThemeSeeds): ThemeBaseColors {
     accent,
     accentForeground: onFill(accent, fills),
     muted,
-    mutedForeground: ensureContrast(toward(foreground, background, 0.42), muted, 4.5),
+    mutedForeground,
     border: toward(background, foreground, dark ? 0.16 : 0.13),
     input: muted,
     // Derived, so it must pass: the brand colour, darkened or lifted until it shows on
@@ -179,6 +201,12 @@ const TEXT_PAIRS: [keyof ThemeColors, keyof ThemeColors][] = [
   ['successForeground', 'success'],
   ['warningForeground', 'warning'],
   ['infoForeground', 'info'],
+  ['foreground', 'primarySoft'],
+  ['foreground', 'secondarySoft'],
+  ['foreground', 'destructiveSoft'],
+  ['foreground', 'successSoft'],
+  ['foreground', 'warningSoft'],
+  ['foreground', 'infoSoft'],
   ['primary', 'background'],
   ['destructive', 'background'],
 ];

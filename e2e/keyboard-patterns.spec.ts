@@ -31,7 +31,7 @@ async function tabStops(composite: Locator) {
 /**
  * Press an arrow key the way a person does. Radix moves focus on a timer after keydown
  * and selects the newly focused radio only while the key is still down; Playwright's
- * `press` releases at once, so in Chromium the keyup landed first and nothing selected.
+ * `press` releases at once, so in Chromium the keyup lands first and nothing is selected.
  */
 async function arrow(page: Page, key: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') {
   await page.keyboard.down(key);
@@ -58,19 +58,26 @@ test.describe('keyboard patterns', () => {
     await expect(group.getByRole('radio', { name: 'cm', exact: true })).toBeChecked();
   });
 
-  test('toggle group: one Tab stop, arrows move', async ({ page }) => {
+  test('single toggle group: one Tab stop, arrows move and select', async ({ page }) => {
     await openShowcase(page);
     await openCategory(page, 'Controls');
     const group = page
       .getByRole('radiogroup')
       .filter({ has: page.getByRole('radio', { name: 'Align left', exact: true }) });
     const items = group.getByRole('radio');
+    const centre = group.getByRole('radio', { name: 'Align centre', exact: true });
 
     expect(await tabStops(group)).toBe(1);
 
     await items.first().focus();
     await arrow(page, 'ArrowRight');
     expect(await focusedName(page)).toBe('Align centre');
+    await expect(centre).toBeChecked();
+    await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
+
+    await arrow(page, 'ArrowLeft');
+    await expect(items.first()).toBeChecked();
+    await expect(centre).not.toBeChecked();
   });
 
   test('radio group with labels: one group, one Tab stop, arrows select', async ({ page }) => {
@@ -125,7 +132,8 @@ test.describe('keyboard patterns', () => {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: /Hide|Show/ }).first()).toHaveAttribute(
+    // The label says what a press will do, so the open list's trigger reads Hide.
+    await expect(page.getByRole('button', { name: 'Hide' })).toHaveAttribute(
       'aria-expanded',
       'true'
     );
@@ -151,6 +159,26 @@ test.describe('keyboard patterns', () => {
     await label.scrollIntoViewIfNeeded();
     await label.click();
     await expect(page.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+  });
+
+  test('a field is described by its hint, then by its error, which it says it has', async ({
+    page,
+  }) => {
+    await openShowcase(page);
+    await openCategory(page, 'Forms');
+    const email = page.getByRole('textbox', { name: 'Work email' });
+    await email.scrollIntoViewIfNeeded();
+    await expect(email).toHaveAccessibleDescription('Invoices and account alerts go here.');
+    await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+
+    await email.fill('not-an-address');
+    await expect(email).toHaveAccessibleDescription('Enter an address with an @ in it.');
+    await expect(email).toHaveAttribute('aria-invalid', 'true');
+    // An alert, which a browser announces as it appears.
+    await expect(page.getByText('Enter an address with an @ in it.')).toHaveAttribute(
+      'role',
+      'alert'
+    );
   });
 
   test('checkbox and switch: Space flips the checked state', async ({ page }) => {

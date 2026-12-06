@@ -43,7 +43,7 @@
 - 'button "Press test: 0"'
 - heading "Pressable" [level=2]
 - text: "What every control renders through: a handler is what makes it one"
-- button / Order \d+ · arriving Thursday Two items from Print works · tap to track /
+- button /Order \d+ · arriving Thursday Two items from Print works · tap to track/
 - text: / Receipt · \$\d+\.\d+ Paid \d+ November with the card ending \d+/
 - heading "Appearance" [level=2]
 - text: The look's light or dark scheme; system follows the device

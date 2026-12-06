@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Catalog } from './catalog.js';
+import type { AgentClientModule, Catalog } from './catalog.js';
 
 const GUIDES = {
   'quick-reference': 'quickReference',
@@ -48,7 +48,9 @@ function distance(a: string, b: string): number {
   return row[b.length];
 }
 
-export function createServer(catalog: Catalog): McpServer {
+export type AgentClientLoader = () => Promise<AgentClientModule>;
+
+export function createServer(catalog: Catalog, loadClient?: AgentClientLoader): McpServer {
   const server = new McpServer({ name: 'whileui', version: catalog.version });
   const byName = new Map(catalog.components.map((c) => [c.name.toLowerCase(), c]));
   const categories = [...new Set(catalog.components.map((c) => c.category))];
@@ -75,10 +77,11 @@ export function createServer(catalog: Catalog): McpServer {
       }
       return text(
         rows
-          .map(
-            (c) =>
-              `${c.name} (${c.category}${c.kind === 'template' ? ', copy-paste template' : ''}): ${c.summary}`
-          )
+          .map((c) => {
+            const template = c.kind === 'template' ? ', copy-paste template' : '';
+            const from = c.import && c.import !== catalog.package ? `, from ${c.import}` : '';
+            return `${c.name} (${c.category}${template}${from}): ${c.summary}`;
+          })
           .join('\n')
       );
     }
@@ -113,9 +116,10 @@ export function createServer(catalog: Catalog): McpServer {
               const hint = close.length ? ` Did you mean ${close.join(', ')}?` : '';
               return `## ${name}\n\nNot a WhileUI component.${hint} Call list_components for the list.`;
             }
+            // A catalog older than 6.0 can leave an entry without a section.
             const body =
               c.docs ??
-              `## ${c.name}\n\n${c.summary}\n\nNo API section yet; the summary is the full description.`;
+              `## ${c.name}\n\n${c.summary}\n\nWhileUI ${catalog.version} has no API section for ${c.name}; its props are in the package's type declarations.`;
             return c.source
               ? `${body}\n\nCopy-paste template, not a package export: ${c.source}`
               : body;
@@ -157,6 +161,123 @@ export function createServer(catalog: Catalog): McpServer {
     },
     ({ topic }) => text(catalog.guides[GUIDES[topic]])
   );
+
+  if (loadClient) {
+    let cachedClient: Promise<AgentClientModule> | undefined;
+    const getClient = () => (cachedClient ??= loadClient());
+    const defaultServer = () => process.env.WHILEUI_AGENT_SERVER || 'localhost:8081';
+
+    const targetSchema = {
+      server: z
+        .string()
+        .optional()
+        .describe('Expo dev server host:port (default: $WHILEUI_AGENT_SERVER or localhost:8081)'),
+      platform: z
+        .enum(['ios', 'android', 'web'])
+        .optional()
+        .describe('Target one connected platform'),
+      all: z.boolean().optional().describe('Collect answers from every connected platform'),
+    };
+
+    const callLive = async (
+      op: 'snapshot' | 'audit' | 'read' | 'act',
+      args: {
+        server?: string;
+        platform?: 'ios' | 'android' | 'web';
+        all?: boolean;
+        section?: string;
+        steps?: unknown[];
+        timeout?: number;
+      }
+    ) => {
+      const client = await getClient();
+      const server = args.server ?? defaultServer();
+      const answers = await client.ask({
+        server,
+        platform: args.platform,
+        all: args.all,
+        timeout: args.timeout,
+        op: op === 'audit' ? 'snapshot' : op,
+        section: args.section,
+        steps: args.steps,
+      });
+      if (answers.length === 0) {
+        return {
+          isError: true as const,
+          content: [
+            {
+              type: 'text' as const,
+              text: `No app answered on ${server}. Start Expo in development with installAgentBridge() enabled.`,
+            },
+          ],
+        };
+      }
+      if (op === 'audit') {
+        const audits = answers.map((a) => ({
+          platform: a.platform,
+          ...client.auditSnapshot(a.result as readonly unknown[]),
+        }));
+        return text(JSON.stringify(args.all ? audits : audits[0]));
+      }
+      return text(JSON.stringify(args.all ? answers : answers[0]));
+    };
+
+    server.registerTool(
+      'app_snapshot',
+      {
+        description:
+          'List every live WhileUI control currently on screen in a running iOS, Android, or web dev app.',
+        inputSchema: targetSchema,
+      },
+      (args) => callLive('snapshot', args)
+    );
+
+    server.registerTool(
+      'app_audit',
+      {
+        description:
+          'Audit a running dev app for unnamed controls, duplicate labels in the same section, and trapped screens.',
+        inputSchema: targetSchema,
+      },
+      (args) => callLive('audit', args)
+    );
+
+    server.registerTool(
+      'app_read',
+      {
+        description: 'Read visible screen text by section from a running dev app.',
+        inputSchema: {
+          ...targetSchema,
+          section: z.string().optional().describe('Limit to one section heading'),
+        },
+      },
+      (args) => callLive('read', args)
+    );
+
+    server.registerTool(
+      'app_act',
+      {
+        description:
+          'Execute multi-step UI actions (press, set, select, toggle, expect) directly against a running iOS, Android, or web dev app.',
+        inputSchema: {
+          ...targetSchema,
+          steps: z
+            .array(
+              z.object({
+                ref: z.string().optional(),
+                label: z.string().optional(),
+                action: z.string(),
+                args: z.array(z.unknown()).optional(),
+              })
+            )
+            .min(1)
+            .describe('Ordered steps to execute on the running app'),
+          timeout: z.number().positive().optional().describe('Wait limit in ms (default: 30000)'),
+        },
+      },
+      (args) => callLive('act', args)
+    );
+  }
 
   return server;
 }

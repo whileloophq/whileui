@@ -1,12 +1,14 @@
-// Experimental agent bridge. An app installs it in development; the library's behaviors
-// register themselves whether or not it is installed, and nothing reads them until it is.
+// Experimental agent bridge. An app installs it in development. The library's controls
+// register only once it is installed, or once `enableAgentControls()` turns registration on
+// for an app's own assistant; until then each registration returns at once.
 //
 // - Web: `window.__agent` exposes `snapshot`, `query`, `read`, `act` and `subscribe` to a
-//   browser agent.
+//   browser agent, and in development also joins the Expo dev server's plugin channel so
+//   one CLI or MCP call can inspect and drive iOS, Android and web together.
 // - iOS and Android: the app joins the Expo dev server's plugin channel
 //   (`/expo-dev-plugins/broadcast`) and answers the same calls, so an agent on the
 //   computer reaches a simulator, an emulator or a device through the server it already
-//   runs. `scripts/agent.mjs` in the repository is that agent-side client.
+//   runs. `npx @thewhileloop/whileui agent` and `@thewhileloop/whileui-mcp` speak this channel.
 //
 // The channel speaks Expo's devtools frame format, so Expo's own plugins ignore it.
 import { Platform } from 'react-native';
@@ -53,8 +55,8 @@ export const AGENT_PLUGIN_NAME = 'whileui-agent';
 
 export interface AgentBridgeOptions {
   /**
-   * The dev server's `host:port`. iOS and Android read it from the bundle URL; pass it
-   * when the app loads its bundle from somewhere else. Ignored on the web.
+   * The dev server's `host:port`. iOS, Android and web dev builds read it from the bundle
+   * or page URL; pass it when the app loads from somewhere else.
    */
   devServer?: string;
   /**
@@ -89,10 +91,19 @@ const agent = {
 /** The longest a subscription lasts, so a client that vanished stops costing the app. */
 const MAX_SUBSCRIPTION_MS = 10 * 60 * 1000;
 
+function socketUrl(devServer: string): string {
+  if (/^wss?:\/\//.test(devServer))
+    return `${devServer.replace(/\/$/, '')}/expo-dev-plugins/broadcast`;
+  const loc = (globalThis as { location?: { protocol?: string } }).location;
+  const scheme = Platform.OS === 'web' && loc?.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${devServer}/expo-dev-plugins/broadcast`;
+}
+
 function connect(devServer: string) {
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let everOpened = false;
   // By request id: the `act` calls a `cancel` can stop, the subscriptions an
   // `unsubscribe` can end.
   const running = new Map<string, AbortController>();
@@ -143,6 +154,9 @@ function connect(devServer: string) {
       }
       case 'subscribe': {
         const { id } = request;
+        // An id used again replaces its subscription; the first would otherwise run on unseen
+        // and its lease would end the second.
+        end(id);
         const unsubscribe = agentSubscribe((change) => send('event', { id, change }));
         const lease = setTimeout(
           () => end(id),
@@ -163,7 +177,10 @@ function connect(devServer: string) {
   }
 
   const open = () => {
-    socket = new WebSocket(`ws://${devServer}/expo-dev-plugins/broadcast`);
+    socket = new WebSocket(socketUrl(devServer));
+    socket.onopen = () => {
+      everOpened = true;
+    };
     socket.onmessage = (event: WebSocketMessageEvent) => {
       if (typeof event.data !== 'string') return;
       let frame: { messageKey?: { pluginName?: string; method?: string }; payload?: AgentRequest };
@@ -186,7 +203,10 @@ function connect(devServer: string) {
         .then((result) => send('response', { id: request.id, result }));
     };
     socket.onclose = () => {
-      if (!closed) retry = setTimeout(open, 2000);
+      // On web served by a non-Expo dev server without the plugin channel, stop after the
+      // first failed handshake instead of retrying forever.
+      if (closed || (Platform.OS === 'web' && !everOpened)) return;
+      retry = setTimeout(open, 2000);
     };
   };
 
@@ -210,7 +230,7 @@ export function installAgentBridge(options: AgentBridgeOptions = {}): () => void
   enableAgentControls();
   setAgentGuard(options.guard);
 
-  const devServer = Platform.OS === 'web' ? undefined : (options.devServer ?? bundleHost());
+  const devServer = options.devServer ?? bundleHost();
   const disconnect = devServer ? connect(devServer) : undefined;
 
   return () => {

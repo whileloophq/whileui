@@ -1,11 +1,12 @@
+import * as React from 'react';
 import { StyleSheet } from 'react-native';
 import { FontProvider } from '../../lib/font-context';
 import { render, screen } from '../../test/render';
 import { Text } from './text';
 
 describe('Text', () => {
-  // A resolved font once carried 4pt of right padding on iOS and Android, which pushed
-  // every centred label — badge counts, button labels, initials — 2pt left of centre.
+  // Padding on one side pushes every centred label (badge counts, button labels, initials)
+  // off centre.
   it('takes the app font without padding one side', async () => {
     await render(
       <FontProvider value={{ 'font-normal': 'Brand_400Regular', 'font-bold': 'Brand_700Bold' }}>
@@ -83,8 +84,26 @@ describe('Text classes', () => {
   });
 });
 
+describe('Text for agents', () => {
+  it('keeps its node when its children change between words and nested texts', async () => {
+    const ref = React.createRef<React.ComponentRef<typeof Text>>();
+    const Total = ({ count }: { count: number }) => (
+      <Text ref={ref} testID="total">
+        Total {count > 0 && <Text>{count}</Text>}
+      </Text>
+    );
+    const { rerender } = await render(<Total count={0} />);
+    const first = ref.current;
+    await rerender(<Total count={3} />);
+
+    expect(ref.current).toBe(first);
+    expect(screen.getByTestId('total')).toHaveTextContent('Total 3');
+  });
+});
+
 // A look's voice is more than its weights: a face for headlines and one for code. Both
-// keys are optional, so an app that names neither draws exactly as before.
+// keys are optional, so an app that names neither draws every variant in the family of
+// its weight.
 describe('Text faces', () => {
   const weights = {
     'font-normal': 'Body_400Regular',

@@ -3,7 +3,7 @@ import { Pressable, type PressableProps } from '../../components/pressable';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
 import { useReportBottomChrome } from '../../lib/bottom-chrome';
-import { useNavSelection } from './nav-selection';
+import { navLandmark, useNavSelection } from './nav-selection';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { useThemeColors } from '../../lib/theme-colors';
 import { renderNavIcon, type NavIcon } from './nav-icon';
@@ -27,6 +27,8 @@ export interface FloatingBottomNavItem {
  * tints elsewhere.
  */
 export interface FloatingBottomNavProps extends ViewProps, FrostedSurfaceProps {
+  /** Names the navigation group for assistive technology and agent actions. */
+  'aria-label'?: string;
   items: FloatingBottomNavItem[];
   /** Key of the selected item. */
   value: string;
@@ -95,6 +97,9 @@ export function FloatingBottomNav({
   blurIntensity,
   blurTintToken,
   onLayout,
+  // The tablist's name; the view around it takes it only as a landmark (`navLandmark`).
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: FloatingBottomNavProps) {
   const visual = useVisualTokens();
@@ -113,10 +118,11 @@ export function FloatingBottomNav({
     items,
     value,
     onValueChange,
-    label: props['aria-label'] ?? props.accessibilityLabel,
+    label: ariaLabel ?? accessibilityLabel,
   });
   return (
     <View
+      {...navLandmark(ariaLabel ?? accessibilityLabel)}
       className={cn('items-center pb-8', className)}
       {...props}
       ref={chromeRef}

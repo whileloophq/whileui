@@ -25,9 +25,9 @@ export interface DialogOpenStateOptions {
 }
 
 /**
- * Open state, controlled or not. `setOpen` keeps one identity for the dialog's life: an
- * owner that passes a new `onOpenChange` on every render would otherwise re-run whatever
- * depends on it, and the native alert showed a second time.
+ * Open state, controlled or not. `setOpen` keeps one identity for the dialog's life, so an
+ * owner passing a new `onOpenChange` each render re-runs nothing that depends on it, such
+ * as the native alert.
  */
 export function useDialogOpenState({
   defaultOpen = false,

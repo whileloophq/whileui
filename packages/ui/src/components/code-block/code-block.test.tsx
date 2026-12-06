@@ -9,8 +9,7 @@ describe('CodeBlock', () => {
     expect(screen.getByLabelText('TypeScript code')).toHaveTextContent('TypeScript');
   });
 
-  // The label sat on the code's own text, so VoiceOver and TalkBack read "TypeScript code"
-  // in place of the code.
+  // A label on the code's own text would replace the code for VoiceOver and TalkBack.
   it('leaves the code its own words for screen readers', async () => {
     const code = 'const answer = 42;\nreturn answer;';
     await render(<CodeBlock code={code} language="TypeScript" />);

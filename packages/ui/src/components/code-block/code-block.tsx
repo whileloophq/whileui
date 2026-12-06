@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, type ViewProps } from 'react-native';
+import { Platform, View, type ViewProps } from 'react-native';
 import { ScrollFade } from '../scroll-fade';
 import { Surface } from '../surface';
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
+import { focusRingInset } from '../../lib/focus-ring';
 import { useVisualTokens } from '../../lib/visual-tokens';
 
 // class-overrides: none -- the caller's class goes to Surface, which yields its own token values to it; the token padding sits on the internal scroll content
@@ -36,7 +37,11 @@ function CodeBlock({ code, language, actions, className, ...props }: CodeBlockPr
           {actions}
         </View>
       ) : null}
-      <ScrollFade contentContainerStyle={{ padding: visual.surfacePaddingSm }}>
+      <ScrollFade
+        className={focusRingInset}
+        contentContainerStyle={{ padding: visual.surfacePaddingSm }}
+        tabIndex={Platform.OS === 'web' ? 0 : undefined}
+      >
         <Text variant="code" className="bg-transparent px-0 py-0 text-foreground" selectable>
           {code}
         </Text>

@@ -5,10 +5,8 @@ import { useThemeColors, type ThemeColors } from './theme-colors';
 import { useVisualTokens, type VisualTokens } from './visual-tokens';
 
 /**
- * Shared style recipes.
- * Components consume these instead of hardcoding radius/height/padding/font
- * classes so a theme (color contract + visual token contract) can fully
- * restyle the package.
+ * Shared style recipes. Components take radius, height, padding and font classes from
+ * here rather than hardcoding them, so a theme can restyle the whole package.
  */
 
 export type ControlSize = 'sm' | 'default' | 'lg' | 'icon' | 'icon-sm';
@@ -194,9 +192,8 @@ export function shadowStyle(
   }
 
   // A box shadow is clipped outside the border box, so it never shows through a
-  // translucent surface. Elevation and the legacy `shadow*` props draw under the whole
-  // view, which greyed every translucent card on Android. CSS blur is twice the
-  // Core Animation radius the tokens were tuned for.
+  // translucent surface; elevation and the `shadow*` props draw under the whole view and
+  // grey it on Android. CSS blur is twice the Core Animation radius the tokens assume.
   // The token's offset is its length; the theme's light sets which way it falls.
   const offset = shadowOffset(visual.lightAngle, offsetY);
   return {

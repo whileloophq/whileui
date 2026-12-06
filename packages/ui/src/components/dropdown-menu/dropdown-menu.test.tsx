@@ -44,8 +44,7 @@ describe('DropdownMenu', () => {
 
     await fireEvent.press(screen.getByRole('menuitem', { name: 'Settings' }));
     expect(onSettings).toHaveBeenCalledTimes(1);
-    // Every menu once spread the caller's props after its own onPress, so an item with a
-    // handler — every real one — left the menu open.
+    // An item with its own handler still closes the menu.
     expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull();
     expect(trigger).toBeCollapsed();
   });

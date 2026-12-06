@@ -108,11 +108,20 @@ export function useSlider({
   // The grid runs from `min` by `step` and ends at `max`, so a value has the places of all
   // three: 1.5 on a grid from 0.5 by 1 must not round to 2.
   const places = Math.max(decimalsOf(min), decimalsOf(step), decimalsOf(max));
+  // The last whole step, below `max` where the steps fall short of it: 9 on 0 to 10 by 3.
+  // `max` is on the grid too, as the slider pattern's End key asks; whole steps alone would
+  // leave it out of reach.
+  const lastStep = min + Math.floor(span / step + 1e-9) * step;
+  const pastLastStep = Number(lastStep.toFixed(places)) < max;
 
   const snap = (input: number) => {
     'worklet';
-    const stepped = Math.round((input - min) / step) * step + min;
-    return Number(Math.min(max, Math.max(min, stepped)).toFixed(places));
+    const stepped = Math.min(
+      lastStep,
+      Math.max(min, Math.round((input - min) / step) * step + min)
+    );
+    const nearest = Math.abs(max - input) < Math.abs(input - stepped) ? max : stepped;
+    return Number(nearest.toFixed(places));
   };
   const toFraction = (input: number) => {
     'worklet';
@@ -140,7 +149,7 @@ export function useSlider({
   const key = values.join(',');
   const [releases, setReleases] = useState(0);
   useEffect(() => {
-    const gliding = glideTo.current === key && motion.animationsEnabled && !motion.reduceMotion;
+    const gliding = glideTo.current === key && motion.animationsEnabled;
     glideTo.current = undefined;
     if (dragging.get() !== -1) return;
     const target = key.split(',').map((v) => toFraction(Number(v)));
@@ -149,6 +158,8 @@ export function useSlider({
         ? withTiming(target, {
             duration: motion.durations.normal,
             easing: Easing.out(Easing.cubic),
+            // The policy's choice, which holds over the system setting either way.
+            reduceMotion: motion.reanimatedReduceMotion,
           })
         : target
     );
@@ -245,7 +256,10 @@ export function useSlider({
   const bigStep = Math.max(1, Math.round(span / step / 10));
   function nudge(index: number, steps: number) {
     if (disabled) return;
-    place(index, latest.current.values[index]! + steps * step, true);
+    const current = latest.current.values[index]!;
+    // From `max` past the last whole step, a step down lands on that step.
+    const from = current === max && pastLastStep ? lastStep + step : current;
+    place(index, from + steps * step, true);
   }
 
   useAgentControl({
@@ -277,11 +291,8 @@ export function useSlider({
           throw new Error(`"${label}" takes ${takes}.`);
         }
         const to = next.join(',');
-        if (to === key && asked.join(',') !== to) {
-          throw new Error(
-            `"${label}" rounds ${asked.join(', ')} to steps of ${step}: ${next.join(', ')}, as it is now.`
-          );
-        }
+        // Rounded to where the thumb is already, as a drag that small would leave it.
+        if (to === key) return 'unchanged';
         glideTo.current = to;
         latest.current = { ...latest.current, values: next };
         if (value === undefined) setInternal(next);

@@ -55,8 +55,8 @@ describe('SectionedList', () => {
     expect(roles).toEqual(['list', 'listitem', 'listitem', 'list', 'listitem']);
   });
 
-  // Runs were keyed by their position, so a section added above moved every key and
-  // remounted every row below it, losing its state.
+  // Rows are keyed by their section, not their position, so the rows below a new section
+  // keep their state.
   it('keeps the rows it already drew when a section is added above them', async () => {
     const mounts = jest.fn();
     function Row({ name }: { name: string }) {

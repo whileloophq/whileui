@@ -2,13 +2,9 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase } from './showcase';
 
 /**
- * React Native Web only attaches key handling to elements that carry a real role. A
- * `Pressable` without `accessibilityRole` renders as `<div tabindex="0">`: Tab reaches
- * it, Enter and Space do nothing. Before 2026-09-12 that described 185 elements across
- * the showcase, including its own navigation.
- *
- * This is the regression test for that. It is deliberately about activation, not
- * appearance — a control the keyboard cannot operate is broken however it looks.
+ * React Native Web attaches key handling only to elements with a real role. A `Pressable`
+ * without `accessibilityRole` renders as `<div tabindex="0">`: Tab reaches it, Enter and
+ * Space do nothing. This holds activation, not appearance.
  */
 test.describe('keyboard operation', () => {
   test('every focusable element in the chrome declares a role', async ({ page }) => {
@@ -59,14 +55,11 @@ test.describe('keyboard operation', () => {
 
 /**
  * WCAG 2.4.7 (Focus Visible, AA): every keyboard-reachable control needs a visible
- * indicator. Several components removed the browser default with `outline-none` and
- * replaced it with nothing, so tabbing through them showed no focus at all — and axe
- * cannot detect that, which is why this is a hand-written assertion.
+ * indicator. axe cannot see `outline-none` with nothing in its place, so this asserts it.
  *
- * Exclusions are narrow and deliberate: a visually hidden input (OTPInput's real field
- * sits at near-zero opacity behind the cells it drives, which carry the blinking cursor;
- * not zero, which iOS and Android treat as absent), and
- * `<noscript>`, which is not a control.
+ * Exclusions: a visually hidden input (OTPInput's real field sits at near-zero opacity
+ * behind the cells that carry the cursor; not zero, which iOS and Android treat as
+ * absent), and `<noscript>`, which is not a control.
  */
 test('every keyboard-reachable control shows a focus indicator', async ({ page }) => {
   await openShowcase(page);
@@ -102,9 +95,8 @@ test('every keyboard-reachable control shows a focus indicator', async ({ page }
 });
 
 /**
- * `Checkbox` and `Switch` drew their ring on an inner view that never takes focus, so on
- * web they showed none. The tab walk above covers the Controls tab only; these two live
- * on Forms.
+ * `Checkbox` and `Switch` live on Forms, which the tab walk above does not visit. Their
+ * ring belongs on the element that takes focus, not an inner view.
  */
 test('Checkbox and Switch show a focus indicator', async ({ page }) => {
   await openShowcase(page);

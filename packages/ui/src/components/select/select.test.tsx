@@ -173,7 +173,7 @@ describe('a class on SelectContent', () => {
       expect(style.borderRadius).toBeUndefined();
       expect(style.borderWidth).toBeGreaterThan(0);
     } finally {
-      Dimensions.set({ window: phone, screen: phone });
+      await act(() => Dimensions.set({ window: phone, screen: phone }));
     }
   });
 });

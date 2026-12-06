@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '../../test/render';
 import { ErrorState } from './error-state';
 import { nextTask, pendingCallback } from '../../test/async';
 
-// A group that failed to load showed only "Try again", which cannot fix a deleted group:
-// the screen left no way out but the tab bar.
+// An error that retrying cannot fix, such as a deleted group, needs a way out besides
+// "Try again".
 describe('ErrorState', () => {
   it('offers a way out beside the retry', async () => {
     const back = jest.fn();
@@ -21,7 +21,6 @@ describe('ErrorState', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
   });
 
-  // `void onRetry()`: a second tap retried twice, and a failed retry went unhandled.
   it('is busy while a retry runs, and can retry again after one fails', async () => {
     const retry = pendingCallback();
     await render(<ErrorState onRetry={retry.callback} />);

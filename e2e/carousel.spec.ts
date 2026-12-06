@@ -26,6 +26,17 @@ test('a dot brings its slide into view and becomes the current tab', async ({ pa
   await expect.poll(() => showing(page, 'Raku firing day')).toBe(true);
 });
 
+test('the carousel viewport scrolls from the keyboard', async ({ page }) => {
+  const region = await openCarousel(page);
+  const viewport = region.locator('[tabindex="0"]').filter({
+    has: page.getByText('Glaze chemistry evening', { exact: true }),
+  });
+  await viewport.focus();
+  await expect(viewport).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => viewport.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('the arrow keys move between dots and Enter chooses one', async ({ page }) => {
   await openCarousel(page);
   await dot(page, 1).focus();

@@ -83,7 +83,7 @@ function RadioGroup({
         disabled={disabled}
         className={cn('gap-2', className)}
         // Flattened: on web the primitive's Radix root spreads this into an object, and a style
-        // array became numeric keys the browser rejects.
+        // array becomes numeric keys the browser rejects.
         style={StyleSheet.flatten(style)}
         {...props}
       >
@@ -103,8 +103,8 @@ function RadioGroupItem({
 }: RadioGroupItemProps) {
   const group = useContext(RadioGroupContext);
   const selected = group.value === itemValue;
-  // The group's own, read here: the primitive's Slot lets the child's `disabled` win, so an
-  // item that passed only its own left a disabled group's items enabled.
+  // The group's own, read here: the primitive's Slot lets the child's `disabled` win over
+  // the group's.
   const disabled = group.disabled || Boolean(itemDisabled);
   useAgentChoice({
     id: itemValue,
@@ -137,8 +137,7 @@ function RadioGroupItem({
           { borderRadius: label ? visual.radiusSm : size / 2 },
           className
         )}
-        // Worked out from the circle, which is smaller than the minimum on every side; a fixed
-        // 12 left the default 18pt circle at 42.
+        // Worked out from the circle, so the target reaches the minimum whatever its size.
         hitSlop={touchHitSlop(size, size)}
         {...props}
       >

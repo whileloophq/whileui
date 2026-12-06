@@ -139,9 +139,8 @@ describe('AlertDialog', () => {
     }
   });
 
-  // The effect that shows the system alert re-ran whenever `setOpen` changed identity, and
-  // `setOpen` followed `onOpenChange`: an owner that re-rendered with a new inline handler
-  // while the alert was up showed it a second time.
+  // The owner passes a new inline `onOpenChange` on each render; `setOpen` must keep one
+  // identity, or the effect that shows the alert runs again.
   it('shows the system alert once while its owner re-renders', async () => {
     const original = Platform.OS;
     Platform.OS = 'ios';
@@ -168,8 +167,6 @@ describe('AlertDialog', () => {
     }
   });
 
-  // The system alert's confirm ran only the Action's own `onPress`; an `asChild` button's
-  // handler, which the themed panel runs, never fired there.
   it("runs an asChild action's own handler from the system alert", async () => {
     const original = Platform.OS;
     Platform.OS = 'android';
@@ -203,8 +200,6 @@ describe('AlertDialog', () => {
     }
   });
 
-  // The buttons replaced the caller's `style` with their own literal one, and their token
-  // values beat the caller's classes.
   it("lets a caller's class and style beat the buttons' theme values", async () => {
     await render(
       <AlertDialog defaultOpen>
@@ -237,20 +232,14 @@ describe('AlertDialog', () => {
     expect(panel.borderWidth).toBeGreaterThan(0);
   });
 
-  // Regression: neither control set an `accessibilityRole`, so both buttons in a
-  // destructive confirmation announced as plain views.
-  //
-  // The related fix — `accessible={false}` on the backdrop and the panel, so iOS stops
-  // collapsing the whole dialog into one accessibility element — is deliberately not
-  // asserted here. RNTL walks the React tree and finds descendants regardless of an
-  // ancestor's `accessible` prop, so this layer cannot tell the two states apart. That
-  // one is a native E2E gate.
+  // `accessible={false}` on the backdrop and the panel, which keeps iOS from collapsing the
+  // dialog into one element, is not asserted here: RNTL finds descendants whatever an
+  // ancestor's `accessible` prop says. The native E2E flows hold it.
   it('announces its buttons as buttons', async () => {
     await render(<Example open />);
 
     expect(screen.getByRole('button', { name: 'Keep' })).toBeOnTheScreen();
-    // Two: the trigger and the confirm action. The trigger only became a button in the
-    // same sweep, so one match here would mean one of them had regressed.
+    // Two: the trigger and the confirm action.
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
   });
 
@@ -261,8 +250,7 @@ describe('AlertDialog', () => {
 });
 
 describe('AlertDialog font', () => {
-  // These parts rendered React Native's own Text, which reads nothing from FontProvider, so
-  // under an app font the dialog's words fell back to the system face on every platform.
+  // React Native's own Text reads nothing from FontProvider, so these parts must not use it.
   it('sets its title, description and text buttons in the app font', async () => {
     await render(
       <FontProvider

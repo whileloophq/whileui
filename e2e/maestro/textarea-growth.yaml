@@ -1,11 +1,10 @@
 appId: dev.whileloop.showcase
 name: A growing textarea keeps its new line above the keyboard
 ---
-# iOS reveals the caret once, when the keyboard opens; a line added after that went under
-# the keyboard. The textarea now asks its scroll view to keep its bottom in sight as it
-# grows. The tap on the field after the last line is the proof: with the field under the
-# keyboard, the tap lands on a key and changes the text, and the exact text no longer
-# matches.
+# iOS reveals the caret once, when the keyboard opens, so the textarea asks its scroll
+# view to keep its bottom in sight as it grows. The tap on the field after the last line
+# is the proof: with the field under the keyboard, the tap lands on a key, changes the
+# text, and the exact text does not match.
 - stopApp
 - launchApp
 - extendedWaitUntil:
@@ -16,12 +15,17 @@ name: A growing textarea keeps its new line above the keyboard
 - tapOn:
     text: '.*Forms.*'
 - waitForAnimationToEnd
+# Scroll to the next section, below the field, not to the field's label: Android reports a
+# view cut off at the screen's edge by its visible strip, so a label a few pixels into view
+# counts as fully visible and the field below it stays off screen.
 - scrollUntilVisible:
-    element: 'What was it for\?'
+    element: 'Suggestions that narrow as you type'
     direction: DOWN
     timeout: 60000
+# Empty, a multiline field on iOS is named by its label and then its placeholder, so the
+# selector that finds it allows for the rest; its typed text must still match exactly.
 - waitForAnimationToEnd
-- tapOn: 'Dinner at Kikunoi, split four ways'
+- tapOn: '.*Dinner at Kikunoi, split four ways'
 - inputText: 'Line one'
 - pressKey: Enter
 - inputText: 'Line two'

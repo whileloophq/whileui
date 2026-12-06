@@ -30,6 +30,29 @@ export interface UseMultiSelectionProps {
 
 const EMPTY: readonly string[] = [];
 
+/** Spread on the container. */
+export interface MultiSelectionGroupProps {
+  role: 'group';
+  'aria-label'?: string;
+}
+
+/** Spread on each item's `Pressable`. */
+export interface MultiSelectionItemProps {
+  role: 'checkbox';
+  'aria-checked': boolean;
+  disabled: boolean;
+  onPress: () => void;
+}
+
+export interface MultiSelection {
+  /** Currently selected IDs, ordered by when they were chosen. */
+  selected: readonly string[];
+  /** Toggles an ID on or off, as a press on its item does. */
+  toggle: (id: string) => void;
+  getGroupProps: () => MultiSelectionGroupProps;
+  getItemProps: (id: string) => MultiSelectionItemProps;
+}
+
 /** Checkbox behavior for independently selectable items in a caller-owned layout. */
 export function useMultiSelection({
   items,
@@ -37,7 +60,7 @@ export function useMultiSelection({
   value,
   defaultValue = EMPTY,
   onValueChange,
-}: UseMultiSelectionProps) {
+}: UseMultiSelectionProps): MultiSelection {
   const [internalValue, setInternalValue] = useState<readonly string[]>(defaultValue);
   const selected = value ?? internalValue;
 
@@ -70,12 +93,19 @@ export function useMultiSelection({
     choices: items,
   });
 
-  function getItemProps(id: string) {
+  function getGroupProps(): MultiSelectionGroupProps {
+    return {
+      role: 'group',
+      ...(label ? { 'aria-label': label } : null),
+    };
+  }
+
+  function getItemProps(id: string): MultiSelectionItemProps {
     const item = items.find((entry) => entry.id === id);
     const disabled = item?.disabled ?? false;
 
     return {
-      role: 'checkbox' as const,
+      role: 'checkbox',
       'aria-checked': selected.includes(id),
       disabled,
       onPress() {
@@ -84,5 +114,5 @@ export function useMultiSelection({
     };
   }
 
-  return { selected, getItemProps };
+  return { selected, toggle, getGroupProps, getItemProps };
 }

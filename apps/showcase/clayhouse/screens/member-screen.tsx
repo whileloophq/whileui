@@ -15,7 +15,7 @@ import {
   useToast,
 } from '@thewhileloop/whileui';
 import { MEMBER, images } from '../data';
-import { mono, serifItalic, poster } from '../fonts';
+import { serifItalic, poster } from '../fonts';
 import { useFiringAlerts } from '../studio-state';
 import { GUTTER, Reveal, Scrim, SectionHeader, TabScreen, type IconName } from '../ui';
 
@@ -58,10 +58,10 @@ function StudioPass() {
         C
       </Text>
       <View className="flex-row items-center justify-between">
-        <Text size="xs" className="tracking-widest text-primary-foreground" style={mono}>
+        <Text size="xs" className="tracking-widest text-primary-foreground font-mono">
           CLAYHOUSE · OPEN STUDIO
         </Text>
-        <Text size="xs" className="text-primary-foreground" style={mono}>
+        <Text size="xs" className="text-primary-foreground font-mono">
           No. {MEMBER.number}
         </Text>
       </View>
@@ -70,7 +70,7 @@ function StudioPass() {
       </Text>
       <View className="mt-4 flex-row gap-8">
         <View>
-          <Text size="xs" className="text-primary-foreground" style={mono}>
+          <Text size="xs" className="text-primary-foreground font-mono">
             PLAN
           </Text>
           <Text size="base" className="font-semibold text-primary-foreground">
@@ -78,7 +78,7 @@ function StudioPass() {
           </Text>
         </View>
         <View>
-          <Text size="xs" className="text-primary-foreground" style={mono}>
+          <Text size="xs" className="text-primary-foreground font-mono">
             RENEWS
           </Text>
           <Text size="base" className="font-semibold text-primary-foreground">

@@ -7,33 +7,35 @@ behind these rules are in `docs/guidelines/`.
 
 1. Export from its own `index.ts` under `src/components/<name>/` or
    `src/blocks/<category>/`, and re-export from `src/index.ts`.
-2. Add it to its table in `docs/components.md`; the build reads those tables.
+2. Add it to its table in `docs/components.md`; the build reads those tables and fails on
+   a name the package does not export.
 3. Document its props: a doc comment on each prop, then a `docs/reference.md` section with
    an empty `<!-- api:Name -->` / `<!-- /api:Name -->` pair. `bun run docs:api` fills the
-   table from the types; a hand-written table fails the build.
-4. Add a demo to `apps/showcase/catalog`, as a product scene with real copy.
-5. Declare its maturity in `docs/stability.md`. Anything new starts `experimental`; a demo
-   alone never makes it `stable` (`docs/architecture.md` > Maturity and lifecycle).
+   table from the types; a hand-written table fails the build. A hook or part documented
+   inside its family's section is mapped to it in `SECTION_OF` in
+   `scripts/build-agent-docs.mjs`; every other export, a helper or a constant, is named
+   in the section it belongs to. The build fails on an index entry with no section and on
+   an export no doc names.
+4. Add a demo to `apps/catalog`, as a product scene with real copy.
+5. Declare its maturity in `docs/stability.md`: anything new starts `experimental`
+   (`docs/architecture.md` > Maturity and lifecycle).
 6. A block that introduces a flow goes in the Flow patterns table in `docs/reference.md`.
 
 Changing a prop: update its doc comment and `@default`, run `bun run docs:api`, update the
-demo. Removing: remove it from `docs/components.md`, the reference, the README and the showcase, with no orphan
-reference. A block extracted from an app is not done until the app imports it in the same
-change.
+demo. Removing: remove it from `docs/components.md`, the reference, the README and the
+showcase, leaving no orphan reference. A block extracted from an app is not done until the
+app imports it in the same change.
 
 ## Theme and tokens
 
 - Components use semantic classes (`bg-background`, `text-foreground`); no theme code in
   the library. Theme switching goes through `useUniwind()` and `Uniwind.setTheme()`, never
   local React state.
-- `src/core/` (`theme-contract.ts`, `visual-token-contract.ts`, `theme-derive.ts`,
-  `theme-presets.ts` and the rest) is canonical for token names, types and derivation.
-  It needs no renderer: lint, the graph test in `scripts/entry-weight.test.mjs` and the
-  Bun check in `verify:package` fail anything that imports outside it or touches a host
-  global (`docs/architecture.md` > The core entry). An app's CSS variable block is generated from a preset with
-  `themePresetToCss`; generated files are never hand-edited. Colours are `oklch(L C H)`
-  inside `@layer theme { :root { @variant light/dark { … } } }`. Every colour token has a
-  `*-foreground` pair.
+- `src/core/` is canonical for token names, types and derivation; it imports nothing
+  outside itself and reads no host global (`docs/architecture.md` > The core entry, >
+  Tokens). Colours are
+  `oklch(L C H)` inside `@layer theme { :root { @variant light/dark { … } } }`. Every
+  colour token has a `*-foreground` pair.
 - A custom theme defines every token in the contract or components fall back to unstyled
   values with no build error. `themeFromSeeds` builds a complete one; run
   `checkThemeContrast` on any palette before shipping it.
@@ -84,8 +86,8 @@ change.
   impossible state. Derive a controlled value instead of mirroring it into state in an
   effect; latch on a prop change during render. Copy `ref.current` into a local at the top
   of an effect whose cleanup reads it.
-- Keep animation progress and scroll-following in refs or shared values. No component
-  updates React state per frame.
+- Animation progress and scroll-following live in refs or shared values, never React
+  state per frame.
 
 ## Platforms
 
@@ -94,18 +96,16 @@ Three questions decide a component's shape, asked per component:
 1. **Same primitive everywhere?** One shared file. A cosmetic difference is a `web:` class;
    one small behavioural difference is a `Platform.OS` branch.
 2. **Same primitive, different interaction contract** (focus ownership, keyboard,
-   dismissal, DOM APIs)? A platform pair: the base file is the native implementation,
-   `.web.tsx` beside it is the browser one, a `*.platform.test.ts` holds them to one
-   signature, and the `*Props` live in one shared file. `check:platform` fails a shared
-   file past three `Platform` branches. The web half is proven by the browser suite, the
-   native half by Jest and Maestro.
+   dismissal, DOM APIs)? A platform pair (`docs/architecture.md` > Platform contract):
+   `.web.tsx` beside the native base file, a `*.platform.test.ts` holding them to one
+   signature, the `*Props` in one shared file. The browser suite proves the web half, Jest
+   and Maestro the native half.
 3. **A capability that does not exist everywhere** (camera, contacts, blur)? Never a
    branch in the library. The component renders the states and the app supplies the
    capability through a prop or a registered adapter, as `registerFrostedBlurView` does.
 
-A prop that acts on one platform only says so in its doc comment. Prefer a constraint
-that is inert on the other platform over a branch: `Container` caps width on web and is a
-plain `View` on a phone.
+Prefer a constraint that is inert on the other platform over a branch: `Container` caps
+width on web and is a plain `View` on a phone.
 
 ## Width and composition
 

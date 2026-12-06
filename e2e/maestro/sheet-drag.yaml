@@ -18,13 +18,15 @@ name: A sheet follows a pull down, closes past a third, and lets its list scroll
     centerElement: true
 - tapOn:
     text: '.*Layout.*'
-# Scroll by the button's text: searching by its id stopped short of it in about half
-# the runs, with the button already at the bottom edge.
+# Scroll by the button's text: by its id, the scroll often stops short with the button
+# at the bottom edge.
 - scrollUntilVisible:
     element:
       text: 'Open Sheet'
     direction: DOWN
-# Not centred: centring scrolls with momentum and left the button under the header.
+    # A phone that waits for each swipe to settle needs more than the default 20 seconds.
+    timeout: 60000
+# Not centred: centring scrolls with momentum and leaves the button under the header.
 - waitForAnimationToEnd
 
 # A short pull on the header springs back. The half-height sheet's top edge sits at
@@ -100,12 +102,16 @@ name: A sheet follows a pull down, closes past a third, and lets its list scroll
 - waitForAnimationToEnd
 - tapOn: 'Choose a language'
 - assertVisible: 'Español'
-# From the grabber, at about 62% with six languages: a pull that starts on a row would
-# also be a press.
+# A pull that starts on a row moves the sheet and does not choose the row. Starting on the
+# second row leaves room to pass the close distance, and the trigger still showing its
+# placeholder proves nothing was chosen. The grabber is no place to start: it is hidden
+# from accessibility, so iOS lists it to Maestro nowhere.
 - swipe:
-    start: '50%, 62%'
-    end: '50%, 92%'
+    from:
+      text: 'Español'
+    direction: DOWN
     duration: 900
 - extendedWaitUntil:
     notVisible: 'Español'
     timeout: 5000
+- assertVisible: 'Choose a language'

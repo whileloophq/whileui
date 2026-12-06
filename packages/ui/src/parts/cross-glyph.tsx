@@ -2,9 +2,8 @@ import { View } from 'react-native';
 import { cn } from '../lib/cn';
 
 /**
- * A close cross drawn from two rotated bars, centred exactly in its box. A "×" text
- * glyph sits wherever each font puts it — low and to one side in most — so a round
- * pressed background behind it looked off-centre.
+ * A close cross drawn from two rotated bars, centred exactly in its box: a "×" text glyph
+ * sits low and to one side in most fonts.
  */
 export function CrossGlyph({ size = 12, className }: { size?: number; className?: string }) {
   const bar = {

@@ -57,9 +57,11 @@ import { installAgentBridge, type AgentGuard, type AgentStep } from '@thewhilelo
 import { LineChart, type ChartData } from '@thewhileloop/whileui/charts';
 import { DatePickerInline } from '@thewhileloop/whileui/datepicker';
 import { FormModalRoute, tabsFromRouter } from '@thewhileloop/whileui/expo-router';
+// The app root without the layout blocks beside it.
+import { WhileUIProvider as RootProvider } from '@thewhileloop/whileui/provider';
 
 void withWhileUIViteCompat({});
-void [LineChart, DatePickerInline, FormModalRoute, tabsFromRouter];
+void [LineChart, DatePickerInline, FormModalRoute, tabsFromRouter, RootProvider];
 const chart: ChartData = [{ label: 'Mon', value: 3 }];
 void chart;
 void WHILEUI_LIGHT_THEME_COLORS;

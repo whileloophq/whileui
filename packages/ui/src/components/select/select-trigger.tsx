@@ -12,7 +12,7 @@ import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { controlHitSlop, fieldRecipe } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
-import { useFormFieldState } from '../form-field/form-field';
+import { fieldDescriptionProps, useFormFieldState } from '../form-field/form-field';
 import {
   useAgentSelectTrigger,
   useTurn,
@@ -62,10 +62,8 @@ export const SelectTrigger: ForwardRefComponent<SelectTriggerRef, SelectTriggerP
             focusRing,
             className
           )}
-          // Flattened, not an array. On web this primitive is merged through a Slot that
-          // spreads `style`, and spreading an array yields { 0: …, 1: … } — numeric keys
-          // that reach the DOM as indexed style properties and throw. The Select rendered
-          // nothing at all on web because of this.
+          // Flattened, not an array: on web this primitive is merged through a Slot that
+          // spreads `style`, and a spread array yields numeric keys that throw in the DOM.
           style={StyleSheet.flatten([
             withoutClassOverrides(fieldRecipe(visual, 'default'), className),
             styleProp,
@@ -74,6 +72,7 @@ export const SelectTrigger: ForwardRefComponent<SelectTriggerRef, SelectTriggerP
           disabled={effectiveDisabled}
           aria-invalid={ariaInvalid ?? field.invalid}
           hitSlop={controlHitSlop(visual, 'default')}
+          {...fieldDescriptionProps(field)}
           {...props}
         >
           <>{children}</>

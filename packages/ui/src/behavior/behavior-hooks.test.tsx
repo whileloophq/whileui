@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { agentQuery } from '../core/agent-registry';
 import { runAgent } from '../test/agent';
 import { useSingleSelection } from './single-selection';
@@ -53,7 +53,8 @@ describe('useSingleSelection', () => {
     expect((await runAgent([{ label: 'Views', action: 'select', args: ['monthly'] }])).ok).toBe(
       true
     );
-    expect(result.current.selected).toBe('monthly');
+    // `result` follows the hook in a passive effect, which can land after the step returns.
+    await waitFor(() => expect(result.current.selected).toBe('monthly'));
   });
 });
 

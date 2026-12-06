@@ -86,6 +86,7 @@ export function useAmountInput({
             `"${label}" takes an amount in ${currency} with ${places}${signed ? '' : ', not below zero'}.`
           );
         }
+        if (next === text) return 'unchanged';
         change(next);
       },
     },

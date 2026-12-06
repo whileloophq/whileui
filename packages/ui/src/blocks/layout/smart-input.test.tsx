@@ -1,5 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 import { act, render, screen, userEvent } from '../../test/render';
+import { agentQuery } from '../../core/agent-registry';
+import { runAgent } from '../../test/agent';
 import { MotionProvider } from '../../lib/motion-policy';
 import { SmartInput } from './smart-input';
 
@@ -25,8 +27,7 @@ describe('SmartInput', () => {
     expect(screen.getByText('right')).toBeOnTheScreen();
   });
 
-  // Not a row gap, a slot's padding and a field's padding past the slot, 36pt from the
-  // glyph; and one line sits on the slots' centre line, not above it.
+  // The text starts just past the slot's glyph, with no doubled padding between them.
   it('starts a card’s text beside its slots, centred on them', async () => {
     await render(
       <SmartInput
@@ -57,6 +58,36 @@ describe('SmartInput', () => {
     await user.type(screen.getByPlaceholderText('Ask'), 'hi');
 
     expect(onChangeText).toHaveBeenLastCalledWith('hi');
+  });
+
+  it('lets the agent edit an uncontrolled draft and keeps later typing visible to the bridge', async () => {
+    const user = userEvent.setup();
+    await render(<SmartInput placeholder="Message" defaultValue="Hi" maxLength={8} />);
+    expect(agentQuery('Message')[0]?.state?.value).toBe('Hi');
+
+    const invalid = await runAgent([{ label: 'Message', action: 'set', args: ['Too much text'] }]);
+    expect(invalid.ok).toBe(false);
+    const edit = await runAgent([{ label: 'Message', action: 'set', args: ['Hello'] }]);
+    expect(edit.ok).toBe(true);
+    expect(screen.getByDisplayValue('Hello')).toBeOnTheScreen();
+
+    await user.type(screen.getByPlaceholderText('Message'), '!');
+    expect(agentQuery('Message')[0]?.state?.value).toBe('Hello!');
+  });
+
+  it('does not expose a secret or let the agent edit a read-only composer', async () => {
+    await render(
+      <SmartInput
+        accessibilityLabel="Private draft"
+        defaultValue="secret"
+        readOnly
+        secureTextEntry
+      />
+    );
+    expect(agentQuery('Private draft')[0]?.state).toEqual({ secret: true, readOnly: true });
+    const edit = await runAgent([{ label: 'Private draft', action: 'set', args: ['new'] }]);
+    expect(edit.ok).toBe(false);
+    expect(edit.results[0]).toMatchObject({ ok: false, error: expect.stringMatching(/read-only/) });
   });
 
   describe('rotating placeholder', () => {
@@ -109,8 +140,6 @@ describe('SmartInput', () => {
       clearTimeoutSpy.mockRestore();
     });
 
-    // A 25 ms interval polled through every phase: it ran through the whole pause, and a
-    // character typed every third tick, at 75 ms where 65 was asked for.
     it('takes each step at its own delay, and waits out the pause without a timer firing', async () => {
       const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
       await render(
@@ -148,7 +177,8 @@ describe('SmartInput', () => {
   });
 });
 
-// Uniwind applies inline style after `className`, so the token values beat a caller's class.
+// Uniwind applies inline style after `className`, so token values set inline would
+// beat a caller's class.
 describe('SmartInput class overrides', () => {
   it("lets the container's and the field's classes beat their token values", async () => {
     await render(

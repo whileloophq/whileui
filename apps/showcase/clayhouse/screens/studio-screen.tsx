@@ -42,7 +42,7 @@ import {
 } from '../data';
 import { FiringCurve } from '../firing-curve';
 import { FiringSchedule } from '../firing-schedule';
-import { mono, serifItalic, poster } from '../fonts';
+import { serifItalic, poster } from '../fonts';
 import { useFiring, useFiringAlerts } from '../studio-state';
 import { GUTTER, Reveal, Scrim, SectionHeader, TabScreen } from '../ui';
 import { formatTemp, type LiveFiring } from '../use-live-firing';
@@ -114,8 +114,7 @@ function Hero({ firing }: { firing: LiveFiring }) {
             <Text
               variant="eyebrow"
               size="xs"
-              className="uppercase tracking-widest text-foreground"
-              style={mono}
+              className="uppercase tracking-widest text-foreground font-mono"
             >
               Kiln 2 · glaze firing
             </Text>
@@ -169,13 +168,13 @@ function FiringPanel({
       <Separator className="mt-6" />
       <View className="flex-row items-center justify-between py-4">
         <View className="gap-2">
-          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest font-mono">
             Witness cones
           </Text>
           <WitnessCones temp={firing.temp} />
         </View>
         <View className="items-end gap-2">
-          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest font-mono">
             Alert at {formatTemp(FIRING_PEAK)}
           </Text>
           <Switch
@@ -212,7 +211,7 @@ function PiecesInKiln() {
           <Text size="sm" className="text-muted-foreground">
             {piece.glaze}
           </Text>
-          <Text size="xs" className="mt-1 text-muted-foreground" style={mono}>
+          <Text size="xs" className="mt-1 text-muted-foreground font-mono">
             {piece.spot.toUpperCase()}
           </Text>
         </View>
@@ -243,7 +242,7 @@ function StudioBoard() {
                 <Text size="base" className="font-semibold text-foreground">
                   {post.author}
                 </Text>
-                <Text size="xs" className="text-muted-foreground" style={mono}>
+                <Text size="xs" className="text-muted-foreground font-mono">
                   {post.time}
                 </Text>
               </View>

@@ -92,7 +92,11 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function useToast() {
   const context = useContext(ToastContext);
   if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
+    // The message names `WhileUIProvider`, not `ToastProvider`: an app told to add
+    // `ToastProvider` would add a second root.
+    throw new Error(
+      'useToast needs a toast provider above it: render the app inside WhileUIProvider, which brings one.'
+    );
   }
   return context;
 }
@@ -174,10 +178,8 @@ export function ToastProvider({ children }: ToastProviderProps) {
   return <ToastContext.Provider value={contextValue}>{children}</ToastContext.Provider>;
 }
 
-// A toast is a bar on the inverse surface: the theme's foreground as its fill and its
-// background as its ink, so it stands apart from the screen in a light theme and a dark
-// one alike. One line, or two with a description, and the same height every time; older
-// toasts stack behind the newest one instead of piling down the screen.
+// A toast is a bar on the inverse surface (the theme's foreground as fill, its background
+// as ink), so it stands apart in light and dark themes. Older toasts stack behind the newest.
 
 /** How many toasts show in the stack; older ones wait, hidden, behind it. */
 const STACK_VISIBLE = 3;
@@ -326,7 +328,6 @@ function Toast({
     if (Platform.OS !== 'ios') return;
     const message = [title, description].filter(Boolean).join('. ');
     if (message) AccessibilityInfo.announceForAccessibility(message);
-    // Announce on appearance only; a re-render must not repeat it.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per toast, by design
   }, []);
 
@@ -434,7 +435,7 @@ function Toast({
 export interface ToastContainerProps extends ViewProps {
   /**
    * The edge toasts come from. At the bottom they sit above WhileUI's `BottomNav`,
-   * `FloatingBottomNav`, `TabBar` or `DockedInput` along that edge, and above the
+   * `FloatingBottomNav`, `TabBar`, `DockedInput` or `Chat` composer along that edge, and above the
    * keyboard while it is open, whichever reaches higher. On the web from 768 points wide
    * they stack in that edge's right-hand corner. @default 'bottom'
    */
@@ -490,6 +491,8 @@ function ToastContainerItem({
   const animate = motion.animationsEnabled;
   const fast = motion.durations.fast;
   const normal = motion.durations.normal;
+  // The policy's choice, so `mode="reduced"` and `mode="full"` hold over the system setting.
+  const reduceMotion = motion.reanimatedReduceMotion;
   const [held, setHeld] = useState(false);
   const handleDismiss = useCallback(() => dismiss(toast.id), [dismiss, toast.id]);
   // -1 when the stack sits at the top, so "toward the edge" is up; 1 at the bottom.
@@ -511,8 +514,12 @@ function ToastContainerItem({
   // finished to the place it ended, and a pinned toast no longer follows its stack.
   useEffect(() => {
     // Once at rest it stays: a rerun eases 1 to 1.
-    if (animate) enter.set(withTiming(1, { duration: normal, easing: Easing.out(Easing.cubic) }));
-  }, [animate, enter, normal]);
+    if (animate) {
+      enter.set(
+        withTiming(1, { duration: normal, easing: Easing.out(Easing.cubic), reduceMotion })
+      );
+    }
+  }, [animate, enter, normal, reduceMotion]);
 
   // Behind toasts step away from the edge and, collapsed, shrink; past the visible few
   // they fade. An ease-out curve, not a spring: nothing overshoots its place.
@@ -520,11 +527,23 @@ function ToastContainerItem({
     const y = -toward * lift;
     const scale = expanded ? 1 : 1 - Math.min(depth, STACK_VISIBLE) * STACK_SHRINK;
     const opacity = depth < STACK_VISIBLE ? 1 : 0;
-    const ease = { duration: normal, easing: Easing.out(Easing.cubic) };
+    const ease = { duration: normal, easing: Easing.out(Easing.cubic), reduceMotion };
     stackY.set(animate ? withTiming(y, ease) : y);
     stackScale.set(animate ? withTiming(scale, ease) : scale);
-    stackOpacity.set(animate ? withTiming(opacity, { duration: fast }) : opacity);
-  }, [animate, depth, expanded, fast, lift, normal, stackOpacity, stackScale, stackY, toward]);
+    stackOpacity.set(animate ? withTiming(opacity, { duration: fast, reduceMotion }) : opacity);
+  }, [
+    animate,
+    depth,
+    expanded,
+    fast,
+    lift,
+    normal,
+    reduceMotion,
+    stackOpacity,
+    stackScale,
+    stackY,
+    toward,
+  ]);
 
   const pan = usePanGesture({
     enabled: front,
@@ -553,7 +572,6 @@ function ToastContainerItem({
         dragY.set(withTiming(0, back));
         return;
       }
-      // Carried off the way it was thrown, then removed.
       const leave = { duration: fast };
       const done = () => {
         'worklet';
@@ -644,8 +662,7 @@ export function ToastContainer({
   const [sizes, setSizes] = useState<Record<string, Size>>({});
   const [hovered, setHovered] = useState(false);
   // The toast holding keyboard focus. A browser fires no blur when the focused element is
-  // removed, so focus counts only while its toast is still here; otherwise dismissing it
-  // left the stack attended and every timer paused.
+  // removed, so focus counts only while its toast is still here.
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const focused = focusedId !== null && toasts.some((toast) => toast.id === focusedId);
 

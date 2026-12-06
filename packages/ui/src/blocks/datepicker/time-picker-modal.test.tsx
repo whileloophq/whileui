@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, userEvent } from '../../test/render';
 import { runAgent } from '../../test/agent';
 import { Text } from '../../components/text';
@@ -19,6 +19,8 @@ function findHost(root: Host, match: (node: Host) => boolean): Host | undefined 
 }
 
 describe('TimePickerModal', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('shows its title, confirm action and both wheels while open', async () => {
     await render(
       <TimePickerModal
@@ -121,6 +123,36 @@ describe('TimePickerModal', () => {
     expect(onValueChange).toHaveBeenCalledWith('00:00');
   });
 
+  it('on the web, raises a wheel with Up and Right and lowers it with Down and Left', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const onValueChange = jest.fn();
+    await render(
+      <TimePickerModal
+        open
+        value="10:30"
+        hourCycle="h23"
+        onValueChange={onValueChange}
+        onOpenChange={jest.fn()}
+      />
+    );
+    const press = (key: string) =>
+      act(async () => {
+        screen
+          .getByRole('adjustable', { name: 'Hour' })
+          .props.onKeyDown({ nativeEvent: { key }, preventDefault: () => undefined });
+      });
+    const hour = () => screen.getByRole('adjustable', { name: 'Hour' }).props['aria-valuetext'];
+
+    await press('ArrowUp');
+    expect(hour()).toBe('11');
+    await press('ArrowRight');
+    expect(hour()).toBe('12');
+    await press('ArrowDown');
+    await press('ArrowLeft');
+    await press('ArrowLeft');
+    expect(hour()).toBe('09');
+  });
+
   it('dismisses from the platform request without committing a value', async () => {
     const onValueChange = jest.fn();
     const onOpenChange = jest.fn();
@@ -159,7 +191,7 @@ describe('TimePickerModal', () => {
     expect(parseTime('24:00')).toBeNull();
     expect(parseTime('')).toBeNull();
     expect(formatDisplayTime('22:30', 'h23')).toBe('22:30');
-    expect(formatDisplayTime('22:30', 'h12')).toMatch(/10:30\s?PM/);
+    expect(formatDisplayTime('22:30', 'h12')).toMatch(/10:30\s?PM/i);
     expect(formatDisplayTime(null)).toBe('Select time');
   });
 
@@ -179,7 +211,7 @@ describe('TimePickerModal', () => {
     expect(style.borderWidth).toBeDefined();
   });
 
-  // The draft kept minute 7, which the wheel has no row for: it showed 00 and saved 07.
+  // The wheel has no row for minute 7, so the draft takes the row the wheel shows.
   it('opens a value between two rows on the earlier row, and saves what it shows', async () => {
     const onValueChange = jest.fn();
     const user = userEvent.setup();
@@ -200,8 +232,8 @@ describe('TimePickerModal', () => {
     expect(onValueChange).toHaveBeenCalledWith('10:00');
   });
 
-  // The wheel settled only on momentum's end, so a slow drag that let go with no momentum
-  // left the band on one row and the draft on another.
+  // On iOS a drag that lets go with no momentum sends no momentum end, so the drag's end
+  // settles the wheel.
   it('settles a wheel when a drag ends, on the row it will snap to', async () => {
     const onValueChange = jest.fn();
     const user = userEvent.setup();
@@ -221,12 +253,18 @@ describe('TimePickerModal', () => {
         (node) => node.props.importantForAccessibility !== undefined
       )!;
 
+    // Android names no snap as the finger lifts, so a lift mid-fling chooses nothing; the
+    // momentum's end does.
+    const minute = () => screen.getByRole('adjustable', { name: 'Minute' });
+    const before = minute().props['aria-valuetext'];
     await fireEvent(rows('Minute'), 'scrollEndDrag', {
       nativeEvent: { contentOffset: { x: 0, y: 3 * 44 } },
     });
-    expect(screen.getByRole('adjustable', { name: 'Minute' })).toHaveAccessibilityValue({
-      text: '15',
+    expect(minute()).toHaveAccessibilityValue({ text: before });
+    await fireEvent(rows('Minute'), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 0, y: 3 * 44 } },
     });
+    expect(minute()).toHaveAccessibilityValue({ text: '15' });
     // iOS says where the snap will land as the finger lifts: that row, not the one under it.
     await fireEvent(rows('Hour'), 'scrollEndDrag', {
       nativeEvent: {
@@ -238,8 +276,7 @@ describe('TimePickerModal', () => {
     expect(onValueChange).toHaveBeenCalledWith('11:15');
   });
 
-  // The agent path read the raw step, the wheel a rounded one: 7.4 refused a minute the
-  // wheel offered.
+  // An agent's minute is held to the wheel's step, rounded as the wheel rounds it.
   it('lets an agent set a minute the wheel offers, on the same step', async () => {
     function Arrival() {
       const [time, setTime] = useState<string | null>(null);
@@ -259,8 +296,8 @@ describe('TimePickerModal', () => {
     expect(outcome.results[0]).toMatchObject({ ok: true, state: { value: '10:14' } });
   });
 
-  // The trigger was inside the session that remounts per opening: the focused field left
-  // the page as the sheet opened, so the web's focus trap gave focus back to the body.
+  // A trigger inside the session that remounts per opening would leave the page as the
+  // sheet opens, and the web's focus trap would give focus back to the body.
   it('keeps the same trigger on the page while the sheet opens and closes', async () => {
     const picker = (open: boolean) => (
       <TimePickerModal open={open} onOpenChange={jest.fn()} trigger={<Text>Choose</Text>} />

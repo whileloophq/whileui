@@ -65,23 +65,93 @@ describe('agentAct', () => {
     }
   });
 
-  it('fails a step that sets nothing: already so, or ignored by its owner', async () => {
+  // A repeated step answers at once, rather than failing after the time an owner may take.
+  it('succeeds at once, running nothing, when the control already holds the value', async () => {
+    const guard = jest.fn(() => true);
+    setAgentGuard(guard);
     const same = volume();
     try {
-      const result = await agentAct([{ label: 'Volume', action: 'set', args: [3] }]);
-      expect(result.results[0]).toMatchObject({
-        ok: false,
-        error:
-          '"set" left Volume as it was ({"value":3,"muted":false}): it was already so, or the app did not take the change.',
-      });
+      const start = Date.now();
+      const result = await agentAct([
+        { label: 'Volume', action: 'set', args: [3] },
+        { label: 'Volume', action: 'set', args: [5] },
+        { label: 'Volume', action: 'set', args: [5] },
+      ]);
+      expect(Date.now() - start).toBeLessThan(500);
+      expect(result.ok).toBe(true);
+      expect(result.results).toMatchObject([
+        { ok: true, unchanged: true, state: { value: 3 } },
+        { ok: true, state: { value: 5 } },
+        { ok: true, unchanged: true, state: { value: 5 } },
+      ]);
+      expect(result.results[1]).not.toHaveProperty('unchanged');
+      // Nothing to approve where nothing changes.
+      expect(guard).toHaveBeenCalledTimes(1);
     } finally {
+      setAgentGuard(undefined);
       same.unregister();
     }
+  });
+
+  it('succeeds when the action finds the control already as asked, in another form', async () => {
+    let level = 3;
+    const set = jest.fn((next: unknown) => {
+      if (Number(next) === level) return 'unchanged' as const;
+      level = Number(next);
+    });
+    const off = registerAgentControl({
+      kind: 'number-field',
+      label: 'Seats',
+      read: () => ({ value: level }),
+      actions: { set },
+    });
+    try {
+      const result = await agentAct([{ label: 'Seats', action: 'set', args: ['3'] }]);
+      expect(result.results[0]).toMatchObject({ ok: true, unchanged: true, state: { value: 3 } });
+      expect(set).toHaveBeenCalledWith('3');
+    } finally {
+      off();
+    }
+  });
+
+  it("fails a step its control's owner ignores", async () => {
     const ignored = volume(true);
     try {
-      expect((await agentAct([{ label: 'Volume', action: 'set', args: [7] }])).ok).toBe(false);
+      expect(
+        (await agentAct([{ label: 'Volume', action: 'set', args: [7] }])).results[0]
+      ).toMatchObject({
+        ok: false,
+        error:
+          '"set" left Volume as it was ({"value":3,"muted":false}): the app did not take the change.',
+      });
     } finally {
       ignored.unregister();
+    }
+  });
+
+  // Over JSON an agent can send anything: a string must not spread into characters, nor a
+  // name every object inherits run as an action.
+  it('refuses arguments that are not a list, and actions the control does not own', async () => {
+    const control = volume();
+    try {
+      const spread = await agentAct([
+        { label: 'Volume', action: 'set', args: '7' as unknown as unknown[] },
+      ]);
+      expect(spread.results[0]).toMatchObject({
+        ok: false,
+        error: '"args" is a list of arguments, such as [3].',
+      });
+      for (const action of ['constructor', 'toString', '__proto__']) {
+        const inherited = await agentAct([{ label: 'Volume', action }]);
+        expect(inherited.results[0]).toMatchObject({
+          ok: false,
+          error: expect.stringMatching(
+            new RegExp(`^"${action}" is not an action of c\\d+\\. Allowed: set\\.$`)
+          ),
+        });
+      }
+    } finally {
+      control.unregister();
     }
   });
 
@@ -101,8 +171,8 @@ describe('agentAct', () => {
     }
   });
 
-  // `docs/renderer-boundary.md`: the core runs where nothing draws, such as Bun, which has
-  // no frame clock; a step that waited on one there would never settle.
+  // The core runs where nothing draws, such as Bun, which has no frame clock; a step that
+  // waited on one there would never settle.
   it('runs its steps on a host with no frame clock', async () => {
     const frameClock = globalThis.requestAnimationFrame;
     // @ts-expect-error -- a host that draws nothing has no frame clock at all
@@ -120,7 +190,7 @@ describe('agentAct', () => {
     }
   });
 
-  // A guard whose own check failed made `agentAct` reject, and the agent never got an answer.
+  // The agent still gets an answer when the guard's own check fails.
   it('fails the step, without running it, when the guard throws', async () => {
     const control = volume();
     setAgentGuard(async () => {
@@ -157,8 +227,7 @@ describe('agentAct', () => {
     });
   });
 
-  // A save's toast is the only sign it worked; an agent that has to snapshot again to find
-  // it, before it times out, often missed it.
+  // A save's toast may be its only sign it worked, and can time out before a second snapshot.
   it("lists the statuses a step raised in that step's result", async () => {
     const unregister = registerAgentControl({
       kind: 'button',
@@ -268,6 +337,26 @@ describe('sections', () => {
     }
   });
 
+  it("queries names and items' labels and ids, never the snapshot's keys", () => {
+    const off = [
+      registerAgentControl({
+        kind: 'radio-group',
+        label: 'Size',
+        read: () => ({ value: 'm', items: [{ id: 'xl-38', label: 'Medium', selected: true }] }),
+        actions: { select: () => {} },
+      }),
+    ];
+    try {
+      expect(agentQuery('medium').map(({ label }) => label)).toEqual(['Size']);
+      expect(agentQuery('size').map(({ label }) => label)).toEqual(['Size']);
+      // The id an agent passes to `select`, as an earlier result or error gave it.
+      expect(agentQuery('xl-38').map(({ label }) => label)).toEqual(['Size']);
+      for (const key of ['label', 'selected', 'id', 'items']) expect(agentQuery(key)).toEqual([]);
+    } finally {
+      off.forEach((unregister) => unregister());
+    }
+  });
+
   it('prefers a label that has the separator in it to a section', async () => {
     const off = [field('Size > Width'), field('Width', 'Size')];
     try {
@@ -281,7 +370,9 @@ describe('sections', () => {
 });
 
 describe('agentSubscribe', () => {
-  const frame = () => new Promise((resolve) => setTimeout(resolve, 20));
+  // The registry reports a frame and a task after a change; waiting the same way, queued
+  // after it, orders the two by the timer queue, which a fixed delay does not under load.
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
   // Half a second between a live control's reports, less the millisecond a timer may fire
   // early by.
   const LIVE_GAP = 490;
@@ -450,6 +541,61 @@ describe('one act call at a time', () => {
       expect(isAgentRunning()).toBe(false);
     } finally {
       control.unregister();
+    }
+  });
+});
+
+// Tabs whose panel mounts its fields some time after the tab opens, as a lazy screen does
+// on a cold start. Closing a tab unmounts its fields.
+function slowTabs(mountAfterMs: number) {
+  let open = 'home';
+  let unmount: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const show = (tab: string) => {
+    open = tab;
+    clearTimeout(timer);
+    unmount?.();
+    unmount = undefined;
+    if (tab === 'billing') {
+      timer = setTimeout(() => {
+        let value = '';
+        unmount = registerAgentControl({
+          kind: 'text-field',
+          label: 'Card name',
+          read: () => ({ value }),
+          actions: { set: (next) => (value = String(next)) },
+        });
+      }, mountAfterMs);
+    }
+  };
+  const off = registerAgentControl({
+    kind: 'tabs',
+    label: 'Settings',
+    read: () => ({ value: open }),
+    actions: { select: (tab) => show(String(tab)) },
+    places: {
+      closed: () =>
+        ['home', 'billing'].filter((tab) => tab !== open).map((id) => ({ id, label: id })),
+      opening: (id) => ({ action: 'select', args: [id] }),
+      putBack: (before) =>
+        before.value === open ? undefined : { action: 'select', args: [before.value] },
+    },
+  });
+  return () => {
+    clearTimeout(timer);
+    unmount?.();
+    off();
+  };
+}
+
+describe('looking behind closed places', () => {
+  it('finds a control that mounts a few frames after its place opens', async () => {
+    const off = slowTabs(40);
+    try {
+      const outcome = await agentAct([{ label: 'Card name', action: 'set', args: ['Ana'] }]);
+      expect(outcome.results[0]).toMatchObject({ ok: true, opened: ['Settings > billing'] });
+    } finally {
+      off();
     }
   });
 });

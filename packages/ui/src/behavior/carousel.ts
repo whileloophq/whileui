@@ -117,6 +117,7 @@ export function useCarousel({
         if (!Number.isInteger(next) || next < 0 || next >= slides.length) {
           throw new Error(`"${label}" takes an index from 0 to ${slides.length - 1}.`);
         }
+        if (next === index) return 'unchanged';
         go(next);
       },
     },

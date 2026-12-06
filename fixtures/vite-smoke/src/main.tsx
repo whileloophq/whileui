@@ -1,3 +1,4 @@
+import './global.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -21,7 +22,6 @@ import {
   WhileUIProvider,
   type SelectOption,
 } from '@thewhileloop/whileui';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CodeBlock } from '@thewhileloop/whileui/code';
 import { Markdown } from '@thewhileloop/whileui/markdown';
 import { LineChart } from '@thewhileloop/whileui/charts';
@@ -96,10 +96,9 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <SafeAreaProvider>
-      <WhileUIProvider>
-        <App />
-      </WhileUIProvider>
-    </SafeAreaProvider>
+    {/* No SafeAreaProvider: WhileUIProvider brings one when nothing above it does. */}
+    <WhileUIProvider>
+      <App />
+    </WhileUIProvider>
   </React.StrictMode>
 );

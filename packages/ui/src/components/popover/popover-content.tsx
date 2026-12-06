@@ -48,8 +48,8 @@ export const PopoverContent: ForwardRefComponent<PopoverPrimitive.ContentRef, Po
       useNestedOverlay(open, () => onOpenChange(false));
       // Keeps the panel off the screen edge and out from under the notch.
       const defaultInsets = useOverlayInsets(visual);
-      // A field inside the popover brings up the keyboard, which covered the popover when it
-      // opened below its trigger: the keyboard counts as the bottom edge it stays inside.
+      // A field inside the popover brings up the keyboard, so the keyboard counts as the
+      // bottom edge the panel stays inside.
       const keyboardHeight = useKeyboardHeight();
       const merged = { ...defaultInsets, ...insets };
       const resolvedInsets = {

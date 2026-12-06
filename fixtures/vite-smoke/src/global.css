@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@import '@thewhileloop/whileui/whileui.css';
+
+/* Written by `whileui theme --brand '#2f5bd3' --out src/theme.generated.css`. */
+@import './theme.generated.css';

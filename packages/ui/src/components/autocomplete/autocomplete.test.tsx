@@ -137,6 +137,11 @@ describe('Autocomplete', () => {
     expect((await runAgent([{ label: 'City', action: 'select', args: ['par'] }])).ok).toBe(false);
     await runAgent([{ label: 'City', action: 'select', args: ['lon'] }]);
     expect(onValueChange).toHaveBeenLastCalledWith('lon');
+    onValueChange.mockClear();
+    expect(
+      (await runAgent([{ label: 'City', action: 'select', args: ['lon'] }])).results[0]
+    ).toMatchObject({ ok: true, unchanged: true });
+    expect(onValueChange).not.toHaveBeenCalled();
     expect(agentQuery('city')[0]).toMatchObject({
       state: { text: 'London', value: { id: 'lon', label: 'London' }, expanded: false },
     });

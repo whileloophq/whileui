@@ -1,9 +1,6 @@
 /**
- * Press, disabled, and motion timing for the whole package.
- *
- * These are not theme tokens. A generated preset does not emit them, and reading the
- * matching `--ui-*` variables warned in every app on that preset while resolving to
- * these same numbers. One table, no CSS lookup.
+ * Press, disabled, and motion timing for the whole package. These are not theme tokens: a
+ * generated preset does not emit them, so they live in one table with no CSS lookup.
  */
 export const INTERACTION_TOKENS = {
   pressOpacity: 0.82,

@@ -85,7 +85,7 @@ describe('charts', () => {
   it('a progress ring reports its share as a progress bar', async () => {
     await render(<ProgressRing value={0.64} accessibilityLabel="Food budget" />);
     const ring = screen.getByRole('progressbar', { name: 'Food budget' });
-    expect(ring.props.accessibilityValue).toEqual({ min: 0, max: 100, now: 64 });
+    expect(ring).toHaveAccessibilityValue({ min: 0, max: 100, now: 64 });
   });
 
   it('never lets two labels under a line chart touch, inset or not', async () => {

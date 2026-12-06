@@ -4,7 +4,8 @@ import { openCategory, openShowcase } from './showcase';
 /**
  * Web has no OS keyboard to avoid. This checks the other half of the contract: the
  * docked field is on screen at a phone width and a desktop width, Tab reaches it, and
- * focus is visible — as a text field shows it, by its own border taking the ring colour. It must not depend on a translated native keyboard offset.
+ * focus is visible, as a text field shows it, by its own border taking the ring colour.
+ * It must not depend on a translated native keyboard offset.
  */
 const WIDTHS = [
   { name: 'phone', width: 390, height: 844 },

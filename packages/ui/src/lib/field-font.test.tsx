@@ -6,8 +6,7 @@ import { Textarea } from '../components/textarea/textarea';
 import { render, screen } from '../test/render';
 import { FontProvider } from './font-context';
 
-// A `TextInput` reads no family from `FontProvider`, so every field typed in the system
-// font on iOS and Android beside text in the app's own.
+// A `TextInput` reads no family from `FontProvider`, so each field sets its own.
 describe('text fields', () => {
   it.each([
     ['Input', <Input key="field" accessibilityLabel="Field" />],
@@ -25,7 +24,6 @@ describe('text fields', () => {
     expect(style.fontFamily).toBe('Brand_400Regular');
   });
 
-  // A weight class on the field drew nothing: the field always took the regular family.
   it.each([
     ['Input', <Input key="field" accessibilityLabel="Field" inputClassName="font-semibold" />],
     ['Textarea', <Textarea key="field" accessibilityLabel="Field" className="font-semibold" />],

@@ -11,15 +11,31 @@ import { Dimensions, type LayoutChangeEvent, type ViewInstance } from 'react-nat
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 // The bars along the screen's bottom edge, each by how far up from that edge it reaches.
-// WhileUI's bottom navs and the docked input report themselves; `ToastContainer` sits above
-// the tallest, so no app works out an offset for it by hand.
+// `ToastContainer` clears bottom bars and any composer directly above them.
 
-const bars = new Map<object, number>();
+interface MeasuredBar {
+  depth: number;
+  gap: number;
+  tolerance: number;
+  composer: boolean;
+  keyboardHeight: number;
+}
+
+const bars = new Map<object, MeasuredBar>();
 const listeners = new Set<() => void>();
 let tallest = 0;
 
 function publish(): void {
-  const next = Math.max(0, ...bars.values());
+  let edge = 0;
+  for (const bar of bars.values()) {
+    if (!bar.composer && bar.gap <= bar.tolerance) edge = Math.max(edge, bar.depth);
+  }
+  let next = edge;
+  for (const bar of bars.values()) {
+    if (bar.composer && bar.gap <= Math.max(edge, bar.keyboardHeight) + bar.tolerance) {
+      next = Math.max(next, bar.depth);
+    }
+  }
   if (next === tallest) return;
   tallest = next;
   listeners.forEach((listener) => listener());
@@ -53,7 +69,10 @@ const EDGE_SLACK = 24;
  * nothing. Put `ref` and `onLayout` on the bar's outermost view; `onLayout` calls the one
  * passed in first.
  */
-export function useReportBottomChrome(onLayout?: (event: LayoutChangeEvent) => void): {
+export function useReportBottomChrome(
+  onLayout?: (event: LayoutChangeEvent) => void,
+  { composer = false, keyboardHeight = 0 } = {}
+): {
   ref: RefObject<ViewInstance | null>;
   onLayout: (event: LayoutChangeEvent) => void;
 } {
@@ -79,15 +98,21 @@ export function useReportBottomChrome(onLayout?: (event: LayoutChangeEvent) => v
         if (!mounted.current) return;
         const windowHeight = Dimensions.get('window').height;
         const gap = windowHeight - (top + height);
-        if (height > 0 && gap >= -1 && gap <= insetBottom + EDGE_SLACK) {
-          bars.set(key, windowHeight - top);
+        if (height > 0 && gap >= -1) {
+          bars.set(key, {
+            depth: windowHeight - top,
+            gap,
+            tolerance: insetBottom + EDGE_SLACK,
+            composer,
+            keyboardHeight,
+          });
         } else {
           bars.delete(key);
         }
         publish();
       });
     },
-    [insetBottom, key, onLayout]
+    [composer, insetBottom, key, keyboardHeight, onLayout]
   );
 
   return { ref, onLayout: handleLayout };

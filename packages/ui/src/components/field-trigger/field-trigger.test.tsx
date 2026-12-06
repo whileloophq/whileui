@@ -21,8 +21,7 @@ function SplitMethod() {
   );
 }
 
-// Three hand-built copies in a consuming app had drifted from the fields beside them:
-// another radius, another fill, and opacity for a press.
+// It matches the fields beside it: their radius, their fill and their press state.
 describe('FieldTrigger', () => {
   it('is named by what it shows, and opens what it controls', async () => {
     await render(<SplitMethod />);

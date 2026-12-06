@@ -73,7 +73,6 @@ function DashboardVariant({ padding }: LayoutProps) {
   return (
     <View style={containerPadding(visual, padding)}>
       <Stack gap="md">
-        {/* Summary card: badges + coach tip */}
         <View className="border-border bg-card" style={cardSurface(visual)}>
           <Row className="mb-3 gap-2" align="center">
             <Skeleton className="h-6 w-16 rounded-full" />
@@ -84,7 +83,6 @@ function DashboardVariant({ padding }: LayoutProps) {
           <Skeleton className="mt-1 h-4 w-4/5" />
         </View>
 
-        {/* Macro cards row */}
         <Row gap="sm" align="stretch">
           {[1, 2, 3].map((i) => (
             <View key={i} className="flex-1 border-border bg-card" style={cardSurface(visual)}>
@@ -94,7 +92,6 @@ function DashboardVariant({ padding }: LayoutProps) {
           ))}
         </Row>
 
-        {/* Activity list */}
         <Skeleton className="h-4 w-1/3" />
         {[1, 2, 3].map((i) => (
           <Row

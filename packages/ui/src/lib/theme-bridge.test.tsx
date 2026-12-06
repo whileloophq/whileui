@@ -96,7 +96,7 @@ describe('useThemeBridge', () => {
 });
 
 describe('theme storage that fails', () => {
-  // A full disk or a locked keychain: every change of mode was an unhandled rejection.
+  // A full disk or a locked keychain rejects the save; no rejection reaches the app.
   it('keeps changing mode when storage cannot save it', async () => {
     const adapter: ThemeBridgeAdapter = {
       loadThemeMode: jest.fn(async (): Promise<ThemeMode> => 'light'),

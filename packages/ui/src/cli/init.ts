@@ -4,6 +4,7 @@ import { cssHas, diagnose, formatChecks, type CheckId } from './doctor';
 import { collectCss, cssEntryOf, hasPackage, metroConfigOf, readApp } from './project';
 import { themeCss } from './theme';
 import {
+  CSS_DECLARATION,
   IMPORT_TAILWIND,
   IMPORT_UNIWIND,
   IMPORT_WHILEUI,
@@ -23,6 +24,7 @@ export interface InitOptions {
 }
 
 const THEME_FILE = 'theme.css';
+const CSS_TYPES_FILE = 'css.d.ts';
 const ROOT_COMPONENTS = [
   'src/app/_layout.tsx',
   'app/_layout.tsx',
@@ -110,6 +112,17 @@ export function init(root: string, required: readonly string[], options: InitOpt
     write(entry, withImports(css, lines), `Added ${lines.length} imports to ${entry}`);
   }
 
+  const hasCssDeclaration = Object.entries(app.files).some(
+    ([path, text]) => path.endsWith('.d.ts') && /declare\s+module\s+['"]\*\.css['"]/.test(text)
+  );
+  if (
+    app.files['tsconfig.json'] !== undefined &&
+    !hasCssDeclaration &&
+    !existsSync(join(root, CSS_TYPES_FILE))
+  ) {
+    write(CSS_TYPES_FILE, CSS_DECLARATION, `Wrote ${CSS_TYPES_FILE}`);
+  }
+
   const after = readApp(root);
   const checks = diagnose(after, required);
   log('');
@@ -127,5 +140,5 @@ export function init(root: string, required: readonly string[], options: InitOpt
     log('');
     log(`${cssImport}${ROOT_WIRING}`);
   }
-  return checks.some((item) => item.status === 'fail') ? 1 : 0;
+  return checks.some((item) => item.status === 'fail' && !WIRING_CHECKS.includes(item.id)) ? 1 : 0;
 }

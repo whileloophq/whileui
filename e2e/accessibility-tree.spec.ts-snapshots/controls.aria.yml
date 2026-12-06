@@ -76,7 +76,7 @@
 - heading "Team" [level=2]
 - text: Rows with a leading mark, a label and a value
 - button "AL Alex Lee Lead product designer Owner"
-- button " Export history Preparing the file…" [disabled]:
+- button "Export history Preparing the file…" [disabled]:
   - text: ""
   - progressbar "Preparing the export":
     - img
@@ -91,8 +91,9 @@
 - button "Open the full screen"
 - heading "Studio digest" [level=2]
 - text: Customize when it arrives and what you read. Delivery days
-- checkbox "Tuesday" [checked]
-- checkbox "Thursday"
+- group "Delivery days":
+  - checkbox "Tuesday" [checked]
+  - checkbox "Thursday"
 - button "Choose digest topics"
 - text: 1 topic selected
 - heading "Studio membership" [level=2]
@@ -110,3 +111,15 @@
 - slider "Price per class, lowest"
 - slider "Price per class, highest"
 - text: /\d+ classes match/
+- heading "Kiln booking" [level=2]
+- text: Reserve kiln shelves and step through firing prep.
+- group "Kiln booking steps":
+  - button "1. Shelves"
+  - button "2. Firing"
+  - button "3. Confirm"
+- progressbar "Progress"
+- text: Kiln shelves Choose how much kiln space your pieces need.
+- slider "Kiln shelves": "2"
+- button "Previous step" [disabled]
+- text: Step 1 of 3 · 2 shelves
+- button "Next step"

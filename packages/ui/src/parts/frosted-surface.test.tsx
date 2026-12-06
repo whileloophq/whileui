@@ -8,8 +8,7 @@ import { registerFrostedBlurView } from './frosted-surface';
 
 /**
  * Blur comes only from a BlurView the app registers. The library never requires expo-blur
- * itself, even by a computed name: Jest resolves one, Metro cannot, and on a device every
- * frosted surface would throw a red error box instead of tinting.
+ * itself, even by a computed name: Jest resolves one, Metro cannot, and the device throws.
  */
 describe('frosted surfaces', () => {
   afterEach(() => registerFrostedBlurView(null));
@@ -100,8 +99,7 @@ describe('frosted surfaces', () => {
     const found = styles((style) => 'backdropFilter' in style);
     expect(found).toHaveLength(1);
     expect(found[0]!.borderRadius).toBe('inherit');
-    // The tint is not on the blur: there it took the outer corner inside the border and
-    // left a sliver of the page at each corner. On a layer of its own, the clip shapes it.
+    // The tint is a layer of its own, so the surface's clip shapes it, not the blur's corner.
     expect(found[0]!.backgroundColor).toBeUndefined();
     const tint = styles(
       (style) =>
@@ -128,7 +126,6 @@ describe('frosted surfaces', () => {
     expect(edge?.borderTopWidth).toBeUndefined();
   });
 
-  // A rounded layer of its own drew a second curve beside the border's at each corner.
   it("leave the lit edge's corners to the surface's clip, over its border", async () => {
     for (const os of ['ios', 'web'] as const) {
       jest.replaceProperty(Platform, 'OS', os);

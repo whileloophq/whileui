@@ -2,22 +2,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
- * A canary for the workaround in `metro.cjs`.
- *
- * On iOS and Android, Uniwind rewrites every `from 'react-native'` to its own wrapper.
- * Before 1.13.0 that wrapper was a hand-written list of getters, and an export missing
- * from it arrived as `undefined` with no build error: `expo-asset` imports
- * `AssetRegistry`, which was on no list, and every icon glyph silently disappeared, so
- * `withWhileUIMetro` routes such packages to the real `react-native`. Since 1.13.0 the
- * wrapper forwards every export it does not wrap.
- *
- * This test records the gap between the two lists, so either change fails it:
- * Uniwind closing the gap means the workaround can shrink, and an upgrade opening a new
- * gap means some package may already be broken. Both happen only on a dependency bump,
- * which is exactly when this should be read.
+ * A canary for the workaround in `metro.cjs`. On iOS and Android, Uniwind rewrites every
+ * `from 'react-native'` to its own wrapper, and an export missing from the wrapper arrives
+ * as `undefined` with no build error. The wrapper forwards every export it does not wrap,
+ * so the gap is empty; this fails only when a dependency bump opens one, which is when it
+ * should be read.
  */
-// The exemption in `metro.cjs` stays until an iOS run with `@expo/vector-icons` and
-// `withUniwindConfig` alone draws the icons (TODO.md).
+// The exemption in `metro.cjs` can go once an iOS build with `@expo/vector-icons` and
+// `withUniwindConfig` alone, not `withWhileUIMetro`, draws the icons.
 const KNOWN_GAP: string[] = [];
 
 function getters(file: string): Set<string> {

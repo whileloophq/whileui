@@ -1,3 +1,4 @@
+import React from 'react';
 import { useCSSVariable } from 'uniwind';
 import { renderHook } from '../test/render';
 import { useIconColors, useThemeColors } from './theme-colors';
@@ -84,6 +85,8 @@ describe('token hooks', () => {
 
     it('prefers the fallback names on Android, as React Native draws them', async () => {
       await jest.isolateModulesAsync(async () => {
+        // The hook and the test renderer must use the same React instance.
+        jest.doMock('react', () => React);
         // eslint-disable-next-line @typescript-eslint/no-require-imports -- the platform is read when the module loads, so it loads afresh after the switch
         jest.replaceProperty(require('react-native').Platform, 'OS', 'android');
         // eslint-disable-next-line @typescript-eslint/no-require-imports -- the isolated registry has its own uniwind mock, and this test drives that one
@@ -105,6 +108,7 @@ describe('token hooks', () => {
         expect(result.current.primary).toBe('#AA2200');
         expect(result.current.background).toBe('#336699');
       });
+      jest.dontMock('react');
       jest.restoreAllMocks();
     });
   });

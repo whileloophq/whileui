@@ -19,7 +19,8 @@ describe('Header', () => {
   });
 });
 
-// Uniwind applies inline style after `className`, so the token padding beat a caller's class.
+// Uniwind applies inline style after `className`, so a token padding set inline would
+// beat a caller's class.
 describe('Header class overrides', () => {
   it("lets a caller's horizontal padding class beat the token padding only", async () => {
     await render(<Header testID="header" title="Settings" className="px-[13px]" />);

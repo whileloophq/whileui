@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { URL, fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { loadCatalog } from '../dist/catalog.js';
+import { loadAgentClient, loadCatalog } from '../dist/catalog.js';
+import { createServer } from '../dist/server.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const catalog = loadCatalog(project);
@@ -28,9 +30,13 @@ test('reports the installed WhileUI version', () => {
   assert.equal(client.getServerVersion().version, catalog.version);
 });
 
-test('exposes the four tools', async () => {
+test('exposes the doc and live app tools', async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), [
+    'app_act',
+    'app_audit',
+    'app_read',
+    'app_snapshot',
     'get_component_docs',
     'get_guide',
     'get_theme_tokens',
@@ -44,6 +50,9 @@ test('list_components lists every component, and filters by category', async () 
   const overlays = await call('list_components', { category: 'overlays and menus' });
   assert.match(overlays, /^Dialog \(/m);
   assert.doesNotMatch(overlays, /^Button \(/m);
+  // A subpath's names say where they import from; a root name does not.
+  assert.match(all, /^LineChart \(Charts, from @thewhileloop\/whileui\/charts\):/m);
+  assert.match(all, /^Button \([^,)]+\):/m);
 });
 
 test('get_component_docs returns API sections and names what does not exist', async () => {
@@ -52,6 +61,16 @@ test('get_component_docs returns API sections and names what does not exist', as
   assert.match(docs, /^## Sheet$/m);
   assert.match(docs, /## Marquee\n\nNot a WhileUI component/);
   assert.doesNotMatch(docs, /<!--/, 'generator markers must not reach agents');
+});
+
+test('every entry has an API section; a hook or chart is documented with its family', async () => {
+  assert.deepEqual(
+    catalog.components.filter((c) => !c.docs).map((c) => c.name),
+    []
+  );
+  const docs = await call('get_component_docs', { names: ['useSlider', 'Sparkline'] });
+  assert.match(docs, /^## Slider$/m);
+  assert.match(docs, /^## Charts$/m);
 });
 
 test('a near-miss name suggests the components it probably meant', async () => {
@@ -63,6 +82,7 @@ test('a near-miss name suggests the components it probably meant', async () => {
 
 test('a copy-paste template says where to copy it from', async () => {
   const docs = await call('get_component_docs', { names: ['ForgotPasswordForm'] });
+  assert.match(docs, /^## ForgotPasswordForm$/m);
   assert.match(docs, /Copy-paste template, not a package export: https:\/\/github\.com\//);
 });
 
@@ -83,4 +103,49 @@ test('get_guide returns the composition grammar', async () => {
 
 test('fails with instructions outside a WhileUI project', () => {
   assert.throws(() => loadCatalog('/'), /Start the server in a project/);
+});
+
+test('live app tools audit and act against the shared bridge client', async () => {
+  const realClient = await loadAgentClient(project);
+  const recorded = [];
+  const server = createServer(catalog, async () => ({
+    auditSnapshot: realClient.auditSnapshot,
+    async ask(options) {
+      recorded.push(options);
+      if (options.op === 'snapshot') {
+        return [
+          {
+            platform: 'ios',
+            result: [
+              { ref: 'c1', kind: 'button', label: 'Reserve' },
+              { ref: 'c2', kind: 'button' },
+            ],
+          },
+        ];
+      }
+      if (options.op === 'act') {
+        return [{ platform: 'ios', result: { ok: true, results: [{ ok: true }] } }];
+      }
+      return [{ platform: 'ios', result: { sections: [{ lines: [{ text: 'NomadStay' }] }] } }];
+    },
+  }));
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const liveClient = new Client({ name: 'whileui-mcp-live-test', version: '0.0.0' });
+  await Promise.all([server.connect(serverTransport), liveClient.connect(clientTransport)]);
+
+  try {
+    const auditRes = await liveClient.callTool({ name: 'app_audit', arguments: { platform: 'ios' } });
+    const audit = JSON.parse(auditRes.content[0].text);
+    assert.equal(audit.platform, 'ios');
+    assert.deepEqual(audit.unnamed, [{ ref: 'c2', kind: 'button' }]);
+
+    const actRes = await liveClient.callTool({
+      name: 'app_act',
+      arguments: { steps: [{ label: 'Reserve', action: 'press' }] },
+    });
+    assert.equal(JSON.parse(actRes.content[0].text).result.ok, true);
+    assert.equal(recorded[1].op, 'act');
+  } finally {
+    await liveClient.close();
+  }
 });

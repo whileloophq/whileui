@@ -1,19 +1,22 @@
 # Changesets
 
-A release has one changeset. The first change a consumer could notice creates it; every
-later change edits that file, and raises its bump when a change needs a bigger one.
-`check:changeset` in `verify` fails on a second file, and on package source changed
-without the changeset.
+Changesets are written **at release time only**—one short file per changed package
+(`@thewhileloop/whileui` and `@thewhileloop/whileui-mcp` separately) so each `CHANGELOG.md`
+stays clean and regular commits carry no changelog churn.
+
+**Bump levels** (derived from `git diff <last-tag>..HEAD` on public exports and peers):
+`patch` for fixes/refactors/docs, `minor` for new components/subpaths or additive optional
+props, `major` for breaking changes or raised peer ranges. Do not bump to `major` without
+explicit approval; use prereleases (`bunx changeset pre enter next` / `pre exit`) when
+iterating on a major across multiple publishes.
 
 ```bash
-bun run changeset          # only when there is none yet: describe it, pick a bump
-bun run release:version    # apply pending changesets: bump version, write CHANGELOG
-bun run release            # verify, build, publish
+bun run changeset          # at release time: one concise note per changed package
+bun run release:version    # bump versions and write CHANGELOG.md
+bun run release            # verify, build, publish and tag
 ```
 
-Write the entry for someone upgrading, not for the commit log: what changed, what they
-have to do about it, and why. A `major` entry that does not say what to change at the
-call site is not finished.
-
-Changesets become the published CHANGELOG, so they are public release notes: describe the
-library, never a consuming product.
+Write for someone upgrading, not as a commit diary: for a `major`, lead with a
+`## Breaking changes` `Before → After` table so both humans and consumer coding agents can
+apply the migration mechanically, followed by brief `## Highlights`. Describe the library,
+never a consuming product.

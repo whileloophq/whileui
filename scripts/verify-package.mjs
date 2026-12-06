@@ -1,13 +1,9 @@
 /**
- * Checks the package we would actually publish, not the workspace.
- *
- * The workspace lies in ways that only surface after `npm publish`. Bun hoists every
- * dependency to the root, so an import we never declared resolves here and fails for a
- * consumer. `packages/ui` is a symlink, so `files` is never enforced. And nothing in the
- * repo proves Tailwind can find our class names once `src` is gone.
- *
- * So: pack a real tarball, extract it somewhere with no `node_modules` above it, and ask
- * four questions of the result.
+ * Checks the package as published, not the workspace. Bun hoists every dependency to the
+ * root, so an undeclared import resolves here and fails for a consumer; `packages/ui` is a
+ * symlink, so `files` is never enforced; and only a packed copy shows Tailwind finding the
+ * class names without `src`. So pack a tarball, extract it with no `node_modules` above
+ * it, and check the result.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -33,9 +29,8 @@ const NPM_CACHE = join(tmpdir(), 'whileui-npm-cache');
 const BIN = join(ROOT, 'node_modules/.bin');
 mkdirSync(NPM_CACHE, { recursive: true });
 
-// `maxBuffer` is explicit because the default truncates stdout at 64 kB, and attw's
-// JSON report crosses that as soon as the export map grows. A truncated report parsed
-// as JSON throws a SyntaxError that reads like a tooling bug rather than a size limit.
+// The default `maxBuffer` truncates stdout at 64 kB, and a truncated JSON report throws a
+// SyntaxError that hides the size limit.
 const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, {
     encoding: 'utf8',
@@ -63,8 +58,6 @@ async function walk(dir) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-
 step('Packing');
 run('npm', ['run', 'build'], { cwd: ROOT });
 const packed = JSON.parse(
@@ -81,7 +74,6 @@ const installed = join(work, 'package');
 const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
 
 try {
-  // -------------------------------------------------------------------------
   step('Every entry in the export map exists in the tarball');
 
   for (const [subpath, entry] of Object.entries(manifest.exports)) {
@@ -92,8 +84,7 @@ try {
         else fail(`${subpath} → ${target} is missing from the package`);
         continue;
       }
-      // A wildcard promises every directory under it, so check each one: a single
-      // example passed while another directory shipped without its types.
+      // A wildcard promises every directory under it, so check each one, not one example.
       const [prefix, suffix] = target.split('*');
       const parent = join(installed, prefix);
       const dirs = existsSync(parent)
@@ -128,7 +119,6 @@ try {
     pass('lib, behavior and parts stay private: no entry reaches them');
   else fail(`the export map opens ${privateEntries.map(([subpath]) => subpath).join(', ')}`);
 
-  // -------------------------------------------------------------------------
   step('Every platform pair ships both halves');
 
   // tsc emits a `.web.tsx` beside its base as two plain files, and Metro picks the web one
@@ -144,7 +134,6 @@ try {
     else fail(`${shown} has no base file in the package`);
   }
 
-  // -------------------------------------------------------------------------
   step('Agent docs ship and describe this version');
 
   // llms-full.txt is the README verbatim, so it has no version header to compare.
@@ -163,7 +152,6 @@ try {
     fail(`catalog.json describes ${catalog.version}, the package is ${manifest.version}`);
   }
 
-  // -------------------------------------------------------------------------
   step('The licence ships');
 
   // MIT requires the notice to travel with the code; npm does not add it from the repo root.
@@ -171,7 +159,14 @@ try {
   if (existsSync(licence) && /MIT License/.test(readFileSync(licence, 'utf8'))) pass('LICENSE');
   else fail('LICENSE is missing from the package', 'the build copies it from the repo root');
 
-  // -------------------------------------------------------------------------
+  step('The patches ship');
+
+  // The docs tell an app to copy a patch from node_modules/@thewhileloop/whileui/patches.
+  for (const name of await readdir(join(PKG, 'patches'))) {
+    if (existsSync(join(installed, 'patches', name))) pass(`patches/${name}`);
+    else fail(`patches/${name} is missing from the package`, 'list `patches` in its `files`');
+  }
+
   step('Every bare import is a declared dependency or peer');
 
   const declared = new Set([
@@ -182,12 +177,12 @@ try {
   const undeclared = new Map();
 
   for (const file of files) {
-    // Strip comments first. Several files document their own usage in JSDoc
-    // (`import { PortalHost } from '@thewhileloop/whileui'`), and a scanner that counts
-    // those reports the package as depending on itself.
+    // Strip comments first: a JSDoc usage example would read as the package importing
+    // itself. A line that is one string is message text, such as example config.
     const source = readFileSync(file, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/^\s*\/\/.*$/gm, '');
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/^\s*(["'`]).*\1,?$/gm, '');
 
     const specifiers = [
       ...source.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g),
@@ -212,15 +207,11 @@ try {
     for (const [name, where] of undeclared)
       fail(`"${name}" is imported but not declared`, `first seen in ${where}`);
 
-  // -------------------------------------------------------------------------
   step('Tailwind finds our class names through whileui.css, with no src/ to scan');
 
-  // The monorepo points `@source` at `packages/ui/src`. A consumer has only `dist`, so
-  // this is the first time that path is exercised. If it fails, every consumer gets
-  // structurally correct, completely unstyled components.
-  // `@import "tailwindcss"` resolves relative to the CSS file, so the file has to live
-  // somewhere `tailwindcss` is installed. `@source` is absolute and points at the
-  // extracted tarball — that is the part actually under test.
+  // The monorepo points `@source` at `packages/ui/src`; a consumer has only `dist`, and if
+  // that fails every component ships unstyled. The CSS file lives where `tailwindcss` is
+  // installed so its import resolves; `@source` points at the extracted tarball.
   const cssDir = join(ROOT, 'node_modules', '.verify-package');
   mkdirSync(cssDir, { recursive: true });
   const cssIn = join(cssDir, 'in.css');
@@ -231,9 +222,8 @@ try {
   writeFileSync(
     cssIn,
     [
-      // `source(none)` disables automatic detection. Without it Tailwind walks up from the
-      // CSS file and scans this repo, so the check passes even when the tarball is empty —
-      // which is exactly what happened the first time.
+      // `source(none)` stops Tailwind scanning this repo from the CSS file, which would
+      // pass the check even with an empty tarball.
       '@import "tailwindcss" source(none);',
       // What the README tells an app to write. Its `@source` is relative to the shipped
       // stylesheet, so this proves the file lands next to the code it points at.
@@ -257,7 +247,6 @@ try {
     fail('Tailwind CLI failed', error.stderr || error.message);
   }
 
-  // -------------------------------------------------------------------------
   step('The CLI runs from the tarball in plain Node');
 
   // `npx @thewhileloop/whileui init` runs this before anything else is installed, so it
@@ -274,7 +263,6 @@ try {
     fail('`whileui theme` failed', error.stderr || error.message);
   }
 
-  // -------------------------------------------------------------------------
   step('The core runs from the tarball under Bun, with no renderer');
 
   // `docs/architecture.md` > The core entry: `./core` needs no React Native, no renderer and no frame
@@ -305,7 +293,6 @@ console.log(typeof requestAnimationFrame === 'undefined' ? 'no frame clock' : 'f
     fail('the core does not run under Bun', error.stderr || error.message);
   }
 
-  // -------------------------------------------------------------------------
   step('publint');
   try {
     const out = run(join(BIN, 'publint'), ['--strict'], { cwd: PKG });
@@ -315,13 +302,11 @@ console.log(typeof requestAnimationFrame === 'undefined' ? 'no frame clock' : 'f
     fail('publint reported problems', error.stdout || error.message);
   }
 
-  // -------------------------------------------------------------------------
   step('Types resolve the way the JavaScript does');
   {
-    // attw exits non-zero whenever it finds anything, including things we accept, so
-    // read its JSON and decide for ourselves. Write stdout straight to disk: the stdout
-    // attached to a non-zero child result was still cut at 64 kB with a larger
-    // maxBuffer, which turned a valid report into invalid JSON.
+    // attw exits non-zero on anything, including findings we accept, so read its JSON and
+    // decide here. Stdout goes straight to disk: a non-zero child's captured stdout is cut
+    // at 64 kB whatever `maxBuffer` says.
     const reportPath = join(work, 'attw.json');
     const reportFd = openSync(reportPath, 'w');
     try {
@@ -348,8 +333,7 @@ console.log(typeof requestAnimationFrame === 'undefined' ? 'no frame clock' : 'f
       try {
         problems = Object.values(JSON.parse(raw.slice(start)).problems ?? {}).flat();
       } catch (error) {
-        // Say which failure this is. A truncated or non-JSON report is a problem with
-        // this script, not with the package being checked.
+        // A report that does not parse is this script's failure, not the package's.
         fail('attw report could not be parsed', `${error.message}\n${raw.slice(-400)}`);
         problems = [];
       }
@@ -387,7 +371,6 @@ console.log(typeof requestAnimationFrame === 'undefined' ? 'no frame clock' : 'f
   rmSync(tarball, { force: true });
 }
 
-// ---------------------------------------------------------------------------
 step('@thewhileloop/whileui-mcp ships a runnable server');
 
 const MCP = join(ROOT, 'packages/mcp');

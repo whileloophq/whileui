@@ -47,8 +47,7 @@ describe('ConfirmActionSheet', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  // A void, a removal: the request takes a moment and can fail. Closing at once hid both,
-  // so a failure left the person believing it had worked.
+  // A void or a removal takes a moment and can fail; closing at once would hide both.
   it('stays open while an async confirm runs, then closes when it succeeds', async () => {
     let finish!: () => void;
     const onConfirm = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
@@ -89,7 +88,7 @@ describe('ConfirmActionSheet', () => {
     expect(screen.getByRole('button', { name: 'Void payment' })).toBeEnabled();
   });
 
-  // A handler that threw before returning a promise escaped as an unhandled rejection.
+  // A handler that throws before returning a promise is not an unhandled rejection.
   it('treats a confirm that throws as one that failed', async () => {
     const onOpenChange = jest.fn();
     await render(
@@ -110,7 +109,8 @@ describe('ConfirmActionSheet', () => {
     expect(screen.getByRole('button', { name: 'Void payment' })).toBeEnabled();
   });
 
-  // Closed and opened again while a confirm still ran: its late answer closed the new opening.
+  // Closed and opened again while a confirm still runs: its late answer leaves the new
+  // opening alone.
   it('ignores a confirm from an earlier opening when it settles', async () => {
     let finish!: () => void;
     const onConfirm = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));

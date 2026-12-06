@@ -1,7 +1,7 @@
 /*
  * Points Tailwind at WhileUI's compiled components, so their classes are generated.
- * Tailwind does not scan node_modules, and an app that forgot to point it here got
- * every component unstyled with no error. Import this after Tailwind and Uniwind:
+ * Tailwind does not scan node_modules, so without this every component is unstyled, with
+ * no error. Import this after Tailwind and Uniwind:
  *
  *   @import 'tailwindcss';
  *   @import 'uniwind';

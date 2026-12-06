@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runAgentCli } from './agent';
 import { diagnose, formatChecks } from './doctor';
 import { init } from './init';
 import { readApp } from './project';
@@ -17,8 +18,10 @@ const HELP = `Usage: npx ${PACKAGE_NAME} <command>
              --no-install      only write files
   doctor   Check this app for each setup step that fails without an error
   theme    Print a full light and dark theme
-             --brand <colour>  build it around this colour
+             --brand <colour>  build the theme around this colour
              --out <file>      write it to a file instead
+  agent    Inspect and drive a live dev app on iOS, Android, or web
+             snapshot | audit | read [section] | query <text> | act <steps-json> | watch
 `;
 
 interface Manifest {
@@ -26,15 +29,19 @@ interface Manifest {
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
-/** The peers an app must install, read from this package's own manifest. */
-function requiredPeers(): string[] {
+/** The peers an app must install and each one's range, read from this package's own manifest. */
+function requiredPeerRanges(): Record<string, string> {
   // The bundle sits in dist/, beside nothing else of ours; the manifest is one level up.
   const here = dirname(fileURLToPath(import.meta.url));
   const manifest = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8')) as Manifest;
-  return Object.keys(manifest.peerDependencies ?? {}).filter(
-    (name) => !manifest.peerDependenciesMeta?.[name]?.optional
+  return Object.fromEntries(
+    Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => !manifest.peerDependenciesMeta?.[name]?.optional
+    )
   );
 }
+
+const requiredPeers = () => Object.keys(requiredPeerRanges());
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -44,7 +51,7 @@ function option(args: string[], name: string): string | undefined {
   return value;
 }
 
-function main(args: string[]): number {
+async function main(args: string[]): Promise<number> {
   const [command, ...rest] = args;
   const root = process.cwd();
   const log = (line: string) => console.log(line);
@@ -64,7 +71,7 @@ function main(args: string[]): number {
           }).status === 0,
       });
     case 'doctor': {
-      const checks = diagnose(readApp(root), requiredPeers());
+      const checks = diagnose(readApp(root), requiredPeers(), requiredPeerRanges());
       log(formatChecks(checks));
       return checks.some((check) => check.status === 'fail') ? 1 : 0;
     }
@@ -80,6 +87,8 @@ function main(args: string[]): number {
       }
       return 0;
     }
+    case 'agent':
+      return runAgentCli(rest);
     case undefined:
     case 'help':
     case '--help':
@@ -92,9 +101,12 @@ function main(args: string[]): number {
   }
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2));
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-}
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
+);

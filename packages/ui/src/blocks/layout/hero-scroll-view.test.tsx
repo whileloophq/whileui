@@ -44,8 +44,7 @@ describe('HeroScrollView', () => {
     expect(overlay.paddingBottom).toBeGreaterThan(sheet.borderTopLeftRadius);
   });
 
-  // The pull moved the picture up by the pull, so its top left the screen and its bottom
-  // stayed put while the sheet came down: a pull past the sheet's corner opened a gap.
+  // The picture's bottom follows the sheet down, so no gap opens past the sheet's corner.
   it('stretches the hero from the top of the screen when pulled down', () => {
     const height = 400;
     /** Where the hero's top and bottom edges land: a scale works about the centre. */

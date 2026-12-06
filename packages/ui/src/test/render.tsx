@@ -12,7 +12,7 @@ export const TEST_METRICS: Metrics = {
 };
 
 // The window agrees with the safe-area frame: a phone. Jest's own default is a 750-point
-// window, which anything that changes layout at tablet width read as a tablet.
+// window, which anything that changes layout at tablet width reads as a tablet.
 const PHONE_WINDOW = { width: 390, height: 844, scale: 3, fontScale: 1 };
 Dimensions.set({ window: PHONE_WINDOW, screen: PHONE_WINDOW });
 

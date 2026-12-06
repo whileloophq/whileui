@@ -19,13 +19,15 @@ name: Drawer and sheet keep one explicit scroll owner
 - tapOn:
     text: '.*Layout.*'
 
-# Scroll by the button's text: searching by its id stopped short of it in about half
-# the runs, with the button already at the bottom edge.
+# Scroll by the button's text: by its id, the scroll often stops short with the button
+# at the bottom edge.
 - scrollUntilVisible:
     element:
       text: 'Open Sheet'
     direction: DOWN
     centerElement: true
+    # A phone that waits for each swipe to settle needs more than the default 20 seconds.
+    timeout: 60000
 - tapOn:
     id: 'open-sheet-test'
 - assertVisible: 'Settings'

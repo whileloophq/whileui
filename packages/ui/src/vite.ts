@@ -56,11 +56,93 @@ const RN_JSX_PATTERN = new RegExp(
 // Vite is the app's dependency, not WhileUI's: it is resolved from the app's root at run
 // time, since a bare `import('vite')` from this file would look beside WhileUI, where
 // there is none. A `string`, not a literal: tsc would otherwise try to resolve the module
-// and the package compiles without Vite installed.
+// and the package compiles without Vite installed. Babel is resolved the same way.
 const VITE_MODULE: string = 'vite';
+const BABEL_MODULE: string = '@babel/core';
 
 function resolveVite(root: string): string {
   return pathToFileURL(createRequire(join(root, 'package.json')).resolve(VITE_MODULE)).href;
+}
+
+/**
+ * The extensions in the order a web build picks them: the web file of a platform pair
+ * before its base, in source and in a published `dist`, which tsc emits with extensionless
+ * imports. Within each group, Vite's own order: `.mjs` before `.js`, since the primitives
+ * publish both and the `.js` is CommonJS, which Rollup would wrap and lose the named
+ * exports of.
+ */
+const WEB_EXTENSIONS = [
+  '.web.mjs',
+  '.web.js',
+  '.web.mts',
+  '.web.ts',
+  '.web.jsx',
+  '.web.tsx',
+  '.mjs',
+  '.js',
+  '.mts',
+  '.ts',
+  '.jsx',
+  '.tsx',
+  '.json',
+];
+
+// Reanimated learns which shared values an animated style reads from a record its worklet
+// Babel plugin writes beside each worklet. Metro runs that plugin over every file and Vite
+// over none: without it no animated style updates in a Vite build, and Reanimated throws in
+// development. It runs here over the files that animate: the app's own and WhileUI's.
+const ANIMATES =
+  /react-native-reanimated|react-native-worklets|react-native-gesture-handler|['"]worklet['"]/;
+const SCRIPT = /\.[cm]?[jt]sx?$/;
+const WHILEUI_DIST = new RegExp(
+  String.raw`${SEP}@thewhileloop${SEP}whileui${SEP}dist${SEP}.+\.js$`
+);
+
+/** Whether the worklet plugin runs over the file: one of the app's or WhileUI's that animates. */
+function animates(path: string, code: string): boolean {
+  const ours = !path.includes('node_modules') || WHILEUI_DIST.test(path);
+  return ours && SCRIPT.test(path) && ANIMATES.test(code);
+}
+
+const NO_BABEL = [
+  "WhileUI's animations need Reanimated's worklet Babel plugin, which runs on @babel/core,",
+  'and this app has none. Add it as Metro apps have it: bun add -d @babel/core',
+].join('\n');
+
+interface Babel {
+  transformAsync(
+    code: string,
+    options: object
+  ): Promise<{ code?: string | null; map?: unknown } | null>;
+}
+
+/** Runs Reanimated's worklet plugin over a file, as the app's own Babel would under Metro. */
+async function workletize(code: string, path: string, root: string) {
+  const require = createRequire(join(root, 'package.json'));
+  let babel: Babel;
+  try {
+    babel = require(BABEL_MODULE) as Babel;
+  } catch {
+    throw new Error(NO_BABEL);
+  }
+  const typed = /\.[cm]?tsx?$/.test(path);
+  const jsx = !/\.[cm]?ts$/.test(path);
+  const result = await babel.transformAsync(code, {
+    filename: path,
+    babelrc: false,
+    configFile: false,
+    sourceMaps: true,
+    parserOpts: { plugins: [...(typed ? ['typescript'] : []), ...(jsx ? ['jsx'] : [])] },
+    // The plugin the app's Reanimated runs with, so the two agree on their version. The
+    // worklets' source text and source maps are for a native UI thread, which the web lacks.
+    plugins: [
+      [
+        require.resolve('react-native-worklets/plugin'),
+        { omitNativeOnlyData: true, disableSourceMaps: true },
+      ],
+    ],
+  });
+  return result?.code ? { code: result.code, map: result.map } : null;
 }
 
 interface EsbuildTransform {
@@ -99,26 +181,55 @@ function aliasEntries(value: unknown): AliasEntry[] {
   }));
 }
 
+// Tailwind generates the classes and Uniwind turns every `className` into a style, mapping
+// `react-native` to React Native Web through its own components. Without either plugin the
+// app builds and runs with every component unstyled, and no error.
+const UNSTYLED = [
+  "WhileUI's components are styled by Tailwind and Uniwind, and this Vite config lacks a plugin.",
+  'Add both to `plugins`, before withWhileUIViteCompat adds its own:',
+  "  import tailwindcss from '@tailwindcss/vite';",
+  "  import { uniwind } from 'uniwind/vite';",
+  "  plugins: [react(), tailwindcss(), uniwind({ cssEntryFile: './src/global.css' })]",
+  "and import './global.css' in the app's entry.",
+].join('\n');
+
+/** Where the app's own packages resolve from, set once Vite has read its config. */
+interface AppRoot {
+  root: string;
+}
+
 /**
- * Transforms the primitives' JSX during `vite build` and in a dev server that does not
- * prebundle them. A plugin rather than `esbuild.include`: narrowing that option to the
- * primitives stopped Vite transforming the app's own `.tsx`, and the build failed on the
- * first `type` import.
+ * Transforms the primitives' JSX and runs Reanimated's worklet plugin, during `vite build`
+ * and on the files a dev server does not prebundle. A plugin rather than `esbuild.include`:
+ * narrowed to the primitives, that option stops Vite transforming the app's own `.tsx`.
  */
-export function createWhileUIVitePlugin() {
+export function createWhileUIVitePlugin(app: AppRoot = { root: process.cwd() }) {
   let viteUrl: string | undefined;
   return {
     name: 'whileui-rn-primitives-jsx',
     enforce: 'pre' as const,
-    // React Native's bundler defines `__DEV__` and `global`; Reanimated and React Native
-    // libraries read them as they load, so without them a Vite app's page stays blank.
+    // React Native's bundler defines `__DEV__`, `global` and, for Expo's packages, the
+    // platform; they read them as they load, so without them a Vite app's page stays blank.
     config(_config: object, { mode }: { mode: string }) {
-      return { define: { __DEV__: JSON.stringify(mode !== 'production'), global: 'globalThis' } };
+      return {
+        define: {
+          __DEV__: JSON.stringify(mode !== 'production'),
+          global: 'globalThis',
+          'process.env.EXPO_OS': JSON.stringify('web'),
+        },
+      };
     },
-    configResolved(config: { root: string }) {
+    configResolved(config: { root: string; plugins: readonly { name: string }[] }) {
+      const names = config.plugins.map((plugin) => plugin.name);
+      const styled =
+        names.includes('uniwind') && names.some((name) => name.startsWith('@tailwindcss/vite'));
+      if (!styled) throw new Error(UNSTYLED);
+      app.root = config.root;
       viteUrl = resolveVite(config.root);
     },
     async transform(code: string, id: string) {
+      const path = id.split('?')[0]!;
+      if (animates(path, code)) return workletize(code, path, app.root);
       if (!RN_JSX_PATTERN.test(id)) return null;
       const vite = (await import(viteUrl ?? resolveVite(process.cwd()))) as {
         transformWithEsbuild: EsbuildTransform;
@@ -128,21 +239,29 @@ export function createWhileUIVitePlugin() {
   };
 }
 
+// What a dev server's prebundle must not load as published, each also kept from `vite build`.
+// react-native-svg requires its sound module inside an Android-only branch, and the module
+// imports `TurboModuleRegistry`, which React Native Web lacks: esbuild hoists the import,
+// and the browser refuses the whole prebundle. Expo's `ts-declarations/global.js` imports
+// names its siblings export only as types, which esbuild refuses where Rollup warns; it
+// holds nothing else.
+const SVG_SOUND = /[\\/]fabric[\\/]NativeSvgSoundModule\.js$/;
+const EXPO_TYPES = /[\\/]expo-modules-core[\\/]build[\\/]ts-declarations[\\/]global\.js$/;
+
 /**
- * Returns a Vite config patch that makes WhileUI resolve, parse and run in Vite dev + build:
- * `react-native` as React Native Web, the `.web` platform files first, the primitives' JSX
- * transformed, and `__DEV__` defined.
+ * Returns a Vite config patch that makes WhileUI resolve, parse and run in a Vite build and
+ * dev server: the `.web` platform files first, the primitives' JSX transformed, the worklet
+ * plugin run, and `__DEV__` defined. The app adds Tailwind's and Uniwind's plugins itself;
+ * the build stops without either.
  */
 export function createWhileUIViteCompatConfig() {
+  const app: AppRoot = { root: process.cwd() };
   return {
-    plugins: [createWhileUIVitePlugin()],
+    plugins: [createWhileUIVitePlugin(app)],
     resolve: {
-      // A RegExp, not the string 'react-native$': Vite matches a string alias by
-      // equality or as a path prefix, so the `$` was literal and the alias never fired.
-      // WhileUI's own imports then resolved to the real React Native, whose entry is
-      // Flow and fails to parse.
+      // `react-native` itself is Uniwind's to map, to React Native Web behind its own
+      // components, which read `className`.
       alias: [
-        { find: /^react-native$/, replacement: 'react-native-web' },
         // react-native-svg's web build, behind `./charts`, reads React Native's asset
         // registry: a Metro-only file mixing `import` and `module.exports`, which Rollup
         // cannot read. React Native Web keeps the same registry as a module.
@@ -151,25 +270,7 @@ export function createWhileUIViteCompatConfig() {
           replacement: 'react-native-web/dist/modules/AssetRegistry',
         },
       ],
-      // The web file of a platform pair before its base, in source and in the published
-      // `dist`, which tsc emits with extensionless imports. Within each group, Vite's own
-      // order: `.mjs` before `.js`, since the primitives publish both and the `.js` is
-      // CommonJS, which Rollup would wrap and lose the named exports of.
-      extensions: [
-        '.web.mjs',
-        '.web.js',
-        '.web.mts',
-        '.web.ts',
-        '.web.jsx',
-        '.web.tsx',
-        '.mjs',
-        '.js',
-        '.mts',
-        '.ts',
-        '.jsx',
-        '.tsx',
-        '.json',
-      ],
+      extensions: WEB_EXTENSIONS,
     },
     optimizeDeps: {
       // The primitives are WhileUI's dependencies, not the app's, and pnpm does not hoist
@@ -187,19 +288,37 @@ export function createWhileUIViteCompatConfig() {
       ],
       esbuildOptions: {
         jsx: 'automatic',
+        // esbuild resolves a dependency's relative imports itself, by these and not
+        // `resolve.extensions`: with its own it takes the native file of a pair, which for
+        // React Native is Flow source.
+        resolveExtensions: WEB_EXTENSIONS,
         plugins: [
           {
             name: 'whileui-rn-primitives-jsx',
             setup(build: {
               onLoad: (
                 options: { filter: RegExp },
-                callback: (args: { path: string }) => Promise<{ contents: string; loader: string }>
+                callback: (args: {
+                  path: string;
+                }) => Promise<{ contents: string; loader: string } | undefined>
               ) => void;
             }) {
               build.onLoad({ filter: RN_JSX_PATTERN }, async (args) => {
                 const contents = await readFile(args.path, 'utf8');
                 return { contents, loader: 'jsx' };
               });
+              // A prebundled dependency never reaches Vite's transform.
+              build.onLoad({ filter: WHILEUI_DIST }, async (args) => {
+                const code = await readFile(args.path, 'utf8');
+                if (!animates(args.path, code)) return undefined;
+                const result = await workletize(code, args.path, app.root);
+                return result ? { contents: result.code, loader: 'js' } : undefined;
+              });
+              build.onLoad({ filter: SVG_SOUND }, async () => ({
+                contents: 'export default undefined;',
+                loader: 'js',
+              }));
+              build.onLoad({ filter: EXPO_TYPES }, async () => ({ contents: '', loader: 'js' }));
             },
           },
         ],

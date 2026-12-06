@@ -109,7 +109,7 @@ function OTPInput({
     if (cleaned.length === length && onComplete) settle(() => onComplete(cleaned));
   };
   // The caller's name goes to the field, which is what a screen reader reaches; on the
-  // wrapper it named nothing.
+  // wrapper it would name nothing.
   const fieldLabel = ariaLabel ?? accessibilityLabel ?? `Enter ${length}-digit verification code`;
   const agentLabel = () => ariaLabel ?? accessibilityLabel ?? `${length}-digit verification code`;
   useAgentControl({
@@ -196,7 +196,7 @@ function OTPInput({
         autoFocus={autoFocus}
         editable={!disabled}
         caretHidden
-        // The cells are the field's UI; Android's landscape full-screen editor hid them.
+        // The cells are the field's UI; Android's landscape full-screen editor would hide them.
         disableFullscreenUI
         // eslint-disable-next-line no-restricted-syntax -- visually hidden input; the cell cursor shows focus
         className="outline-none"

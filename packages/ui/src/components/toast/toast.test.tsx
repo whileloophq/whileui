@@ -14,6 +14,7 @@ import { Text } from '../text';
 import { Button, ButtonText } from '../button';
 import { BottomNav } from '../../blocks/navigation/bottom-nav';
 import { DockedInput } from '../../blocks/layout/docked-input';
+import { Chat } from '../../blocks/chat/chat';
 import { holdToasts } from '../../lib/toast-hold';
 import { registerAgentControl } from '../../core/agent-registry';
 import { runAgent } from '../../test/agent';
@@ -177,7 +178,7 @@ describe('ToastProvider', () => {
 });
 
 describe("a toast's announcement", () => {
-  // Every toast was an alert, so a screen reader cut itself off for "Link copied".
+  // An alert interrupts the screen reader, which a routine "Link copied" must not do.
   it('is a polite status for default and success, and an alert only when destructive', async () => {
     await render(
       <ToastProvider>
@@ -272,7 +273,7 @@ describe('a hold', () => {
 });
 
 describe('while an agent acts', () => {
-  // A toast that timed out while the agent was mid-call was gone by the time it looked.
+  // The agent reads the toast after its call answers, so a timeout must not remove it first.
   it('holds every timer until the act call answers, then restarts it in full', async () => {
     let uploaded = false;
     const unregister = registerAgentControl({
@@ -341,7 +342,6 @@ describe('ToastContainer', () => {
     expect(bottomPadding()).toBe(TEST_METRICS.insets.bottom + 8);
   });
 
-  // Apps padded the container by hand to clear their tab bar, each by a guess.
   it('sits above a WhileUI bar along the bottom edge, and drops back when it goes', async () => {
     const measure = await measureInWindowMock();
     const items = [{ key: 'home', label: 'Home', icon: <Text>H</Text> }];
@@ -364,6 +364,32 @@ describe('ToastContainer', () => {
 
       await rerender(screenWith(false));
       expect(bottomPadding()).toBe(TEST_METRICS.insets.bottom + 8);
+    } finally {
+      measure.mockReset();
+    }
+  });
+
+  it('clears a Chat composer directly above a bottom navigation bar', async () => {
+    const measure = await measureInWindowMock();
+    const items = [{ key: 'home', label: 'Home', icon: <Text>H</Text> }];
+    try {
+      await render(
+        <ToastProvider>
+          <Chat messages={[]} value="" onChangeText={jest.fn()} onSend={jest.fn()} />
+          <BottomNav testID="nav" items={items} value="home" onValueChange={jest.fn()} />
+          <ToastContainer testID="toasts" />
+        </ToastProvider>
+      );
+      const layout = (height: number) => ({
+        nativeEvent: { layout: { x: 0, y: 0, width: WINDOW.width, height } },
+      });
+      measure.mockImplementation((callback) => callback(0, WINDOW.height - 134, WINDOW.width, 52));
+      const composer = screen.getByPlaceholderText('Message...').parent?.parent;
+      await fireEvent(composer!, 'layout', layout(52));
+      expect(bottomPadding()).toBe(TEST_METRICS.insets.bottom + 8);
+      measure.mockImplementation((callback) => callback(0, WINDOW.height - 82, WINDOW.width, 82));
+      await fireEvent(screen.getByTestId('nav'), 'layout', layout(82));
+      expect(bottomPadding()).toBe(134 + 8);
     } finally {
       measure.mockReset();
     }

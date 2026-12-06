@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Text } from '../../components/text';
 import { cn } from '../../lib/cn';
+import { useMotionPolicy, type MotionPolicy } from '../../lib/motion-policy';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
 
@@ -37,11 +38,19 @@ export interface SplashScreenProps extends ViewProps {
 
 const AnimatedView = Animated.createAnimatedComponent(View);
 
+/** Whether the splash holds still: motion off, or reduced. */
+function holdsStill(motion: MotionPolicy) {
+  return !motion.animationsEnabled || motion.reduceMotion;
+}
+
 function LoadingDot({ delay }: { delay: number }) {
-  const scale = useSharedValue(0.6);
-  const opacity = useSharedValue(0.3);
+  const still = holdsStill(useMotionPolicy());
+  const scale = useSharedValue(still ? 1 : 0.6);
+  const opacity = useSharedValue(still ? 1 : 0.3);
 
   useEffect(() => {
+    // A pulse that never ends is the one motion here reduced motion cannot shorten.
+    if (still) return;
     scale.value = withDelay(
       delay,
       withRepeat(
@@ -64,7 +73,7 @@ function LoadingDot({ delay }: { delay: number }) {
         false
       )
     );
-  }, [delay, opacity, scale]);
+  }, [delay, opacity, scale, still]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -94,43 +103,66 @@ export function SplashScreen({
   const translateY = useSharedValue(variant === 'slide' ? 30 : 0);
   const loadingOpacity = useSharedValue(0);
   // The latest callback, read when the timer fires. As an effect dependency, an inline
-  // callback restarted the entrance and the timer on every parent render, so a splash
-  // whose parent re-rendered more often than `duration` never finished.
+  // callback would restart the entrance and the timer on every parent render.
   const onCompleteRef = useRef(onAnimationComplete);
   useEffect(() => {
     onCompleteRef.current = onAnimationComplete;
   });
   const notifies = Boolean(onAnimationComplete);
 
+  const motion = useMotionPolicy();
+  const still = holdsStill(motion);
+  const reduceMotion = motion.reanimatedReduceMotion;
+
   useEffect(() => {
+    // With motion off or reduced the splash appears as it ends; `duration` still times
+    // `onAnimationComplete`, so the app's own wait is unchanged.
+    const over = (ms: number) => (still ? 0 : ms);
     opacity.value = withTiming(1, {
-      duration: duration * 0.6,
+      duration: over(duration * 0.6),
       easing: Easing.out(Easing.cubic),
+      reduceMotion,
     });
 
     if (variant === 'scale') {
       scale.value = withTiming(1, {
-        duration: duration * 0.8,
+        duration: over(duration * 0.8),
         easing: Easing.out(Easing.back(1.5)),
+        reduceMotion,
       });
     }
 
     if (variant === 'slide') {
       translateY.value = withTiming(0, {
-        duration: duration * 0.7,
+        duration: over(duration * 0.7),
         easing: Easing.out(Easing.cubic),
+        reduceMotion,
       });
     }
 
     if (showLoading) {
-      loadingOpacity.value = withDelay(duration * 0.5, withTiming(1, { duration: 400 }));
+      loadingOpacity.value = withDelay(
+        over(duration * 0.5),
+        withTiming(1, { duration: over(400), reduceMotion })
+      );
     }
 
     if (notifies) {
       const timer = setTimeout(() => onCompleteRef.current?.(), duration);
       return () => clearTimeout(timer);
     }
-  }, [duration, loadingOpacity, notifies, opacity, scale, showLoading, translateY, variant]);
+  }, [
+    duration,
+    loadingOpacity,
+    notifies,
+    opacity,
+    reduceMotion,
+    scale,
+    showLoading,
+    still,
+    translateY,
+    variant,
+  ]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,

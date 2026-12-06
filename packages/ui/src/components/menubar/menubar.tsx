@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, type GestureResponderEvent, type ViewProps } from 'react-native';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { composeEventHandlers } from '../../lib/compose-event-handlers';
@@ -81,7 +82,7 @@ function MenubarTrigger({ className, style, onPress, children, ...props }: Menub
       {...props}
       onPress={openMenu}
     >
-      {typeof children === 'string' ? (
+      {typeof children !== 'function' && plainTextChildren(children) !== undefined ? (
         <Text className="text-sm font-medium text-foreground">{children}</Text>
       ) : (
         children

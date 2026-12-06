@@ -1,0 +1,80 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+/* In this monorepo the package source is scanned directly. An app installed from npm uses
+   `@import '@thewhileloop/whileui/whileui.css';` instead. */
+@source '../../packages/ui/src';
+
+/* The copy-paste templates the Auth and Profile screens import, from the repository root. */
+@source '../../templates';
+
+/* Generated from the catalog's seeds by scripts/theme.ts (themeFromSeeds). Do not edit. */
+@import './theme.generated.css';
+
+/* Paper's type, the default look's: Inter Tight for every component, Bricolage Grotesque
+   only in the catalog's own chrome, so what a consumer gets and what the catalog says stay
+   apart. The other looks swap the families through FontProvider (themes/fonts.ts). */
+@theme {
+  --font-sans: InterTight_400Regular;
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.5rem;
+  --text-5xl: 3.5rem;
+  --text-6xl: 4.5rem;
+
+  --tracking-tighter: -0.04em;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+  --tracking-wider: 0.08em;
+  --tracking-widest: 0.16em;
+
+  --leading-none: 1;
+  --leading-tight: 1.1;
+  --leading-snug: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+}
+
+/* One family per weight: React Native has no synthetic weights. */
+.font-normal,
+.font-sans {
+  font-family: 'InterTight_400Regular';
+  font-weight: 400;
+}
+.font-medium {
+  font-family: 'InterTight_500Medium';
+  font-weight: 500;
+}
+.font-semibold {
+  font-family: 'InterTight_600SemiBold';
+  font-weight: 600;
+}
+.font-bold {
+  font-family: 'InterTight_700Bold';
+  font-weight: 700;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    background: var(--color-background);
+  }
+  /* The app scrolls inside its own views; the page itself never does. */
+  body {
+    overflow: hidden;
+  }
+  #root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+}

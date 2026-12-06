@@ -3,7 +3,8 @@ import { render, screen } from '../../test/render';
 import { ListItem } from './list-item';
 import { NotificationItem } from './notification-item';
 
-// Uniwind applies inline style after `className`, so the token padding beat a caller's class.
+// Uniwind applies inline style after `className`, so a token padding set inline would
+// beat a caller's class.
 describe('list rows with a caller class', () => {
   const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
 

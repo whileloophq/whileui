@@ -5,7 +5,7 @@ import { Text } from '../../components/text';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { useReportBottomChrome } from '../../lib/bottom-chrome';
-import { useNavSelection } from './nav-selection';
+import { navLandmark, useNavSelection } from './nav-selection';
 import { useThemeColors } from '../../lib/theme-colors';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { typographyStyle } from '../../lib/recipes';
@@ -47,6 +47,8 @@ export interface BottomNavAction {
 }
 
 export interface BottomNavProps extends ViewProps {
+  /** Names the navigation group for assistive technology and agent actions. */
+  'aria-label'?: string;
   items: BottomNavItem[];
   /** Key of the selected item. */
   value: string;
@@ -96,22 +98,20 @@ function BottomNavItemComponent({
       ]}
       testID={item.testID}
       {...props}
-      // Named here rather than from the children, and after the selection's own name, so
-      // the badge is heard: iOS built "3, Home" from the children, badge first, and on
-      // device the active tab also exposed its icon glyph on its own.
+      // Named here rather than from the children, so the badge is heard after the label:
+      // iOS builds "3, Home" from the children and exposes the icon glyph on its own.
       aria-label={navItemName(label, badge)}
     >
-      {/* Label first in the document, drawn below the icon by `flex-col-reverse`: the
-          visible text then reads "Inbox 12", matching the name, where "12 Inbox" failed
-          WCAG 2.5.3 (label in name). */}
+      {/* Label first in the document, drawn below the icon by `flex-col-reverse`, so the
+          visible text reads "Inbox 12" and matches the name (WCAG 2.5.3, label in name). */}
       <Text
         className={cn('mt-1 font-medium', isActive ? 'text-primary' : 'text-muted-foreground')}
         style={typographyStyle(visual, 'caption')}
       >
         {label}
       </Text>
-      {/* State is colour alone, as the label shows it. The icon was once dimmed to 54%,
-          which took the badge inside it below contrast and the icon below 3:1. */}
+      {/* State is colour alone: a dimmed icon falls below 3:1 and takes its badge below
+          contrast. */}
       <View aria-hidden className="relative">
         <View>{renderNavIcon(icon, { active: isActive, color })}</View>
         {badge !== undefined && badge > 0 && <NavBadge count={badge} />}
@@ -123,7 +123,7 @@ function BottomNavItemComponent({
 /**
  * A count on a tab's icon. Its left half overlaps the icon's top-right corner and a longer
  * count grows to the right, away from the icon. The anchor is a zero-size view on that
- * corner, so the badge needs no percentage offset, which resolved differently on iOS.
+ * corner, so the badge needs no percentage offset, which iOS resolves differently.
  * The line box is the pill's height, so the digits sit in its centre whatever the font's
  * own metrics.
  */
@@ -169,6 +169,9 @@ export function BottomNav({
   className,
   style,
   onLayout,
+  // The tablist's name; the bar around it takes it only as a landmark (`navLandmark`).
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: BottomNavProps) {
   const insets = useSafeAreaInsets();
@@ -179,11 +182,10 @@ export function BottomNav({
     items,
     value,
     onValueChange,
-    label: props['aria-label'] ?? props.accessibilityLabel,
+    label: ariaLabel ?? accessibilityLabel,
   });
-  // The home indicator's strip is empty already, so it is the space under the labels, as
-  // on the system's own bar. Adding it under the item's own padding left a gap that read
-  // as a bar cut short.
+  // The home indicator's strip is the space under the labels, as on the system's own bar;
+  // adding it under the item's padding leaves a gap that reads as a bar cut short.
   const paddingBottom = safeArea
     ? Math.max(insets.bottom - ITEM_PADDING_Y, BAR_PADDING_Y)
     : BAR_PADDING_Y;
@@ -204,48 +206,47 @@ export function BottomNav({
     />
   ));
 
-  if (!action) {
-    return (
-      <View
-        // The items below are `tab`s, and ARIA requires a `tablist` parent for that role.
-        // One Tab stop, the active tab; the arrow keys move between them.
-        {...selection.getGroupProps()}
-        className={barClassName}
-        style={barStyle}
-        {...props}
-        ref={chromeRef}
-        onLayout={onChromeLayout}
-      >
-        {tabs}
-      </View>
-    );
-  }
-
   const middle = Math.floor(items.length / 2);
   return (
-    <View ref={chromeRef} onLayout={onChromeLayout} className={barClassName} style={barStyle}>
-      {/* The tabs keep their own `tablist`, which may hold tabs only; the action is drawn
-          over the space left between its two halves. */}
-      <View {...selection.getGroupProps()} className="flex-1 flex-row justify-center" {...props}>
-        {tabs.slice(0, middle)}
-        <View aria-hidden style={{ width: ACTION_SIZE + 16 }} />
-        {tabs.slice(middle)}
+    <View
+      {...navLandmark(ariaLabel ?? accessibilityLabel)}
+      className={barClassName}
+      style={barStyle}
+      {...props}
+      ref={chromeRef}
+      onLayout={onChromeLayout}
+    >
+      {/* The items are `tab`s, and ARIA requires a `tablist` parent for that role: one Tab
+          stop, the active tab, and the arrow keys move between them. The list may hold tabs
+          only, so an action is drawn over the space left between its two halves. */}
+      <View {...selection.getGroupProps()} className="flex-1 flex-row justify-center">
+        {action ? (
+          <>
+            {tabs.slice(0, middle)}
+            <View aria-hidden style={{ width: ACTION_SIZE + 16 }} />
+            {tabs.slice(middle)}
+          </>
+        ) : (
+          tabs
+        )}
       </View>
-      <View
-        pointerEvents="box-none"
-        className="absolute inset-x-0 items-center justify-center"
-        style={{ top: BAR_PADDING_Y, bottom: paddingBottom }}
-      >
-        <Pressable
-          aria-label={action.label}
-          onPress={action.onPress}
-          testID={action.testID}
-          className="items-center justify-center rounded-full bg-primary active:scale-95"
-          style={{ width: ACTION_SIZE, height: ACTION_SIZE }}
+      {action ? (
+        <View
+          pointerEvents="box-none"
+          className="absolute inset-x-0 items-center justify-center"
+          style={{ top: BAR_PADDING_Y, bottom: paddingBottom }}
         >
-          {renderNavIcon(action.icon, { active: true, color: colors.primaryForeground })}
-        </Pressable>
-      </View>
+          <Pressable
+            aria-label={action.label}
+            onPress={action.onPress}
+            testID={action.testID}
+            className="items-center justify-center rounded-full bg-primary active:scale-95"
+            style={{ width: ACTION_SIZE, height: ACTION_SIZE }}
+          >
+            {renderNavIcon(action.icon, { active: true, color: colors.primaryForeground })}
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }

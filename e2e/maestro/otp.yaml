@@ -12,7 +12,7 @@ name: OTP accepts, rejects, and pastes a code
     text: '.*Controls$'
 
 # Each swipe on this long tab takes about four seconds on an iOS simulator, so the
-# default 20 s ran out one swipe short of the section.
+# default 20 s runs out before the section.
 - scrollUntilVisible:
     element:
       text: '.*try 123456.*'

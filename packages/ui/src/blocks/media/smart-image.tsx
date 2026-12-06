@@ -9,9 +9,8 @@ import { withoutClassOverrides } from '../../lib/class-overrides';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 /**
- * The image's own style never changes. On iOS expo-image starts a load again when its
- * style changes, so fading it in by its own opacity looped: loaded, shown, reloading,
- * hidden, hundreds of times a second, and it never stayed visible. The skeleton covers it
+ * The image's own style never changes: on iOS expo-image starts a load again when its
+ * style changes, so fading it in by its own opacity would loop. The skeleton covers it
  * instead. It is sized here rather than by a class because Uniwind styles React Native's
  * own components only, and a class on expo-image's Image is dropped.
  */

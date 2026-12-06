@@ -55,8 +55,8 @@ describe('AvatarImage', () => {
     expect(onLoadingStatusChange).toHaveBeenLastCalledWith('loading');
   });
 
-  // The loaded status outlived the image: with `{url && <AvatarImage />}`, clearing the url
-  // left an empty circle, the fallback still hidden.
+  // With `{url && <AvatarImage />}`, clearing the url shows the fallback, not an empty
+  // circle.
   it('shows the fallback again when the image goes away', async () => {
     const result = await render(
       <Avatar>
@@ -95,8 +95,8 @@ describe('AvatarImage', () => {
     expect(screen.getByText('AL')).toBeOnTheScreen();
   });
 
-  // Image and fallback both filled the clipped circle in a column, so the fallback sat
-  // below the image, out of sight, while the picture loaded or after it failed.
+  // Laid out in a column, the fallback would sit below the image, out of sight, while the
+  // picture loads or after it fails.
   it('lays the image under the fallback rather than above it in the flow', async () => {
     const result = await render(
       <Avatar>

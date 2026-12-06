@@ -13,10 +13,12 @@ import {
   useAgentChoice,
   useAgentChoiceGroup,
 } from '../../lib/agent-control';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { composeEventHandlers } from '../../lib/compose-event-handlers';
-import { useInteractionTokens } from '../../lib/interaction-tokens';
+import { useMotionPolicy } from '../../lib/motion-policy';
 import { Pressable, type PressableProps } from '../pressable';
+import { Text } from '../text';
 
 type AccordionType = 'single' | 'multiple';
 
@@ -45,6 +47,8 @@ const AccordionItemContext = createContext<AccordionItemContextValue>({
 });
 
 export interface AccordionProps extends ViewProps {
+  /** Names the accordion group for agent actions; each header names its own section. */
+  'aria-label'?: string;
   type?: AccordionType;
   defaultValue?: string | string[];
   collapsible?: boolean;
@@ -56,9 +60,18 @@ export interface AccordionItemProps extends ViewProps {
   className?: string;
 }
 
+export interface AccordionTriggerState {
+  /** Whether this item's panel is open. */
+  open: boolean;
+}
+
 export interface AccordionTriggerProps extends Omit<PressableProps, 'children'> {
   className?: string;
-  children?: React.ReactNode;
+  /**
+   * The header's content, beside the open/closed sign. A function of `{ open }` draws the
+   * whole header, its own sign included, and the built-in one is left out.
+   */
+  children?: React.ReactNode | ((state: AccordionTriggerState) => React.ReactNode);
 }
 
 export interface AccordionContentProps extends ViewProps {
@@ -71,8 +84,13 @@ function Accordion({
   collapsible = true,
   className,
   children,
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: AccordionProps) {
+  // The name is the agents' alone. On the root, a view with no role, the web names nothing
+  // and Android reads it as one more description; each header names its own section.
+  const label = ariaLabel ?? accessibilityLabel;
   const [value, setValue] = useState<string[]>(() => {
     if (!defaultValue) return [];
     return Array.isArray(defaultValue) ? defaultValue : [defaultValue];
@@ -99,7 +117,7 @@ function Accordion({
   // `toggle`, as a press on a header does: opens it, or closes it when it may close.
   const choices = useAgentChoiceGroup({
     kind: 'accordion',
-    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    label: () => label,
     value,
     multiple: true,
     choose: onValueChange,
@@ -132,13 +150,17 @@ function AccordionItem({ value, className, children, ...props }: AccordionItemPr
 function AccordionTrigger({ className, children, onPress, ...props }: AccordionTriggerProps) {
   const { onValueChange } = useContext(AccordionContext);
   const { value, isOpen } = useContext(AccordionItemContext);
+  const customHeader = typeof children === 'function';
+  const drawn = customHeader ? children({ open: isOpen }) : children;
+  const label = plainTextChildren(drawn);
+  const content = label !== undefined ? <Text className="text-foreground">{label}</Text> : drawn;
   useAgentChoice({
     id: value,
-    label: agentNameOf({ ...props, children }),
+    label: agentNameOf({ ...props, children: drawn }),
     disabled: Boolean(props.disabled),
   });
 
-  // Says whether its panel is open; without `aria-expanded` nothing told a screen reader.
+  // `aria-expanded` tells a screen reader whether its panel is open.
   // The pattern also wraps each header in a heading, but its level belongs to the page,
   // which a library cannot know, and a wrong level misleads more than none.
   return (
@@ -150,29 +172,36 @@ function AccordionTrigger({ className, children, onPress, ...props }: AccordionT
       // After the spread: a caller's `onPress` runs before the toggle instead of replacing it.
       onPress={composeEventHandlers(onPress, () => onValueChange(value))}
     >
-      {children}
-      <View
-        aria-hidden
-        className={cn(
-          'border-foreground h-2 w-2 rotate-45 border-b-2 border-r-2 transition-transform',
-          isOpen && 'rotate-[225deg]'
-        )}
-      />
+      {customHeader ? (
+        content
+      ) : (
+        <>
+          {content}
+          <View
+            aria-hidden
+            className={cn(
+              'border-foreground h-2 w-2 rotate-45 border-b-2 border-r-2 transition-transform',
+              isOpen && 'rotate-[225deg]'
+            )}
+          />
+        </>
+      )}
     </Pressable>
   );
 }
 
 function AccordionContent({ className, children, style, ...props }: AccordionContentProps) {
   const { value, isOpen } = useContext(AccordionItemContext);
-  const interaction = useInteractionTokens();
+  const motion = useMotionPolicy();
   const opacity = useSharedValue(isOpen ? 1 : 0);
 
   React.useEffect(() => {
     opacity.value = withTiming(isOpen ? 1 : 0, {
-      duration: interaction.motionNormal,
+      duration: motion.durations.normal,
       easing: Easing.inOut(Easing.ease),
+      reduceMotion: motion.reanimatedReduceMotion,
     });
-  }, [isOpen, opacity, interaction.motionNormal]);
+  }, [isOpen, opacity, motion.durations.normal, motion.reanimatedReduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,

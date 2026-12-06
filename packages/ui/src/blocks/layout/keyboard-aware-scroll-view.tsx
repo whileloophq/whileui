@@ -35,10 +35,9 @@ export interface KeyboardAwareScrollViewProps extends ScrollViewProps {
 /**
  * Scroll root for a form. On iOS the native scroll view insets its content by the part
  * the keyboard covers and scrolls the focused field above it, measuring both in window
- * coordinates. Android has no such inset, and since apps draw edge to edge the window no
- * longer shrinks for the keyboard either, so there a frame around the scroll view ends at
- * the keyboard's top edge and the focused field is scrolled above it once the keyboard is
- * up. Do not put this inside `KeyboardAwareScreen`: both would avoid the keyboard and the
+ * coordinates. Android has no such inset, and an edge-to-edge window does not shrink for
+ * the keyboard, so there a frame around the scroll view ends at the keyboard's top edge
+ * and the focused field is scrolled above it once the keyboard is up. Do not put this inside `KeyboardAwareScreen`: both would avoid the keyboard and the
  * form would scroll past its end.
  */
 export const KeyboardAwareScrollView: ForwardRefComponent<

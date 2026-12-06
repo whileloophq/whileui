@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations } from './apps/smoke';
+import { expectNoAxeViolations } from './smoke';
 import { openCategory, openShowcase } from './showcase';
 
 async function openCityField(page: Page) {
@@ -42,8 +42,7 @@ test('a click on a suggestion lands before the blur closes the list', async ({ p
   await expect(page.getByText('Showing classes near Málaga.')).toBeVisible();
 });
 
-// The list once closed 150 ms after the field blurred, so a press held longer lost its
-// suggestion. Focus now stays in the field, however long the press.
+// Focus stays in the field however long a press on a suggestion lasts.
 test('a slow press on a suggestion still chooses it', async ({ page }) => {
   const field = await openCityField(page);
   await field.click();

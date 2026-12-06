@@ -92,7 +92,17 @@ describe('Chat', () => {
     expect(input.current?.focus).toEqual(expect.any(Function));
   });
 
-  // Send is awaited: a second tap must not send twice, and a failed send is handled.
+  it('uses the muted foreground on the disabled Send button', async () => {
+    await render(<Chat messages={[]} value="" onChangeText={jest.fn()} onSend={jest.fn()} />);
+    const send = screen.getByRole('button', { name: 'Send message' });
+    expect(send).toBeDisabled();
+    expect(flat(send.props.style).opacity).toBe(1);
+    expect(screen.getByText('↑')).toHaveProp(
+      'className',
+      expect.stringContaining('text-muted-foreground')
+    );
+  });
+
   it('holds Send while a send runs, and can send again after one fails', async () => {
     const send = pendingCallback();
     await render(

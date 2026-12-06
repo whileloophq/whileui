@@ -9,10 +9,25 @@ import { CATEGORIES, openCategory, openShowcase } from './showcase';
  * fails when an announcement changes, such as an icon glyph leaking into a button's name.
  *
  * A deliberate change: `bun run test:web -- --update-snapshots=all` (plain
- * `--update-snapshots` skips an addition), then review the .aria.yml diff like code. The clock is fixed so dates never change on their own.
+ * `--update-snapshots` skips an addition), then review the .aria.yml diff like code.
  */
 const UNNAMED_CONTROL =
   /- (?:button|tab|link|switch|checkbox|radio|textbox|combobox)(?: "[\uE000-\uF8FF\s]*")?(?=$|:| \[)/gm;
+/** A glyph read out within a name, such as "\uE000 Export history". */
+const GLYPH_IN_NAME =
+  /- (?:button|tab|link|switch|checkbox|radio|textbox|combobox|menuitem|option) "[^"]*[\uE000-\uF8FF][^"]*"/gm;
+
+/** The baseline with `/children: equal` heading the top level and each nested list. */
+function everyListEqual(baseline: string) {
+  const lines = baseline.trimEnd().split('\n');
+  const out = ['- /children: equal'];
+  for (const line of lines) {
+    out.push(line);
+    const parent = /^(\s*)- .*:$/.exec(line);
+    if (parent) out.push(`${parent[1]}  - /children: equal`);
+  }
+  return out.join('\n');
+}
 
 test.describe('Accessibility tree', () => {
   // One baseline: WebKit computes a few names differently, and a second set of
@@ -30,13 +45,17 @@ test.describe('Accessibility tree', () => {
       // control named only by an icon font glyph (private-use characters) or nothing.
       const tree = await page.locator('body').ariaSnapshot();
       expect(tree.match(UNNAMED_CONTROL) ?? []).toEqual([]);
+      expect(tree.match(GLYPH_IN_NAME) ?? []).toEqual([]);
       const name = `${category.toLowerCase().replace(/\s+/g, '-')}.aria.yml`;
       const body = page.locator('body');
       await expect(body).toMatchAriaSnapshot({ name });
       // Snapshots match partially by default, so an added control would pass unseen, and
-      // --update-snapshots drops a directive written into the file. Apply it here.
+      // --update-snapshots drops a directive written into the file. Apply it here, to every
+      // list of children: at the top alone it misses a control added inside a card. Not
+      // `deep-equal`: Playwright's baseline leaves out some leaves' children, such as a
+      // combobox's value, which that then refuses.
       const baseline = readFileSync(join(test.info().snapshotDir, name), 'utf8');
-      await expect(body).toMatchAriaSnapshot(`- /children: equal\n${baseline}`);
+      await expect(body).toMatchAriaSnapshot(everyListEqual(baseline));
     });
   }
 });

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import * as culori from 'culori';
 import { blendOver, contrastRatio, formatHex, formatRgb, parseColor, toOklch } from './color';
 
-// The colour module replaced culori at runtime. culori stays a dev dependency only to hold the
-// replacement to the same answers, so no theme, screenshot or contrast report shifts.
+// culori is a dev dependency only: it holds the colour module to the same answers, so no
+// theme, screenshot or contrast report shifts.
 
 const SHOWCASE = join(__dirname, '..', '..', '..', '..', 'apps', 'showcase');
 

@@ -7,7 +7,8 @@ const ITEMS = [
   { key: 'unread', label: 'Unread' },
 ];
 
-// Uniwind applies inline style after `className`, so the token radius beat a caller's class.
+// Uniwind applies inline style after `className`, so a token radius set inline would
+// beat a caller's class.
 describe('TabBar', () => {
   it("lets a caller's radius class beat the pills track's token radius", async () => {
     await render(

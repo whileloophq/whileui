@@ -12,16 +12,17 @@ In an Expo app on SDK 58:
 npx @thewhileloop/whileui init --brand '#0f766e'
 ```
 
-`init` installs WhileUI and its peers at the versions your SDK expects, writes
-`metro.config.js`, adds the imports below to your `global.css` (or creates one) and
-generates a light and dark theme around your brand colour. It never changes or removes
-anything already in a file. It ends by checking the app and naming what is left, which is
-usually the two lines your root component needs (step 3 below).
+`init` installs WhileUI and its peers at your SDK's versions, writes `metro.config.js`,
+adds the imports below to `global.css` (creating it if needed) and generates a light and
+dark theme around your brand colour. It never changes or removes existing content. It ends
+by checking the app and naming what is left, usually the two lines of step 3 below.
 
-`npx @thewhileloop/whileui doctor` runs the same check on any app and exits non-zero on a
-problem. It catches each setup mistake that otherwise fails without an error: a missing
-peer, a Metro config without `withWhileUIMetro`, a stylesheet that never imports WhileUI's
-classes, a theme missing tokens, a stylesheet nothing imports, and no `PortalHost`.
+`npx @thewhileloop/whileui doctor` runs that check on any app and exits non-zero on a
+problem: a missing peer, a peer older than WhileUI's range (Bun installs one silently), a
+Metro config without `withWhileUIMetro`, a stylesheet that never imports WhileUI's
+classes, a theme missing colour tokens, a stylesheet nothing imports, and no `PortalHost`.
+It warns about a theme missing visual tokens (each keeps its default). Run it after every
+upgrade.
 
 ### Manual setup
 
@@ -51,22 +52,21 @@ module.exports = withWhileUIMetro(config, {
 });
 ```
 
-> `withWhileUIMetro` calls Uniwind's `withUniwindConfig(config, options)` for you — same
-> options, config first, `cssEntryFile` a relative path — and keeps `expo-asset`,
-> `expo-font` and `@expo/vector-icons` on the real `react-native`. Without that, Uniwind's
-> import rewrite leaves every icon glyph silently missing on iOS and Android while web
-> renders fine. Pass `exemptFromUniwindRewrite: ['pkg']` for any other package that
-> imports a `react-native` export Uniwind's wrapper lacks. It must be the outermost wrapper.
+> `withWhileUIMetro` calls Uniwind's `withUniwindConfig(config, options)` for you (same
+> options, `cssEntryFile` a relative path) and keeps `expo-asset`, `expo-font` and
+> `@expo/vector-icons` on the real `react-native`; otherwise every icon glyph is silently
+> missing on iOS and Android. Pass `exemptFromUniwindRewrite: ['pkg']` for any other
+> package that imports a `react-native` export Uniwind's wrapper lacks. It must be the
+> outermost wrapper.
 
 2. **global.css** at app root, imported from `App.tsx`:
 
 ```css
 @import 'tailwindcss';
 @import 'uniwind';
-/* Points Tailwind at WhileUI's components. Tailwind does not look in node_modules, so
-   without it every component renders unstyled. */
+/* Points Tailwind at WhileUI's components; without it every component renders unstyled. */
 @import '@thewhileloop/whileui/whileui.css';
-/* Your theme: generate it rather than writing tokens by hand: see Theming. */
+/* Your theme, generated: see Theming. */
 @import './theme.css';
 ```
 
@@ -82,11 +82,11 @@ export default function App() {
 ```
 
 `WhileUIProvider` renders the `PortalHost` that Select, Popover, Tooltip and HoverCard
-draw in, toasts with their container, and the motion policy, which follows the system's
-reduce-motion setting. Inside a Dialog, Sheet, menu or picker, those parts use that
-overlay's own layer automatically, and Android back or Escape closes the innermost layer
-first. Pass `fonts` for your font families, and `portalHost` only to target a host you
-placed yourself, such as in a modal screen your navigator presents.
+draw in, the toast container, and the motion policy (following the system's reduce-motion
+setting). Inside a Dialog, Sheet, menu or picker, those parts use that overlay's own layer,
+and Android back or Escape closes the innermost layer first. Pass `fonts` for your font
+families, and `portalHost` only to target a host you placed yourself, such as in a modal
+screen your navigator presents.
 
 ## Layout primitives (Stack, Row)
 
@@ -123,9 +123,8 @@ Also accepts the props of `ViewProps`.
 
 ### Container
 
-Caps content width and centres it. Without a cap, a phone-first layout stretches to the
-viewport: right at 390px, wrong at 1600px, where lines grow too long to read and related
-controls drift apart.
+Caps content width and centres it, so a phone-first layout stays readable on a wide
+screen.
 
 ```tsx
 <Container size="lg">{children}</Container>
@@ -142,11 +141,8 @@ controls drift apart.
 Also accepts the props of `ViewProps`.
 <!-- /api:Container -->
 
-On phones every size is wider than the screen, so on iOS and Android it renders as a
-full-width `View`.
-
-For a scroll view, put the column on the content container so the scrollbar stays at
-the window edge:
+On iOS and Android it renders as a full-width `View`. For a scroll view, put the column on
+the content container so the scrollbar stays at the window edge:
 
 ```tsx
 <ScrollView contentContainerClassName="w-full max-w-5xl self-center" />
@@ -161,7 +157,9 @@ import { AppShell, Header, BottomNav, ScrollView } from '@thewhileloop/whileui';
 
 <AppShell
   header={<Header title="Home" rightActions={headerActions} />}
-  bottomNav={<BottomNav items={tabs} value={tab} onValueChange={setTab} />}
+  bottomNav={
+    <BottomNav aria-label="Main navigation" items={tabs} value={tab} onValueChange={setTab} />
+  }
 >
   <ScrollView className="flex-1 p-4">{/* Screen content */}</ScrollView>
 </AppShell>;
@@ -182,30 +180,29 @@ import { AppShell, Header, BottomNav, ScrollView } from '@thewhileloop/whileui';
 
 ### Choosing a confirmation
 
-Ask once, in proportion to what is lost, and the same way everywhere in the app:
+Ask once, in proportion to what is lost, the same way everywhere in the app:
 
-- **A write the person sees and can correct** (add, edit, archive): no confirmation. Say it
-  happened with a toast.
-- **A reversal or a removal** (void, remove a member, undo an import, discard changes):
+- **A write the person can correct** (add, edit, archive): no confirmation. When the
+  result leaves the screen, a toast says so with Undo or View; when it stays in view,
+  nothing.
+- **A reversal or a removal** (void, remove a member, discard changes):
   `ConfirmActionSheet`, its description saying what changes for whom ("Priya loses access
   to the Spring glazes board"). Give it an async `onConfirm`: the sheet waits, and a
-  failure stays on screen instead of closing as if it worked.
+  failure stays on screen.
 - **An assertion the person must check** (mark an invoice as paid): no second step. The
-  action's own button states it in full, "Mark invoice 1042 (£240.00) as paid", and takes
+  button states it in full, "Mark invoice 1042 (£240.00) as paid", and takes
   `agentConfirm`, so an agent waits for a person.
 - **A decision that needs reading** (more than a line, or more than two ways out):
   `AlertDialog`.
 
-An inline "Are you sure?" row is none of these: each screen draws its own, and none waits
-for the request. A form's open state on a tab's first screen belongs in a modal route or a
-`Sheet`, not in that screen's state: the screen stays mounted when the tab is left, so the
-form is still open when the person comes back.
+Do not draw an inline "Are you sure?" row: nothing waits for the request. A form's open
+state on a tab's first screen belongs in a modal route or a `Sheet`, not in that screen's
+state, which survives leaving the tab.
 
 ### Component-level loading
 
-Many blocks take a `loading` prop that renders a skeleton in the block's own shape, so no
-separate skeleton component is needed. The other required props still need values;
-they are not drawn while loading.
+Many blocks take a `loading` prop that renders a skeleton in the block's own shape. The
+other required props still need values; they are not drawn while loading.
 
 ```tsx
 <>
@@ -232,30 +229,25 @@ SubscriptionCard, PricingCard, AppShell, Chat, FormModalScreen and CheckoutSumma
   `justify`.
 - **Auth callbacks:** the auth templates pass one object, such as
   `onSubmit({ email, password })`. Copy them from
-  [`apps/showcase/catalog/templates/auth/`](../apps/showcase/catalog/templates/auth).
-- **Root:** Wrap the app in `<WhileUIProvider>`, which renders the `PortalHost` that
-  Select, Popover, Tooltip and HoverCard draw in, the motion policy and toasts. Inside any
-  WhileUI overlay they render into that overlay's layer without configuration.
-- **Motion:** use `useMotionPolicy()` for semantic durations, the responsive spring and
+  [`templates/auth/`](../templates/auth).
+- **Root and Metro:** see [Installation](#installation); `npx @thewhileloop/whileui doctor`
+  checks the setup.
+- **Motion:** `useMotionPolicy()` gives semantic durations, the responsive spring and
   reduced-motion behaviour.
-- **Metro:** `withWhileUIMetro(config, { cssEntryFile: './global.css' })` from
-  `@thewhileloop/whileui/metro` — wraps Uniwind and keeps icon fonts loading on device.
-  `global.css` at app root, imported in `App.tsx`, with
-  `@import '@thewhileloop/whileui/whileui.css';` after Tailwind and Uniwind or every
-  component renders unstyled. `npx @thewhileloop/whileui doctor` checks the setup.
+- **Async handlers:** an action handler that returns a promise (`onSave`, `onConfirm`,
+  `onSend`, `onRetry`, `onUpgrade`, `onCheckout`) keeps its button busy until it settles,
+  so a second tap does nothing; a rejection is caught and the button is ready again, so
+  show why it failed.
 - **States:** `LoadingState`, `EmptyState` and `ErrorState` share one shape; `ErrorState`
   takes `onRetry`, and `secondaryAction` for a way out when retrying may not help.
   `Text variant="eyebrow"` is the muted section label above a title.
-- **Reference:** block props are in each block's API section below and in the package's
-  type declarations. Copy-paste templates (auth, profile) are in
-  [`apps/showcase/catalog/templates`](../apps/showcase/catalog/templates); flows are in
-  [Flow patterns](#flow-patterns).
+- **Templates:** copy-paste auth and profile screens are in
+  [`templates`](../templates).
 
 ### Composition grammar
 
-- **These are defaults for a screen with no design to match.** Given a reference (a
-  mockup, a screenshot, a design file), match its sizes, shapes, spacing, type and layout,
-  and use the rules below only where it is silent.
+- **These are defaults for a screen with no design to match.** Given a mockup, screenshot
+  or design file, match it, and use the rules below only where it is silent.
 - A class on a WhileUI component beats the theme's value for the same property, so
   `rounded-full`, `h-[78px]`, `bg-…` or `text-[60px]` apply as written.
 - A class for one platform or one state (`web:`, `ios:`, `active:`) does not, because the
@@ -270,45 +262,44 @@ SubscriptionCard, PricingCard, AppShell, Chat, FormModalScreen and CheckoutSumma
   `NumericInput`, and `Select`. Pass a control prop only to override that inherited state.
 - Chat mechanics belong to `ChatConversation` + `SmartInput`. Message payloads, tools,
   reasoning, approvals, sources, and action rows are application-owned compositions.
-- Import Markdown and code rendering from their optional subpaths. Do not make the root
-  package pay for content rendering when the screen does not use it.
+- Import Markdown and code rendering from their optional subpaths.
 
 ## Bundle size
 
-Metro bundles every module an import reaches, used or not, unless tree shaking is on. An
-app that imports from the root entry therefore carries all of WhileUI by default. Two ways
-to carry only what you use:
+Without tree shaking, Metro bundles every module an import reaches, so an app importing
+from the root entry carries all of WhileUI. Two ways to carry only what you use:
 
-- **Expo's tree shaking** (SDK 52 and later, experimental): set
-  `EXPO_UNSTABLE_TREE_SHAKING=1` and `EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1` for
-  production exports; SDK 54 and later need no Metro change. WhileUI ships ES modules and
-  declares `"sideEffects": false`, so unused components drop out with no change to your
-  imports. It is experimental, so test the production build on a device before you ship
-  with it.
+- **Expo's tree shaking** (experimental): set `EXPO_UNSTABLE_TREE_SHAKING=1` and
+  `EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1` for production exports; Metro needs no change.
+  WhileUI ships ES modules
+  with `"sideEffects": false`, so unused components drop out with no import changes. Test
+  the production build on a device before shipping with it.
 - **Per-component imports**: `@thewhileloop/whileui/components/button` reaches only the
-  modules a button needs. Blocks have the same form (`@thewhileloop/whileui/blocks/layout`).
-  Hooks and providers come from the root entry.
+  modules a button needs. Blocks have the same form (`@thewhileloop/whileui/blocks/layout`),
+  one path per group, so a block path brings its whole group. Take `WhileUIProvider` from
+  `@thewhileloop/whileui/provider`, which reaches only the root and its toasts. Every other
+  name, the hooks included, comes from the root entry, and one import from it brings all
+  of WhileUI unless tree shaking is on.
 
-Both can be mixed: every path leads to the same files, so nothing loads twice. Measure an
-app's own bundle with `EXPO_ATLAS=true npx expo export`, then `npx expo-atlas
+Both can be mixed; nothing loads twice. Measure a bundle with `EXPO_ATLAS=true npx expo export`, then `npx expo-atlas
 .expo/atlas.jsonl`.
 
 ## Theme reads on the web
 
-Components read their colours and sizes from the theme's CSS variables through Uniwind's
-`useCSSVariable`, each component once per render. On the web, Uniwind 1.14 answers every
-read with a computed-style lookup, and it checks every variable of a themed section on
-each one, so a screen that re-renders many components at once can drop frames on a slow
-phone: a slider that restyles a page of cards, for example.
+Components read theme CSS variables through Uniwind's `useCSSVariable` once per render.
+On the web, Uniwind 1.14 answers each read with a computed-style lookup across the themed
+section, so a screen that re-renders many components at once (a slider restyling a page
+of cards) drops frames.
 
-WhileUI ships an optional patch for `uniwind@1.14.0` that keeps each section's reads until
-something that can change them happens: a theme, colour scheme or direction change, a
-stylesheet loading, `Uniwind.updateCSSVariables`, or a media query switching. On a page of
-cards restyled by a slider it cut the computed-style reads per step from about 16,000 to
-300, and the worst stall on a laptop slowed to a quarter of its speed from as much as
-500 ms to under 170 ms. It changes nothing on iOS or Android.
+`WhileUIProvider` shares color and visual token reads across the app by default
+(`shareThemeTokens`). A nested `ScopedTheme` with a different name reads its own tokens.
+Pass `shareThemeTokens={false}` if the tree uses `ScopedVariables` inside a theme: Uniwind's
+public theme hook reports only the theme name, so WhileUI cannot detect variable-only overrides.
 
-To use it with Bun, pin Uniwind exactly and copy the file from the installed package:
+WhileUI ships an optional patch for `uniwind@1.14.0` that caches each section's reads
+until a theme, colour scheme or direction change, a stylesheet load,
+`Uniwind.updateCSSVariables` or a media query switch. It changes nothing on iOS or
+Android. With Bun, pin Uniwind exactly and copy the file from the installed package:
 
 ```bash
 mkdir -p patches
@@ -322,26 +313,31 @@ cp node_modules/@thewhileloop/whileui/patches/uniwind@1.14.0.patch patches/
 }
 ```
 
-Then run `bun install`. The file is a plain diff, which other package managers' patch
-support also reads, but only Bun is tested. The patch is temporary: when a Uniwind release
-keeps these reads itself, WhileUI will require that release and drop the patch, and so
-should your app.
+Then run `bun install`. The file is a plain diff other package managers can read, but only
+Bun is tested. Drop the patch when WhileUI requires a Uniwind release that caches these
+reads itself.
 
 ## Vite and React Native Web
 
-Use the WhileUI Vite compatibility helper in any Vite app. It:
+A plain Vite app runs WhileUI in `vite build` and `vite dev`, motion included. The WhileUI
+Vite helper does what Metro does for an Expo app:
 
-- maps `react-native` to React Native Web;
-- picks WhileUI's `.web` platform files before their native base;
-- transforms the dependencies that publish raw JSX, which Vite otherwise refuses to parse;
-- defines `__DEV__` and `global`, which React Native libraries read as they load;
-- for `./charts`, hands react-native-svg React Native Web's asset registry.
+- picks the `.web` file of a platform pair, in a build and in the dev prebundle;
+- runs Reanimated's worklet Babel plugin over WhileUI's files and the app's own that use
+  Reanimated, Worklets or Gesture Handler; without it animated styles do not update.
+  Another package that animates with Reanimated gets no such pass;
+- transforms dependencies that publish raw JSX;
+- defines `__DEV__`, `global` and `process.env.EXPO_OS`;
+- for `./charts`, hands react-native-svg React Native Web's asset registry and keeps its
+  Android-only sound module out;
+- stops the build, naming the lines to add, when Tailwind's or Uniwind's plugin is
+  missing (without Uniwind every component draws unstyled).
 
-1. Install Vite + RN web basics:
+1. Install Vite, React Native Web, Tailwind, Uniwind, Reanimated and Babel:
 
 ```bash
-bun add react-dom react-native-web
-bun add -d vite @vitejs/plugin-react
+bun add react-dom react-native-web uniwind tailwindcss react-native-reanimated react-native-worklets
+bun add -d vite @vitejs/plugin-react @tailwindcss/vite @babel/core
 ```
 
 2. `vite.config.ts`:
@@ -349,20 +345,34 @@ bun add -d vite @vitejs/plugin-react
 ```ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { uniwind } from 'uniwind/vite';
 import { withWhileUIViteCompat } from '@thewhileloop/whileui/vite';
 
-export default defineConfig(withWhileUIViteCompat({ plugins: [react()] }));
+export default defineConfig(
+  withWhileUIViteCompat({
+    plugins: [react(), tailwindcss(), uniwind({ cssEntryFile: './src/global.css' })],
+  })
+);
 ```
 
-It merges into the config you pass: plugins, aliases, extensions, prebundled packages and
-`build.commonjsOptions.ignore` add up (an id either side names is ignored), and any
-other key you set wins, `optimizeDeps.esbuildOptions.jsx` included. The one exception is
-`build.commonjsOptions.transformMixedEsModules`, which stays `true`: react-native-svg,
-behind the charts, mixes `require` and `import` in one file.
+3. `src/global.css`, with a theme from `npx @thewhileloop/whileui theme --out src/theme.css`,
+   imported first in the app's entry (`import './global.css';`):
 
-3. Render the app inside `SafeAreaProvider` (from `react-native-safe-area-context`) and
-   `WhileUIProvider`, as on native: toasts, sheets and docked bars read the insets, and
-   Select, Popover, Tooltip and HoverCard draw in its portal host.
+```css
+@import 'tailwindcss';
+@import 'uniwind';
+@import '@thewhileloop/whileui/whileui.css';
+@import './theme.css';
+```
+
+The helper merges into the config you pass: plugins, aliases, extensions, prebundled
+packages and `build.commonjsOptions.ignore` add up, and any other key you set wins,
+`optimizeDeps.esbuildOptions.jsx` included, except
+`build.commonjsOptions.transformMixedEsModules`, which stays `true` for react-native-svg.
+
+4. Render the app inside `WhileUIProvider`, as on native. It brings a safe-area provider
+   when none is above it.
 
 Troubleshooting:
 
@@ -374,11 +384,11 @@ Troubleshooting:
 
 ## Theming
 
-A theme is a set of CSS variables in `global.css`, in OKLCH, with a `light` and a `dark`
-variant. Every component reads the same contract. Generate the CSS with
-`themePresetToCss`, which writes every token: a hand-written block that leaves a token
-out falls back to an unstyled value at runtime, with no build error. You choose only the
-25 base colours, or three seeds; `createThemePreset` and `themeFromSeeds` derive the rest.
+A theme is a set of OKLCH CSS variables in `global.css`, with a `light` and a `dark`
+variant. Generate the CSS with `themePresetToCss`, which writes every token: a
+hand-written block that leaves one out falls back to an unstyled value at runtime, with no
+build error. You choose only the 25 base colours, or three seeds; `createThemePreset` and
+`themeFromSeeds` derive the rest.
 
 ### Generate a theme
 
@@ -388,11 +398,8 @@ From the command line, around one brand colour, with any contrast failures liste
 npx @thewhileloop/whileui theme --brand '#0f766e' --out theme.css
 ```
 
-In code, for more control:
-
-`themeFromSeeds` builds a complete light and dark theme from three colours, and
-`themePresetToCss` writes every token, including the hex fallbacks React Native APIs need,
-ready to paste into `global.css`:
+In code, `themeFromSeeds` builds a light and dark theme from three colours, and
+`themePresetToCss` writes every token, including the hex fallbacks React Native APIs need:
 
 ```ts
 import { checkThemeContrast, themeFromSeeds, themePresetToCss } from '@thewhileloop/whileui/core';
@@ -410,26 +417,22 @@ checkThemeContrast(theme.light).filter((c) => !c.pass);
 const css = themePresetToCss(theme); // paste into global.css
 ```
 
-Seeds are kept as given; the colours it derives (muted text, text on each fill, status
-colours) are tuned to WCAG AA. `checkThemeContrast` checks any palette, hand-written ones
-included: every text pairing at 4.5:1 and the focus ring at 3:1. It measures each colour
-as the screen draws it, clipped to sRGB, so a vivid `oklch()` outside the gamut is judged
-by the colour that shows. `ratio` is rounded to two places for reading; `pass` compares the
-exact ratio, so 4.496:1 fails 4.5. A failing seed is
-reported, never changed, because a brand colour is a brand decision. The built-in presets,
-`WHILEUI_PRESET_SOFT` and `WHILEUI_PRESET_ATELIER`, go through `themePresetToCss` the same
-way.
+Seeds are kept as given; the derived colours (muted text, text on each fill, status
+colours) are tuned to WCAG AA. `checkThemeContrast` checks any palette: every text pairing
+at 4.5:1 and the focus ring at 3:1, each colour measured as drawn, clipped to sRGB.
+`ratio` is rounded to two places; `pass` compares the exact ratio, so 4.496:1 fails 4.5.
+A failing seed is reported, never changed. The built-in presets, `WHILEUI_PRESET_SOFT`
+and `WHILEUI_PRESET_ATELIER`, go through `themePresetToCss` the same way.
 
-A design with a light look only: call `Uniwind.setTheme('light')` once at startup.
-Otherwise a device in dark mode switches WhileUI's surfaces to the dark tokens while the
-colours you set yourself stay light.
+A light-only design calls `Uniwind.setTheme('light')` once at startup; otherwise a device
+in dark mode switches WhileUI's surfaces to the dark tokens while your own colours stay
+light.
 
 Switch at runtime with `Uniwind.setTheme('dark')` (or `'light'`, `'system'`), or let
 `useThemeBridge` hold the choice. It returns the chosen `mode`, the `resolvedTheme` on
-screen, `setMode`, `toggleTheme` and `cycleMode`. A sun/moon button calls `toggleTheme`,
-which always flips what is on screen; `cycleMode` steps light → dark → system and suits
-a control that shows all three, because a step into `system` that resolves to the
-current theme looks like a dead tap. Pass an `adapter` to keep the choice across launches:
+screen, `setMode`, `toggleTheme` and `cycleMode`. `toggleTheme` always flips what is on
+screen, for a sun/moon button; `cycleMode` steps light → dark → system, for a control that
+shows all three. Pass an `adapter` to keep the choice across launches:
 
 ```tsx
 const { resolvedTheme, toggleTheme } = useThemeBridge({
@@ -441,21 +444,22 @@ const { resolvedTheme, toggleTheme } = useThemeBridge({
 ```
 
 If `loadThemeMode` fails, the bridge starts in `initialMode`; if `saveThemeMode` fails, the
-mode on screen stands and the failure is not thrown at the app.
+mode on screen stands and nothing is thrown.
 
 A named extra theme is registered with `extraThemes: ['name']` in `metro.config.js` and
-defined with `@variant name`. An app whose looks are named themes (`paper-light`,
-`paper-dark`) passes them, and the bridge shows the one for the chosen scheme, following
-the device in `system`:
+defined with `@variant name`. Pass named looks (`paper-light`, `paper-dark`) and the bridge
+shows the one for the chosen scheme, following the device in `system`:
 
 ```tsx
 <ThemeBridge mode={mode} themes={{ light: `${look}-light`, dark: `${look}-dark` }} />
 ```
 
+A choice made by scheme rather than colour, such as an image for dark screens, reads
+`colorSchemeOf(theme)`: `dark` for a theme named `dark` or ending in `-dark`, else `light`.
+
 `themePresetsToCss` writes those looks into one file. Each preset becomes `<name>-light`
-and `<name>-dark` with its colours, visual tokens and utility radii, and the default (the
-first, or `default`) also fills the built-in `light` and `dark`, so the app opens in it.
-List every name in `extraThemes`:
+and `<name>-dark`, and the default (the first, or `default`) also fills the built-in
+`light` and `dark`. List every name in `extraThemes`:
 
 ```ts
 import { themePresetsToCss } from '@thewhileloop/whileui/core';
@@ -488,35 +492,34 @@ writeFileSync('theme.generated.css', themePresetToCss(preset));
 ```
 
 The generated `@theme` block also sets Tailwind's `--radius-sm/md/lg/xl` and a `control`
-spacing size from the preset, so classes in your own markup match the components:
-`rounded-md` is the preset's medium radius, and `h-control-sm`, `h-control` and
-`h-control-lg` (or `min-h-*`) are its control heights. Without them `rounded-md` is
-Tailwind's fixed 6px, whatever the preset says. A `darkVisual` radius or control height
-moves these in dark mode too, in both `themePresetToCss` and `themePresetsToCss`. To keep
-a different class scale, define those variables after importing the generated file.
+spacing size from the preset, so your own classes match the components: `rounded-md` is
+the preset's medium radius, and `h-control-sm`, `h-control` and `h-control-lg` (or
+`min-h-*`) are its control heights. A `darkVisual` radius or control height moves these
+in dark mode too. To keep a different class scale, define those variables after importing
+the generated file.
 
-The literal form asks for all 52 colours per scheme, including every active variant, soft
-variant, overlay, surface, interaction state and shadow. Those are exactly what
-`deriveThemeColors` computes, so hand-writing them produces a second derivation that
-drifts from the library's. Override a derived value by assigning to the result.
+A preset's `trackRadius` (`--ui-track-radius`) is the corner of every track (`Switch`,
+`Progress`, `UsageBar`, `Slider`): 999, the default, draws a pill and 0 squares them. A
+Switch's thumb follows it; a Slider's handle stays round.
 
-`WHILEUI_PRESET_SOFT` is the airy default. `WHILEUI_PRESET_ATELIER` is the stronger
-product preset: tighter geometry, opaque surfaces, firmer borders, real shadows, and no
-blur.
+A `ThemePreset` literal needs all 52 colours per scheme, which would duplicate what
+`deriveThemeColors` computes. Override a derived value by assigning to the result.
+
+`WHILEUI_PRESET_SOFT` is the airy default. `WHILEUI_PRESET_ATELIER` has tighter geometry,
+opaque surfaces, firmer borders, real shadows, and no blur.
 
 ### Tokens without a renderer
 
-`@thewhileloop/whileui/core` is everything that needs no renderer. It imports no React,
-React Native or Uniwind, so a theme script, a test or another renderer can use it. It runs
-anywhere JavaScript does once bundled, and under Bun as built; plain Node cannot load it,
-because its module loader wants file extensions the build does not write. It holds:
+`@thewhileloop/whileui/core` imports no React, React Native or Uniwind, so a theme script,
+a test or another renderer can use it. It runs anywhere once bundled, and under Bun as
+built; plain Node cannot load it (the build omits file extensions). It holds:
 
 - the theme and visual contracts, the presets, `themeFromSeeds` and the colour maths;
 - `lightOnEdge(angle, edge)` and `shadowOffset(angle, distance)`, the maths behind
   `--ui-light-angle`, for art of your own that should agree with the shadows and lit edges;
-- `deriveThemeColors(base, scheme)`, which takes the 25 base colours an app defines and
-  returns all 52 with the default presets' ratios. `useThemeColors()` uses it too, so a
-  missing `--color-primary-soft` derives from the app's own primary;
+- `deriveThemeColors(base, scheme)`, which returns all 52 colours from the 25 base ones.
+  `useThemeColors()` uses it too, so a missing `--color-primary-soft` derives from the
+  app's own primary;
 - (experimental) the agent registry and its tools;
 - (experimental) the money rules: `currencyDecimals`, `amountToMinor` and
   `acceptAmountText(raw, decimals, signed)`, which returns the text an amount field keeps,
@@ -537,13 +540,12 @@ import { registerFrostedBlurView } from '@thewhileloop/whileui';
 registerFrostedBlurView(BlurView);
 ```
 
-One light falls on the whole interface: `--ui-light-angle` says where it comes from, 0
-above and 90 from the right. Every shadow falls away from it, and a frosted surface lights
-each edge as directly as that edge faces it, so the default lights only the top.
+`--ui-light-angle` sets where the interface's one light comes from (0 above, 90 from the
+right). Every shadow falls away from it, and a frosted surface lights each edge as much as
+it faces it, so the default lights only the top.
 
-For a frosted look across a whole theme, make `surface-elevated`, `surface-border` and
-`surface-highlight` translucent, in your light and dark variants or in a separate theme.
-The tuning tokens:
+For a frosted look across a theme, make `surface-elevated`, `surface-border` and
+`surface-highlight` translucent. The tuning tokens:
 
 | Token                                                                     | Default      | Effect                                                         |
 | ------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------- |
@@ -568,9 +570,8 @@ const icons = useIconColors();
 <Feather name="heart" size={20} color={icons.muted} />;
 ```
 
-`colorWithOpacity(color, opacity)` returns a theme colour at an opacity as `rgba()`, for a
-gradient that fades into the page or a tint over a photo. It reads any colour the theme
-holds, `oklch` included, and returns a value it cannot parse unchanged.
+`colorWithOpacity(color, opacity)` returns a theme colour (`oklch` included) at an opacity
+as `rgba()`, for a fade or a tint; a value it cannot parse comes back unchanged.
 
 ```tsx
 const colors = useThemeColors();
@@ -583,24 +584,21 @@ spinner's `color`.
 
 ### Interaction and motion
 
-Press opacity, disabled opacity, motion durations, the responsive spring, and the drawer
-open and close durations are package constants on `INTERACTION_TOKENS`. They are not CSS
-variables, so a theme does not change them.
-
-Build a custom control on `Pressable`, whose `feedback` and `disabledFeedback` apply
-those opacities. To read the values yourself, use `useInteractionTokens()`.
+Press and disabled opacity, motion durations, the responsive spring and the drawer
+durations are package constants on `INTERACTION_TOKENS`, not CSS variables, so a theme
+does not change them. `Pressable`'s `feedback` and `disabledFeedback` apply them;
+`useInteractionTokens()` reads them.
 
 `WhileUIProvider` sets the motion policy through its `motion` prop (`'system'` by
-default). It renders `MotionProvider` itself, so do not wrap the app in both.
+default). It renders `MotionProvider` itself; do not wrap the app in both.
 
 - `system` follows the device's reduced-motion setting while the app runs.
 - `reduced` keeps non-spatial feedback and asks Reanimated to skip motion.
 - `disabled` also resolves semantic durations to zero, for animation-free tests and
   previews.
 
-Without either provider, `useMotionPolicy` reports the durations and spring from
-`INTERACTION_TOKENS` and the reduced-motion setting as it was when the app started, which
-is what Reanimated reads.
+Without either provider, `useMotionPolicy` reports `INTERACTION_TOKENS` and the
+reduced-motion setting as it was at app start, which is what Reanimated reads.
 
 ```tsx
 import { WhileUIProvider, useMotionPolicy } from '@thewhileloop/whileui';
@@ -615,14 +613,12 @@ function Bounce() {
 
 ## Focus rings
 
-Every interactive component draws a themed focus ring on web. It uses `:focus-visible`,
-so it appears for keyboard users and not after a mouse click, and it is driven by the
-`--color-ring` token — restyle it with your theme, not with component overrides.
+Every interactive component draws a `:focus-visible` ring on web, coloured by the
+`--color-ring` token; restyle it in the theme, not per component.
 
-Your own controls get the same ring by rendering through WhileUI's `Pressable`, which
-adds it whenever the control has a press handler (`focusIndicator="inset"` inside a
-track). The classes below stay exported for the rare control that cannot be a
-`Pressable`, such as one built on a third-party primitive.
+Your own controls get the same ring by rendering through WhileUI's `Pressable`, which adds
+it whenever the control has a press handler (`focusIndicator="inset"` inside a track). The
+classes below are for a control that cannot be a `Pressable`.
 
 | Export           | Use for                                                                         |
 | ---------------- | ------------------------------------------------------------------------------- |
@@ -635,11 +631,9 @@ inside; Space toggles a checkbox, switch or toggle and selects a radio or tab; E
 presses a button. A `Pressable` with the `checkbox`, `switch`, `radio` or `tab` role
 answers Space by itself.
 
-Do not use a bare `outline-none`. It removes the browser's indicator and leaves keyboard
-users with nothing, which fails WCAG 2.4.7. `focusRing` removes the default and
-supplies a themed replacement in the same class. The one exemption is a visually hidden
-input, where a visible proxy shows the focus instead — `OTPInput` does this with its
-blinking cursor.
+Do not use a bare `outline-none`: it leaves keyboard users no indicator (WCAG 2.4.7).
+`focusRing` replaces the default in the same class. The one exemption is a visually
+hidden input whose visible proxy shows focus, as `OTPInput`'s cursor does.
 
 ## Component API
 
@@ -657,19 +651,17 @@ import { Pressable, Text } from '@thewhileloop/whileui';
 ```
 
 The base every WhileUI control renders through; build custom controls on it rather than
-React Native's `Pressable`. It decides from its handlers whether it is a control:
+React Native's `Pressable`. Its handlers decide whether it is a control:
 
 - With `onPress`, `onLongPress`, `onPressIn` or `onPressOut` it is a `button` unless you
   pass another role. On web it is also a Tab stop with a focus ring, and at least 24px,
   since `hitSlop` does nothing there.
 - Without a handler it is plain content: no role, no feedback and no Tab stop.
 
-Express state with `aria-checked`, `aria-selected` or `aria-expanded`; React Native maps
-them to native accessibility state and React Native Web emits them as written.
-
-It preserves React Native's event, ref, accessibility and function-style `style`
-contracts. Feedback changes opacity without changing layout. Native press state comes
-directly from React Native; web adds a motion-policy-aware opacity transition.
+Express state with `aria-checked`, `aria-selected` or `aria-expanded`; both platforms map
+them to accessibility state. It keeps React Native's event, ref, accessibility and
+function-style `style` contracts. Feedback changes opacity only, with a
+motion-policy-aware transition on web.
 
 <!-- api:Pressable -->
 
@@ -687,12 +679,11 @@ Also accepts the props of React Native's `PressableProps`.
 
 ### A group of your own: one Tab stop
 
-A row of tabs or toolbar buttons is one Tab stop on web, and the arrow keys move inside
-it. A design whose group no WhileUI component draws, such as an icon-only tab bar, gets
-that from `useRovingFocus` on the container and `rovingTabIndex` on each item. The arrows
-move focus; the item's press selects. For one choice among several, use `ToggleGroup
-type="single"` or `RadioGroup` instead: they select on the arrow keys too, as the radio
-pattern asks, and take classes for any shape.
+A row of tabs or toolbar buttons is one Tab stop on web, with the arrow keys moving
+inside. For a group no WhileUI component draws, such as an icon-only tab bar, put
+`useRovingFocus` on the container and `rovingTabIndex` on each item: the arrows move
+focus, a press selects. For one choice among several, use `ToggleGroup type="single"` or
+`RadioGroup`, which also select on the arrow keys.
 
 ```tsx
 import { Pressable, rovingTabIndex, useRovingFocus, View } from '@thewhileloop/whileui';
@@ -719,17 +710,17 @@ function TabBar({ value, onValueChange }: { value: Tab; onValueChange: (tab: Tab
 }
 ```
 
-Native has no Tab key and screen readers move by swipe, so both do nothing there.
+Both do nothing on iOS and Android.
 
 ## useMultiSelection
 
-Experimental behaviour for custom multi-select controls. Use it when you own the layout,
-such as a card picker or a row of filter chips. Pass every choice as `items`, then spread
-`getItemProps(id)` onto each WhileUI `Pressable`: it supplies the checkbox role, checked
-state, disabled state and activation. Each item is named by its own words, so a
-description beside the label is heard too. Use `selected` to render a summary or apply
-filters. Your layout supplies a visible checked state and a touch target of at least 48dp
-for each item.
+Experimental behaviour for a custom multi-select, such as a card picker or filter chips.
+Pass every choice as `items`, spread `getGroupProps()` onto the container (`role="group"`
+and `aria-label`), then spread `getItemProps(id)` onto each WhileUI `Pressable`: it
+supplies the checkbox role, checked and disabled state, and activation. Each item is named
+by its own words, so a description beside the label is heard too. `selected` gives the
+chosen items for a summary or filters. Your layout draws the checked state and a touch
+target of at least 48dp.
 
 ```tsx
 import { cn, Pressable, Text, useMultiSelection, View } from '@thewhileloop/whileui';
@@ -741,13 +732,13 @@ const TOPICS = [
 ];
 
 function Topics() {
-  const { getItemProps } = useMultiSelection({
+  const { getGroupProps, getItemProps } = useMultiSelection({
     items: TOPICS,
     label: 'Digest topics',
     defaultValue: ['local'],
   });
   return (
-    <View className="flex-row flex-wrap gap-2">
+    <View {...getGroupProps()} className="flex-row flex-wrap gap-2">
       {TOPICS.map(({ id, label }) => {
         const item = getItemProps(id);
         return (
@@ -770,10 +761,9 @@ function Topics() {
 }
 ```
 
-Each item is independently focusable. Keep the same ID when an item moves or its label
-changes. For externally managed selection, pass `value` with `onValueChange`. Filtering
-or disabling an item does not clear its selection. List items that are not on screen yet,
-such as the cards inside a closed sheet, so an agent can still read and choose them.
+Each item is its own focus stop. Keep an item's ID when it moves or is relabelled.
+Filtering or disabling an item does not clear its selection. List items not yet on screen,
+such as cards in a closed sheet, so an agent can still choose them.
 
 <!-- api:UseMultiSelection -->
 
@@ -789,13 +779,11 @@ such as the cards inside a closed sheet, so an agent can still read and choose t
 
 ## useSingleSelection
 
-Experimental behaviour for a custom one-of-many control: plan cards, a segmented picker
-drawn your way, or a tab bar. Spread `getGroupProps()` on the container and
-`getItemProps(id)` on each WhileUI `Pressable`. With `role: 'radio'` (the default) the
-items are radios in a radio group; with `role: 'tab'` they are tabs in a tab list. Either
-way the group is one Tab stop on the web, the arrow keys move between items, and the
-chosen item carries its state. `TabBar`, `BottomNav` and `FloatingBottomNav` are built on
-it.
+Experimental behaviour for a custom one-of-many control: plan cards, a segmented picker or
+a tab bar. Spread `getGroupProps()` on the container and `getItemProps(id)` on each
+WhileUI `Pressable`. Items are radios (`role: 'radio'`, the default) or tabs
+(`role: 'tab'`); the group is one Tab stop on the web with arrow keys between items.
+`TabBar`, `BottomNav` and `FloatingBottomNav` are built on it.
 
 ```tsx
 function PlanPicker() {
@@ -825,27 +813,25 @@ function PlanPicker() {
 
 <!-- api:UseSingleSelection -->
 
-| Prop             | Type                             | Default        | Description                                                                                                                                                                                                                             |
-| ---------------- | -------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| items (required) | `readonly SingleSelectionItem[]` | —              | Every item the user can choose from.                                                                                                                                                                                                    |
-| role             | `'radio' \| 'tab'`               | `'radio'`      | `radio` for a choice among options, `tab` for switching between views: the roles a screen reader announces, and the state each carries (`checked`, `selected`).                                                                         |
-| orientation      | `'horizontal' \| 'vertical'`     | `'horizontal'` | Which arrow keys move between items on the web.                                                                                                                                                                                         |
-| label            | `string`                         | —              | Names the group for screen readers and for agents.                                                                                                                                                                                      |
-| value            | `string`                         | —              | The chosen ID, supplied by the caller. Omit for uncontrolled selection.                                                                                                                                                                 |
-| defaultValue     | `string`                         | —              | The chosen ID at first, in uncontrolled mode.                                                                                                                                                                                           |
-| onValueChange    | `(value: string) => void`        | —              | Called with the ID a press or an agent chose.                                                                                                                                                                                           |
-| reselect         | `boolean`                        | `false`        | A press on the chosen item is an action of its own, as on a navigation bar, where it returns the tab's stack to the top. An agent's `select` of it then calls `onValueChange` as the press does, instead of being refused as unchanged. |
+| Prop             | Type                             | Default        | Description                                                                                                                                                                                                                                |
+| ---------------- | -------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| items (required) | `readonly SingleSelectionItem[]` | —              | Every item the user can choose from.                                                                                                                                                                                                       |
+| role             | `'radio' \| 'tab'`               | `'radio'`      | `radio` for a choice among options, `tab` for switching between views: the roles a screen reader announces, and the state each carries (`checked`, `selected`).                                                                            |
+| orientation      | `'horizontal' \| 'vertical'`     | `'horizontal'` | Which arrow keys move between items on the web.                                                                                                                                                                                            |
+| label            | `string`                         | —              | Names the group for screen readers and for agents.                                                                                                                                                                                         |
+| value            | `string`                         | —              | The chosen ID, supplied by the caller. Omit for uncontrolled selection.                                                                                                                                                                    |
+| defaultValue     | `string`                         | —              | The chosen ID at first, in uncontrolled mode.                                                                                                                                                                                              |
+| onValueChange    | `(value: string) => void`        | —              | Called with the ID a press or an agent chose.                                                                                                                                                                                              |
+| reselect         | `boolean`                        | `false`        | A press on the chosen item is an action of its own, as on a navigation bar, where it returns the tab's stack to the top. An agent's `select` of it then calls `onValueChange` as the press does, instead of succeeding at once as a no-op. |
 
 <!-- /api:UseSingleSelection -->
 
 ## useToggle
 
 Experimental on/off behaviour for a custom checkbox, switch or toggle button. Spread
-`getToggleProps()` on a WhileUI `Pressable` and draw the state from `checked`. `role`
-picks what a screen reader hears: `checkbox` (the default), `switch`, or `button` for a
-toggle button, which is pressed on the web and selected on native. `label` names it for
-agents; its accessible name still comes from its words, so a description beside the
-label is still read. `Checkbox`, `Switch` and `Toggle` are built on it.
+`getToggleProps()` on a WhileUI `Pressable` and draw the state from `checked`. With
+`role: 'button'` the state is pressed on the web and selected on native. `Checkbox`,
+`Switch` and `Toggle` are built on it.
 
 ```tsx
 function RenewSwitch() {
@@ -874,10 +860,9 @@ function RenewSwitch() {
 
 ## useDisclosure
 
-Experimental show/hide behaviour for a custom disclosure, such as a "What the plan
-includes" row. Spread `getTriggerProps()` on a WhileUI `Pressable`, which then says
-whether its content is expanded, and render the content while `open`. `Collapsible` is
-built on it.
+Experimental show/hide behaviour for a custom disclosure. Spread `getTriggerProps()` on a
+WhileUI `Pressable`, which then reports expanded state, and render the content while
+`open`. `Collapsible` is built on it.
 
 ```tsx
 function PlanIncludes() {
@@ -908,12 +893,11 @@ function PlanIncludes() {
 
 ## useHoldToRepeat
 
-Experimental. A press that steps once, and keeps stepping while held, faster after about
-a second, as the plus and minus of a phone's stepper do. Spread the result on a WhileUI
-`Pressable`. Each repeat calls the latest `onStep`, so it reads the value the last step
-rendered. Pass `disabled` at a bound: the hold stops there, since a control disabled
-mid-press may never hear the press end. A screen reader or a keyboard presses once per
-step. `NumericInput`'s steppers are built on it.
+Experimental. A press that steps once, then keeps stepping while held, faster after about
+a second. Spread the result on a WhileUI `Pressable`. Each repeat calls the latest
+`onStep`, so it reads the last rendered value. Pass `disabled` at a bound to stop the
+hold there. A screen reader or keyboard presses once per step. `NumericInput`'s steppers
+are built on it.
 
 ```tsx
 function AddGuest({ guests, setGuests }: GuestProps) {
@@ -935,32 +919,129 @@ function AddGuest({ guests, setGuests }: GuestProps) {
 
 <!-- /api:UseHoldToRepeat -->
 
+## useStepper
+
+Experimental. Tactile numeric stepper behaviour for quantity pills, guest counters and
+similar controls that need minus/plus stepping without a full text keyboard field
+(`NumericInput`). Reuses `useHoldToRepeat` on the minus and plus buttons, clamps and steps
+without floating-point noise, exposes one `adjustable` control for iOS VoiceOver swipes and
+Web `ArrowUp`/`ArrowDown`/`Home`/`End` keys, and registers a `stepper` agent control with
+`set(n)`.
+
+```tsx
+import type { ViewProps } from 'react-native';
+import { Pressable, Text, useStepper, View } from '@thewhileloop/whileui';
+
+function QuantityPill() {
+  const qty = useStepper({
+    label: 'Quantity',
+    min: 1,
+    max: 10,
+    defaultValue: 1,
+    formatValue: (n) => `${n} items`,
+  });
+  return (
+    <View {...(qty.getGroupProps() as ViewProps)} className="flex-row items-center gap-2">
+      <Pressable {...qty.getDecrementProps()}>
+        <Text>-</Text>
+      </Pressable>
+      <Text>{qty.value}</Text>
+      <Pressable {...qty.getIncrementProps()}>
+        <Text>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+```
+
+<!-- api:UseStepper -->
+
+| Prop             | Type                        | Default | Description                                                                           |
+| ---------------- | --------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| value            | `number`                    | —       | Current value, supplied by the caller. Omit for uncontrolled mode.                    |
+| defaultValue     | `number`                    | —       | Starting value in uncontrolled mode. Defaults to `min` (0 when omitted).              |
+| onValueChange    | `(value: number) => void`   | —       | Called with the next clamped value after a tap, hold, key, swipe or agent step.       |
+| min              | `number`                    | `0`     | Lowest allowed value.                                                                 |
+| max              | `number`                    | —       | Highest allowed value. Omit for no upper bound.                                       |
+| step             | `number`                    | `1`     | Amount added or subtracted per step.                                                  |
+| label (required) | `string`                    | —       | Names the stepper for screen readers and agents, such as "Guests" or "Quantity".      |
+| formatValue      | `(value: number) => string` | —       | Spoken value text for screen readers (`aria-valuetext`). Defaults to `String(value)`. |
+| disabled         | `boolean`                   | `false` | Disables both buttons, keyboard/swipe adjustments and agent steps.                    |
+
+<!-- /api:UseStepper -->
+
+## useSteps
+
+Experimental. Multi-step wizard and progress tracker behaviour. Tracks the current step ID,
+zero-based `index`, `progress` (`0` to `1`), `isFirst`/`isLast`, `statusOf(id)`
+(`complete`, `current`, `upcoming`), `next()`/`back()`/`go(id)` (skipping disabled steps),
+`aria-current="step"` on web, and a `steps` agent control. Pass `interactive={false}` for a
+read-only order or delivery tracker.
+
+```tsx
+import { Button, ButtonText, Pressable, Text, useSteps, View } from '@thewhileloop/whileui';
+
+const STEPS = [
+  { id: 'details', label: 'Details' },
+  { id: 'payment', label: 'Payment' },
+  { id: 'confirm', label: 'Confirm' },
+];
+
+function CheckoutSteps() {
+  const flow = useSteps({ steps: STEPS, label: 'Checkout steps' });
+  return (
+    <View className="gap-3">
+      <View {...flow.getGroupProps()} className="flex-row gap-2">
+        {STEPS.map((step) => (
+          <Pressable key={step.id} {...flow.getStepProps(step.id)}>
+            <Text>{step.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Button disabled={flow.isLast} onPress={flow.next}>
+        <ButtonText>Continue</ButtonText>
+      </Button>
+    </View>
+  );
+}
+```
+
+<!-- api:UseSteps -->
+
+| Prop             | Type                   | Default | Description                                                                                                                                                                         |
+| ---------------- | ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| steps (required) | `readonly StepItem[]`  | —       | Ordered steps in the flow.                                                                                                                                                          |
+| label (required) | `string`               | —       | Names the step list for screen readers and agents, such as "Checkout steps".                                                                                                        |
+| value            | `string`               | —       | Current step ID, supplied by the caller. Omit for uncontrolled mode.                                                                                                                |
+| defaultValue     | `string`               | —       | Initial step ID in uncontrolled mode. Defaults to the first step's ID.                                                                                                              |
+| onValueChange    | `(id: string) => void` | —       | Called with the next step ID when moving forward, back or jumping directly.                                                                                                         |
+| interactive      | `boolean`              | `true`  | Whether users and agents may jump directly to steps by pressing them. Set `false` for a read-only progress tracker whose state moves via `next()` / `back()` or controlled `value`. |
+
+<!-- /api:UseSteps -->
+
 ## Writing a behaviour
 
-Experimental. When no hook fits (a slider, a rating, a reorderable list), write the
-behaviour the way the four hooks are written, so the control works for touch, keyboard,
-screen readers and agents from its first day:
+Experimental. When no hook fits, write the behaviour the way the hooks above are written,
+so the control works for touch, keyboard, screen readers and agents:
 
 1. **Reuse first.** A press, an on/off, one of many, several of many and show/hide are
    `Pressable`, `useToggle`, `useSingleSelection`, `useMultiSelection` and
    `useDisclosure`. Compose them before writing a new one.
-2. **State.** `value` / `onValueChange`, with a `defaultValue` for uncontrolled use, as
-   every WhileUI control names them.
+2. **State.** `value` / `onValueChange`, with `defaultValue` for uncontrolled use.
 3. **Props, not pixels.** Return the props a control needs (role, `aria-*` state, name,
    disabled, activation) for the caller to spread on WhileUI's `Pressable` or a `View`.
-   The caller draws everything.
 4. **`useAgentControl`.** Give it a `kind`, the `label` a screen reader says, a `read()`
    of what a person can see, and `actions` that state the result wanted (`set(4)`, not
-   "up one"). Throw to refuse, saying what the control takes. It already keeps to the
-   overlay a person can reach, honours `AgentHidden` and the bridge's guard, finds the
-   control by label and waits for each step to render.
+   "up one"). Throw to refuse, saying what the control takes. Return `'unchanged'` when
+   the control already holds what was asked in another form (`'5'` for a field holding
+   5), so the step succeeds as a no-op. Overlay reach, `AgentHidden`, the guard, label
+   lookup and waiting for renders are handled for you.
 5. **A test.** Drive it with `agentAct` from `@thewhileloop/whileui/agent` outside React's
-   `act()`, as the bridge runs, and assert what the screen shows.
+   `act()`, and assert what the screen shows.
 
-Call a behaviour hook in the component that draws its control. A hook registers with
-agents when it runs, so one called at the top of a screen, above a condition that hides
-its control, offers agents a control nobody can see. Move the hook and its control into
-one small component and render that component under the condition.
+Call a behaviour hook in the component that draws its control: a hook registers with
+agents when it runs, so one called above a condition that hides its control offers agents
+a control nobody can see.
 
 ```tsx
 import { Pressable, Text, useAgentControl, View } from '@thewhileloop/whileui';
@@ -1010,9 +1091,9 @@ const outcome = await agentAct([{ label: 'Your rating', action: 'set', args: [4]
 
 ## Agent bridge
 
-Experimental. `@thewhileloop/whileui/agent` lets an agent read and operate a screen by
-calling the actions WhileUI's controls declare, instead of tapping through it. Install it
-in development, before the first render:
+Experimental. `@thewhileloop/whileui/agent` lets an agent read and operate a screen
+through the actions WhileUI's controls declare. Install it in development, before the
+first render:
 
 ```tsx
 import { installAgentBridge } from '@thewhileloop/whileui/agent';
@@ -1020,11 +1101,10 @@ import { installAgentBridge } from '@thewhileloop/whileui/agent';
 if (__DEV__) installAgentBridge();
 ```
 
-Every control in the library registers itself, with no change at the call site, once agents
-are turned on. `installAgentBridge` turns them on; an app whose own assistant drives its
-screens in a release build calls `enableAgentControls()` instead, also before the first
-render, since a control that mounted earlier is not registered. Until one of them runs, no
-control registers, so an app that never uses agents keeps no registry of its screens.
+Every library control registers itself once agents are turned on. `installAgentBridge`
+turns them on; an app whose own assistant drives its screens in a release build calls
+`enableAgentControls()` instead, also before the first render (a control mounted earlier
+is not registered). Until then nothing registers.
 
 | Kind                                                                     | Registered by                                                                                                  | Actions                           | State                                             |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------- |
@@ -1034,7 +1114,7 @@ control registers, so an app that never uses agents keeps no registry of its scr
 | `toggle-group` (`multiple`), `multi-selection`, `accordion`              | `ToggleGroup`, `useMultiSelection`, `Accordion`                                                                | `toggle(id)`                      | `value`, `items` with `selected`                  |
 | `select`, `option`                                                       | `SelectTrigger` (and `SelectField`), each open `SelectItem`                                                    | `press()`                         | `value`, `expanded`; `selected`                   |
 | `context-menu`                                                           | `ContextMenuTrigger`                                                                                           | `open()`, `press()`               | `expanded`, `disabled`                            |
-| `text-field`                                                             | `Input`, `SearchField`, `Textarea`                                                                             | `set(text)`                       | `value`; `secret` for a password                  |
+| `text-field`                                                             | `Input`, `SearchField`, `Textarea`, `SmartInput` (including in `Chat`)                                         | `set(text)`                       | `value`; `secret` for a password                  |
 | `number-field`, `code-field`                                             | `NumericInput`, `OTPInput`                                                                                     | `set(value)`                      | `value`, bounds; a secure code's `filled`         |
 | `date-field`, `date-range-field`, `time-field`                           | `DatePickerModal`, `DatePickerInline`, `DateRangePickerModal`, `TimePickerModal`                               | `set(value)`, `set(null)`         | `value`                                           |
 | `chart`                                                                  | `LineChart`, `BarChart`, `Sparkline`, `DonutChart`, unless labelled `""`                                       | none: read-only                   | `summary`, `values` with `label`, `value`, `text` |
@@ -1046,31 +1126,30 @@ control registers, so an app that never uses agents keeps no registry of its scr
 | `reorderable-list`                                                       | `ReorderableList`, `useReorder`                                                                                | `move(id, index)`                 | `order`                                           |
 | `carousel`                                                               | `Carousel`, `useCarousel`                                                                                      | `go(index)`                       | `index`, `count`, `slides`                        |
 | `rating`                                                                 | `Rating`, `useRating`                                                                                          | `set(stars)`; none when read-only | `value`, `max`, `readOnly`                        |
+| `stepper`                                                                | `useStepper`                                                                                                   | `set(value)`                      | `value`, `min`, `max`, `step`, `disabled`         |
+| `steps`                                                                  | `useSteps`                                                                                                     | `select(id)`; none when read-only | `value`, `items` with `selected`                  |
 | `status`                                                                 | A visible `Toast`, on every layer                                                                              | `dismiss()`, `action()`           | `description`, `variant`, `action`                |
 
 A `Pressable` that carries state (`aria-checked`, `aria-pressed`, `aria-expanded`,
 `aria-selected`, `aria-current`) or a role with its own meaning is left to the component
-that owns the state, so a checkbox registers once, as a checkbox. An app's own
-`Pressable`s register the same way, so one that sets `aria-expanded` or `aria-checked` by
-hand is invisible to agents: take the state from `useDisclosure`, `useToggle` or
-`useSingleSelection` instead, which register it.
+that owns the state, so a checkbox registers once. Your own `Pressable` that sets
+`aria-expanded` or `aria-checked` by hand is therefore invisible to agents: take the state
+from `useDisclosure`, `useToggle` or `useSingleSelection`, which register it.
 
 A control's `label` is what a screen reader would call it: the caller's `aria-label` or
-`accessibilityLabel`, then a field's `FormLabel`, then its words, then a field's
-placeholder.
+`accessibilityLabel`, then a field's `FormLabel`, then its words, then a placeholder.
 
 - A pressable's words are read from its own children, not from inside a child component,
-  so a card that draws its text in a component of its own reaches agents unnamed, by
-  `ref`. Name it with an `accessibilityLabel` only when that label contains every word the
-  card shows, as voice control needs (WCAG 2.5.3, label in name).
+  so a card that draws its text in its own component reaches agents unnamed, by `ref`.
+  Give it an `accessibilityLabel` only if that label contains every word the card shows
+  (WCAG 2.5.3).
 - A group without a name has none; find it with `query` by an item's label.
 - A `DrawerMenu` without a `label` is `Menu`.
 
-Two controls often share a label: an `Email` field in a sign-in form and in a sign-up form,
-a `Mute` button on every row. Each control carries its `section`, the named parts of the
-screen it sits in, outermost first, and a step names it with its section in front:
-`Sign in > Email`. The nearest section is enough; the whole path also works. A label that
-names several controls fails with each one's full name, so the agent can retry with one.
+When two controls share a label (an `Email` field in two forms, a `Mute` button on every
+row), a step puts the control's `section` in front: `Sign in > Email`. `section` lists the
+named parts of the screen it sits in, outermost first; the nearest is enough. A label that
+names several controls fails with each one's full name.
 
 ```tsx
 import { AgentSection } from '@thewhileloop/whileui';
@@ -1081,20 +1160,17 @@ import { AgentSection } from '@thewhileloop/whileui';
 ```
 
 Name a section after the heading a person sees over it. `SectionedList` names each run of
-rows after its heading, and `ListItem` names the control in its `action` slot after the
-row's `title`, so `Ama Mensah > Mute` reaches one row's button. A tab's panel, an accordion
-section and a collapsible's content are sections too, named after their group and trigger:
-the `Card name` field in a `Tabs` labelled `Settings` is `Settings > Billing > Card name`.
-A name known only after mount takes a function as `label`, read each time an agent asks;
-keep it stable with `useCallback`. An overlay starts its sections afresh: it is a window of
-its own.
+rows after its heading, and `ListItem` names its `action` slot's control after the row's
+`title` (`Ama Mensah > Mute`). A tab's panel, an accordion section and a collapsible's
+content are sections named after their group and trigger: `Settings > Billing > Card
+name`. A name known only after mount takes a function as `label`, read each time an agent
+asks; keep it stable with `useCallback`. An overlay starts its sections afresh.
 
-It answers three calls. `snapshot()` lists every reachable control with a `ref`, its
-`label`, its `section`, its `state` and the `actions` it accepts. When the screen has
-closed tabs, accordion sections or collapsibles, its last entry, of kind `closed`, names
-them in `state.places`, so an agent can plan steps for what it cannot see yet.
-`query(text)` returns the controls whose label, section or item labels contain `text`, and
-the closed places whose names do. `act(steps)` runs `{ ref | label, action, args }` steps in
+`snapshot()` lists every reachable control with a `ref`, `label`, `section`, `state` and
+the `actions` it accepts. When the screen has closed tabs, accordion sections or
+collapsibles, its last entry, of kind `closed`, names them in `state.places`. `query(text)`
+returns the controls whose label, section, or items' labels or ids contain `text`, and the
+closed places whose names do. `act(steps)` runs `{ ref | label, action, args }` steps in
 order, each after the previous one has rendered, so one call can open a screen, fill the
 fields it mounts and save:
 
@@ -1108,67 +1184,60 @@ fields it mounts and save:
 ]
 ```
 
-`expect` is a step every control takes: it passes when the control's state holds the
-values given, matching only the keys named, and waits up to 1.5 seconds for them, as a
-save may land after its press. It never runs the guard, since it changes nothing. An agent
-confirms its work in the same call instead of taking a second snapshot.
+`expect`, which every control takes, passes when the control's state holds the given
+values (only the keys named), waiting up to 1.5 seconds. It never runs the guard.
 
 A step waits up to 1.5 seconds for its control to mount. `act` stops at the first step
-refused and returns each step's state as rendered. It refuses what a person could not do
-or the control would not take, with a message the agent can act on:
+refused and returns each step's state as rendered. It refuses, with a message the agent
+can act on:
 
 - an undeclared action, or a disabled or busy control;
 - an unknown item (the message lists the known ones), a number out of range, a code that
   is not digits, or text past `maxLength`;
 - a read-only field, or a controlled field with no `onChangeText`;
 - a label that names two controls, unless only one of them takes the action;
-- a `set`, `select`, `toggle`, `move` or `go` that leaves the control's state as it was:
-  either it already was, or the app's `onValueChange` ignored the change, which a person
-  would see as a control that did nothing. A `press` may change nothing of its own.
+- a `set`, `select`, `toggle`, `move` or `go` that leaves the state as it was because the
+  app's `onValueChange` ignored it. A `press` may change nothing.
 
-Setting an on/off control states the wanted state rather than flipping it.
+A step asking for what the control already holds succeeds at once and runs nothing, not
+even the guard; its result carries `unchanged: true`, so repeating a call is safe. Setting
+an on/off control states the wanted state rather than flipping it.
 
 Fields:
 
 - A picker registers itself as a field, so its trigger button is left out. It is set to
-  `YYYY-MM-DD` (two of them for a range) or a 24-hour `HH:MM`, checked against its bounds
-  and minute step; the calendar and wheels stay a person's way to the value. While a
-  picker is open, its draft is the field an agent sets, as a tap on a day would, and its
-  confirm button keeps it.
+  `YYYY-MM-DD` (two for a range) or a 24-hour `HH:MM`, checked against its bounds and
+  minute step. While a picker is open, an agent sets its draft, as a tap on a day would,
+  and its confirm button keeps it.
 - A controlled field changes through its `onChangeText`, so the form validates the text as
-  it would a person's. An uncontrolled one holds the agent's text from then on and keeps
-  taking keystrokes.
+  a person's. An uncontrolled one holds the agent's text and keeps taking keystrokes.
 - A password's or a secure code's text is never read.
 
 A navigator keeps a tab's screen mounted after you leave it, so its controls stay
-registered while another tab shows: an agent would read them, and a label two screens
-share would name two controls. With expo-router, pass `focusedScreenLayout` from
+registered. With expo-router, pass `focusedScreenLayout` from
 [`@thewhileloop/whileui/expo-router`](#expo-router) as each navigator's `screenLayout`.
 Elsewhere, wrap each screen in `AgentHidden` with `hidden` set while it is out of view; an
 outer `AgentHidden` still wins.
 
 An agent reaches what a person can. While a modal overlay (a sheet, a dialog, an open
 drawer, a select, a menu) is open, only its controls are in the snapshot, and a step aimed
-at the screen behind it is refused as "behind an open overlay". An overlay's controls
-leave the moment it starts closing, though its exit animation still shows them. Menus
-and selects are operated as a person does: press the trigger, then the item; a select's
-options are listed only while it is open. A toast is an announcement, readable on every
-layer, so an agent can see a save confirmed.
+behind it is refused as "behind an open overlay". An overlay's controls leave the moment
+it starts closing. Menus and selects work as for a person: press the trigger, then the
+item; a select's options are listed only while it is open. A toast is readable on every
+layer.
 
-The open overlay is itself the first control listed, of kind `dialog`: its `label` is its
-title and its `state` holds its `description`, so an agent reads what a confirmation asks
-before it answers. Where a person can dismiss the overlay, with Android back or Escape, it
-takes `dismiss`, which closes it the same way: a sheet asking about unsaved changes still
-asks. A `Dialog`, `AlertDialog`, `Sheet` or `FormModalScreen` reports the text of its
+The open overlay is the first control listed, of kind `dialog`: its `label` is its title
+and its `state` holds its `description`. Where a person can dismiss it (Android back or
+Escape), it takes `dismiss`, which closes it the same way, so a sheet guarding unsaved
+changes still asks. A `Dialog`, `AlertDialog`, `Sheet` or `FormModalScreen` reports its
 title and description parts; give an overlay without a title a `label`.
 
-Each step's result lists the toasts it raised, in order, as `statuses`: each a `kind`,
-`label` and `state`, as a snapshot shows it, without a `ref`. The list is absent when the
-step raised none. A toast raised after the step's render, such as by a save that resolves
-later, is not in it; a snapshot finds it. Every toast holds its timer from the start of an
-`act` call to its answer, then gets its full time, so the agent can still act on it. A
-toast waiting for a closing `FormModalRoute` is listed though not yet on screen: take its
-`ref` from a later snapshot to press its action.
+Each step's result lists the toasts it raised, in order, as `statuses` (`kind`, `label`
+and `state`, without a `ref`), absent when there are none. A toast raised after the step's
+render, such as by a save that resolves later, is not listed; a snapshot finds it. Toast
+timers pause from the start of an `act` call to its answer, then restart in full. A toast
+waiting for a closing `FormModalRoute` is listed before it shows: take its `ref` from a
+later snapshot to press its action.
 
 ```json
 {
@@ -1180,24 +1249,21 @@ toast waiting for a closing `FormModalRoute` is listed though not yet on screen:
 }
 ```
 
-`<AgentHidden>` keeps everything inside it out of the snapshot while a person sees and
-uses it as usual: for a payment form, an admin tool, anything an agent must neither read
-nor operate.
+`<AgentHidden>` keeps everything inside it out of the snapshot while a person uses it as
+usual: for a payment form, an admin tool, anything an agent must neither read nor operate.
 
-A control that needs a person's approval says so with `agentConfirm` on its `Pressable`
-(and so on `Button` and `AlertDialogAction`): a short sentence saying what the person
-approves, or `true` for its label. A `destructive` `Button` or `AlertDialogAction` sets it
-to `true` for you; pass `agentConfirm={false}` to let an agent press one freely, such as a
-trigger that only opens a confirming dialog. The snapshot shows it as `confirm`. Without a
-guard, a step on such a control is refused, saying it waits for a person, and every other
-step runs.
+A control that needs a person's approval sets `agentConfirm` on its `Pressable` (and so on
+`Button` and `AlertDialogAction`): a short sentence saying what the person approves, or
+`true` for its label. A `destructive` `Button` or `AlertDialogAction` sets it to `true`;
+pass `agentConfirm={false}` for one an agent may press freely, such as a trigger that
+only opens a confirming dialog. The snapshot shows it as `confirm`. Without a guard, a
+step on such a control is refused and every other step runs.
 
-A guard decides what an agent may do. It runs before every step with the control's `kind`,
-`label`, `state`, `confirm`, the `action` and its `args`, and `look` when the step only
-opens a closed place to look (below); `true` lets the step run, `false`
-or a message refuses it, and a promise can wait for a person. A guard that throws or
-rejects refuses the step with the error's message. A guard that returns `true` without
-reading `confirm` approves for the person:
+A guard runs before every step with the control's `kind`, `label`, `state`, `confirm`, the
+`action` and its `args`, and `look` when the step only opens a closed place to look
+(below). `true` lets the step run, `false` or a message refuses it, and a promise can wait
+for a person; a throw or rejection refuses with its message. A guard that returns `true`
+without reading `confirm` approves for the person:
 
 ```tsx
 installAgentBridge({
@@ -1206,71 +1272,64 @@ installAgentBridge({
 ```
 
 A handler can tell an agent's change from a person's with `isAgentActing()`, true while a
-step runs: log it, or offer an undo. Read it before the handler's first `await`.
+step runs (to log it, or offer an undo). Read it before the handler's first `await`.
 
-`act` calls run one at a time, in the order they were made, so a second call's steps never
-run between a first call's. Each takes an `AbortSignal` as `{ signal }`: a cancelled call
-that has not started never runs, and one running stops before its next step, or at once
-while its guard waits for a person, whose answer then changes nothing.
+`act` calls run one at a time, in order. Each takes an `AbortSignal` as `{ signal }`: a
+cancelled call that has not started never runs, and a running one stops before its next
+step, or at once while its guard waits for a person.
 
 `subscribe(listener)` calls `listener` after each frame that changed the snapshot, with
-`added` (controls that came within reach), `changed` (a label, state or actions that
-changed) and `removed` (refs that left), and returns the function that stops it. An agent
-waits for a save to land, or follows a person's edits, without polling. A control that
-changes while out of reach is not reported; reaching it or leaving reach is. Nothing is
-watched while nothing subscribes.
+`added` (controls that came within reach), `changed` (label, state or actions) and
+`removed` (refs that left), and returns an unsubscribe function. Changes out of reach are
+not reported; reaching or leaving reach is. In the app's own code the call is
+`agentSubscribe`, from `@thewhileloop/whileui/agent`.
 
-A control whose state moves on its own, many times a second, as a playhead, a timer or an
-upload's progress does, passes `live: true` to `useAgentControl`. Subscribers then hear of
-its changes at most twice a second, always ending on the latest, and the snapshot marks it
-`live`, so an agent reads it rather than waits for it to hold a value.
+A control whose state moves on its own many times a second (a playhead, a timer, upload
+progress) passes `live: true` to `useAgentControl`. Subscribers then hear of it at most
+twice a second, always ending on the latest, and the snapshot marks it `live`.
 
-A step that names a closed place in front of its label, as `Settings > Billing > Card name`
-or just `Billing > Card name`, opens that place; one whose label names nothing on screen
-looks for it. A step that still names nothing fails with up to five names on screen that
-share a word with it, so the agent can fix that one step without another snapshot. The
-search looks behind the screen's closed places, as find in page does: the closed tabs of a `Tabs`, the closed sections of an
-`Accordion`, a closed `Collapsible`, and one level inside each, at most 24 places or 3
-seconds. It waits for the screen to stay still a moment first, so it never searches a
-screen still mounting; an `expect` step never looks, as it only reads. Each place it opens
-to look is a step of its own for the guard, under the control's own action (`select`,
-`toggle` or `set`) and marked `look: true`; a place the guard refuses, or a disabled one,
-stays closed. Every place is put back as it was, and when exactly one holds the control,
-that place opens again, the step runs there, and its result lists it:
-`"opened": ["Settings > Billing"]`. That last opening stays, so the guard is asked again
-without `look`: a guard that asks a person may let looks through and still ask about it.
-When several places hold the control, the step fails and names each. Subscribers hear only
-the place left open. Navigation, selects, menus and anything that opens an overlay are
-never opened to look: those change the screen or the data. A caller-drawn disclosure takes
-part with `useDisclosure({ inPlace: true })`.
+A step that names a closed place in front of its label (`Settings > Billing > Card name`,
+or `Billing > Card name`) opens that place; one whose label names nothing on screen looks
+for it. A step that still finds nothing fails with up to five on-screen names sharing a
+word with it. The search looks behind the screen's closed places: closed tabs of a
+`Tabs`, closed sections of an `Accordion`, a closed `Collapsible`, and one level inside
+each, at most 24 places or 3 seconds. It waits for the screen to settle first; an `expect`
+step never looks. Each place opened to look is a step for the guard, under the control's
+own action (`select`, `toggle` or `set`) with `look: true`; a refused or disabled place
+stays closed. Every place is put back; when exactly one holds the control, it opens again,
+the step runs there, and the result lists it: `"opened": ["Settings > Billing"]`. That
+last opening asks the guard again without `look`, so a guard may let looks through and
+still ask a person. When several places hold the control, the step fails and names each.
+Subscribers hear only the place left open. Navigation, selects, menus and anything that
+opens an overlay are never opened to look. A caller-drawn disclosure takes part with
+`useDisclosure({ inPlace: true })`.
 
-A look has limits to design around:
+Limits of a look:
 
-- It waits one frame after opening a place. Content that mounts later, such as a tab that
-  fetches before it draws its fields, is not found; open it with a step of its own.
-- Opening and putting back run the control's own handlers, as a person's taps would. A
-  handler with side effects, such as analytics or a fetch on `onValueChange`, can skip them
-  while `isAgentActing()` is true. A `snapshot` or `read` taken while a look runs, from
-  another client, sees the place it has open.
-- A place that cannot close again, such as the open section of an `Accordion` with
+- It waits one frame after opening a place, so content that mounts later (a tab that
+  fetches first) is not found; open it with a step of its own.
+- Opening and putting back run the control's own handlers. A handler with side effects,
+  such as analytics, can skip them while `isAgentActing()` is true. Another client's
+  `snapshot` or `read` during a look sees the place open.
+- A person who moves a place while it is open to look keeps what they chose: the look
+  stops, puts nothing back, and the step fails asking the agent to read the screen again.
+- A place that cannot close again, such as an `Accordion` section with
   `collapsible={false}` when none was open before, stays open.
-- Opening another tab unmounts the open one for a moment, as a person switching tabs does,
-  and a field there that keeps its own state loses what was typed. A step that names its
-  place, as `Show fees > Fee note`, looks only in places with those names first, so it
-  leaves the rest alone; keep a form's values in its owner's state when an agent fills it
-  across tabs.
+- Opening another tab unmounts the open one for a moment, so a field there that keeps its
+  own state loses what was typed. A step that names its place (`Show fees > Fee note`)
+  looks only there first; keep a form's values in its owner's state when an agent fills
+  it across tabs.
 
-`read()` returns the text a person can see: the open overlay's when one is open,
-otherwise the screen's, grouped by section in the order each section first appears, top to
-bottom within it, with headings marked. Every `Text`, `Label` and `ButtonText` reports its
-words while the bridge is installed; text inside `AgentHidden` or marked `aria-hidden`
-does not. A `Text` holding only strings and other texts is read as one line; one holding
-anything else, such as a component that draws its own words, gives its own words and
-leaves each text inside to give its own. A screen longer than about a thousand words stops
-at the first line that does not fit and ends with `more`, the lines left out, and a single
-line longer than that is shortened; `read({ section: 'Billing' })` reads one part. Text
-keeps the place it had when first drawn: text that mounts later, such as a banner that
-appears at the top, is read after what was already there.
+`read()` returns the text a person can see: the open overlay's when one is open, otherwise
+the screen's, grouped by section in order of first appearance, top to bottom, with
+headings marked. Every `Text`, `Label` and `ButtonText` reports its words while the bridge
+is installed; text inside `AgentHidden` or marked `aria-hidden` does not. A `Text` holding
+only strings and other texts is one line; one holding anything else gives its own words
+and leaves each text inside to give its own. A screen longer than about a thousand words
+stops at the first line that does not fit and ends with `more`, the lines left out; a
+single longer line is shortened. `read({ section: 'Billing' })` reads one part. Text keeps
+the place it had when first drawn, so a banner that mounts later at the top is read after
+what was already there.
 
 ```json
 {
@@ -1281,9 +1340,8 @@ appears at the top, is read after what was already there.
 }
 ```
 
-Text drawn with React Native's own `Text`, as a chart or a Markdown renderer from another
-library may do, is not read. Wrap it in `AgentText` with the words a person sees; WhileUI
-texts inside it leave their words to it:
+Text drawn with React Native's own `Text`, as a third-party chart may do, is not read.
+Wrap it in `AgentText` with the words a person sees; WhileUI texts inside defer to it:
 
 ```tsx
 import { AgentText } from '@thewhileloop/whileui';
@@ -1293,21 +1351,20 @@ import { AgentText } from '@thewhileloop/whileui';
 </AgentText>;
 ```
 
-- **Web:** the calls are on `window.__agent`, with `subscribe`; `act` returns a promise.
-- **iOS and Android:** the app joins the Expo dev server's plugin channel, found from the
-  bundle URL, so an agent on the computer reaches a simulator, an emulator or a device
-  through the server it already runs. The repository's
-  [`scripts/agent.mjs`](../scripts/agent.mjs) is a client for that channel: `snapshot`,
-  `query`, `read`, `act` (Ctrl-C cancels it in the app), `watch`, which prints each change for a
-  minute or `--timeout` milliseconds, and `audit`, which lists unnamed controls, names
-  several controls share once their sections are counted, and a screen with no usable way
-  out, and exits non-zero on any of them.
+- **iOS, Android and web (dev server):** in development, all three platforms join the Expo
+  dev server's plugin channel, `AGENT_PLUGIN_NAME` (`whileui-agent`), discovered from the
+  bundle or page URL. On the web, `window.__agent` is also set directly.
+- **CLI & MCP:** run `npx @thewhileloop/whileui agent` (`snapshot`, `query`, `read`, `act`,
+  `watch`, `audit` — with `--server`, `--platform ios|android|web`, `--all`), or use the
+  live tools in `@thewhileloop/whileui-mcp` (`app_snapshot`, `app_audit`, `app_read`,
+  `app_act`). `audit` reports unnamed controls, shared names within a section, and trapped
+  screens, exiting non-zero on any.
 
-An app's own assistant drives its screens the same way, in the app and with no dev server.
-`agentTools` describes the four calls as model tools, each a `name`, a `description` and a
-JSON Schema `inputSchema`, the shape MCP and most model SDKs take. Send them with the
-conversation; when the model calls one, run it in the app and send back the result. Set
-the guard with `setAgentGuard`, which `installAgentBridge` calls for you:
+An app's own assistant drives its screens the same way, with no dev server. `agentTools`
+describes `snapshot`, `query`, `read` and `act` as model tools (`name`, `description`,
+JSON Schema `inputSchema`). Send them with the conversation; when the model calls one, run
+it in the app and send back the result. Set the guard with `setAgentGuard`, which
+`installAgentBridge` calls for you:
 
 ```tsx
 import {
@@ -1335,9 +1392,24 @@ The Meridian showcase app does this in
 [`agent-run.tsx`](../apps/showcase/meridian/src/agent-run.tsx), stopping at an
 `agentConfirm` button so the last tap is the person's.
 
-Actions change state the way a press or a keystroke does but do not touch the screen, so
-they prove nothing about gestures, focus, the keyboard or the OS accessibility tree. Test
-those on a device or in a browser.
+Actions change state as a press or keystroke does without touching the screen, so they
+prove nothing about gestures, focus, the keyboard or the OS accessibility tree. Test those
+on a device or in a browser.
+
+### The registry, for a renderer of its own
+
+`useAgentControl` and the overlays are built on the registry `@thewhileloop/whileui/core`
+exports, which needs no React Native:
+
+- `registerAgentControl(control)` adds an `AgentControl` and returns its remover; nothing
+  is kept until `enableAgentControls` runs.
+- `openAgentLayer(name)` marks a modal overlay open until the function it returns runs. An
+  agent sees only the newest layer.
+- `noteAgentChange()` says a control rendered, mounted or unmounted, or a layer opened or
+  shut. Subscribers' check runs once after the frame, only while something subscribes.
+- `reportAgentStatus(status)` adds a status, such as a toast, to the running step.
+- `isAgentRunning()` is true from the start of an `act` call to its answer, and
+  `subscribeAgentRunning(listener)` hears it change.
 
 ## Button
 
@@ -1356,10 +1428,9 @@ import { Button, ButtonText, ButtonIcon } from '@thewhileloop/whileui';
 </Button>;
 ```
 
-`size="icon"` is a square at the default control height. `size="icon-sm"` is a square at
-the small one, for an icon button inside a field or a dense row, such as a composer's
-send; it reaches the 48dp touch target through `hitSlop` on every side. Name an icon
-button with `accessibilityLabel`.
+`size="icon"` is a square at the default control height; `size="icon-sm"` a square at the
+small one, for inside a field or a dense row, reaching 48dp through `hitSlop`. Name an
+icon button with `accessibilityLabel`.
 
 <!-- api:Button -->
 
@@ -1380,9 +1451,8 @@ Also accepts the props of `PressableProps`.
 
 ## FAB
 
-One primary action, raised above the content. It owns no icon dependency: pass the glyph
-as children and colour it from `useIconColors()`, because icon libraries need a concrete
-colour rather than a class.
+One primary action, raised above the content. Pass the glyph as children, coloured from
+`useIconColors()`.
 
 ```tsx
 import { FAB, useIconColors } from '@thewhileloop/whileui';
@@ -1418,9 +1488,8 @@ function NewPiece({ create }: { create: () => void }) {
 Also accepts the props of `PressableProps`.
 <!-- /api:Fab -->
 
-`FABGroup` stacks secondary actions above one, bottom-right. The group floats and lays out
-the FABs inside it in a column, whatever their `placement`. Sizes start at 48dp, so a FAB
-never needs `hitSlop`.
+`FABGroup` floats bottom-right and stacks its FABs in a column, whatever their
+`placement`. Sizes start at 48dp, so a FAB never needs `hitSlop`.
 
 <!-- api:FabGroup -->
 
@@ -1432,30 +1501,26 @@ never needs `hitSlop`.
 Also accepts the props of `ViewProps`.
 <!-- /api:FabGroup -->
 
-A floating FAB sits 24dp from the bottom and side of its positioned ancestor.
-
-A floating FAB covers whatever scrolls under it, so a list behind one ends with room for
-it: `contentContainerStyle={{ paddingBottom: fabClearance() }}`, passing the FAB's `size`
-when it is not the default. For a `safeArea` FAB pass the bottom inset too:
+A floating FAB sits 24dp from the bottom and side of its positioned ancestor. A list
+behind one ends with room for it:
+`contentContainerStyle={{ paddingBottom: fabClearance() }}`, passing the FAB's `size`
+when not the default, and for a `safeArea` FAB the bottom inset too:
 `fabClearance('default', useSafeAreaInsets().bottom)`.
 
 ## Text
 
-`Text` maps semantic roles to the active visual typography tokens, so normal hierarchy
-needs no font-size classes. A size class (`text-6xl`, `text-[60px]`) still wins over the
-variant's size, so a design's display type keeps the variant's weight, colour and role.
+`Text` variants map to the theme's typography tokens. A size class (`text-6xl`,
+`text-[60px]`) still wins over the variant's size, keeping its weight, colour and role.
 `heading` also sets `accessibilityRole="header"` unless the caller supplies another role.
 
-`display` is the largest size, for an amount, a total or a metric that leads its screen
-(`<Text variant="display">{formatMoney(total)}</Text>`). It reads the
-`--ui-font-size-display` token (36 by default), so a preset can change it. It is not a
-heading; give it a role yourself if it titles the screen.
+`display` is the largest size, for an amount or metric that leads its screen. It reads
+`--ui-font-size-display` (36 by default). It is not a heading; give it a role yourself if
+it titles the screen.
 
-Custom fonts: React Native needs one family per weight, so wrap the app in
-`FontProvider` with a `FontFamilyMap`. Every WhileUI part that draws words picks the
-family from its weight class, dialog and menu text included; `Input`, `Textarea`,
-`NumericInput`, `SearchField` and `SmartInput` type in `font-normal`. Never pass
-`fontWeight` with a family: Android draws a synthetic bold.
+Custom fonts: React Native needs one family per weight, so wrap the app in `FontProvider`
+with a `FontFamilyMap`. Every WhileUI part that draws words picks the family from its
+weight class; text fields type in `font-normal`. Never pass `fontWeight` with a family:
+Android draws a synthetic bold.
 
 ```tsx
 import { FontProvider, type FontFamilyMap } from '@thewhileloop/whileui';
@@ -1471,10 +1536,9 @@ const fonts: FontFamilyMap = {
 ```
 
 Two optional faces sit beside the weights. `'font-display'` draws `display` and `heading`
-text, and any `Text` with the `font-display` class: a serif or a poster face for
-headlines while the interface stays in the text face. `'font-mono'` draws
-`variant="code"` and any `Text` with `font-mono`. A face wins over the weight beside it;
-leave a key out and that text keeps the family of its weight, as before.
+text and any `Text` with the `font-display` class; `'font-mono'` draws `variant="code"`
+and any `Text` with `font-mono`. A face wins over the weight; leave a key out and that
+text keeps its weight's family.
 
 ```tsx
 const fonts: FontFamilyMap = {
@@ -1517,10 +1581,9 @@ function Fields({ email, setEmail }: EmailProps) {
 }
 ```
 
-On iOS and Android, Input, Textarea, NumericInput and SmartInput draw the caret and
-selection in the theme's primary colour; pass `selectionColor` (and `cursorColor` on
-Android) to override it. On web, filled surfaces keep their themed background,
-foreground and caret when the browser autofills them.
+On iOS and Android, text fields draw the caret and selection in the theme's primary
+colour; pass `selectionColor` (and `cursorColor` on Android) to override it. On web,
+autofilled fields keep their themed colours.
 
 <!-- api:Input -->
 
@@ -1553,30 +1616,27 @@ import { NumericInput } from '@thewhileloop/whileui';
 />;
 ```
 
-`onValueChange` reports the figure as it is typed. Leaving the field, or submitting it with
-Return, brings it into `min` and `max` and reports it again before `onSubmitEditing` runs.
-The figure is never rounded to `step`, which sets only how far the steppers move: 12.99
-stays 12.99 with a step of 1, and a stepper takes it to 13.99.
+The figure is never rounded to `step`; a stepper takes 12.99 to 13.99 with a step of 1.
 
 <!-- api:NumericInput -->
 
-| Prop           | Type                              | Default     | Description                                                                                                                                                |
-| -------------- | --------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| aria-invalid   | `boolean`                         | —           |                                                                                                                                                            |
-| className      | `string`                          | —           |                                                                                                                                                            |
-| inputClassName | `string`                          | —           |                                                                                                                                                            |
-| prefix         | `React.ReactNode`                 | —           |                                                                                                                                                            |
-| suffix         | `React.ReactNode`                 | —           |                                                                                                                                                            |
-| value          | `number \| null`                  | —           | Controlled numeric value.                                                                                                                                  |
-| defaultValue   | `number`                          | —           |                                                                                                                                                            |
-| onValueChange  | `(value: number \| null) => void` | —           | Called with the figure as it is typed, then again with it brought into `min` and `max` when the field is left or submitted, before `onSubmitEditing` runs. |
-| min            | `number`                          | —           | The lowest value; a typed figure below it is raised to it on leaving the field.                                                                            |
-| max            | `number`                          | —           | The highest value; a typed figure above it is lowered to it on leaving the field.                                                                          |
-| step           | `number`                          | `1`         | How far a stepper moves the value. Typing is not held to it: 12.99 stays 12.99 with a step of 1.                                                           |
-| showSteppers   | `boolean`                         | `false`     | Show decrement/increment controls.                                                                                                                         |
-| unstyled       | `boolean`                         | `false`     | Drop the field shell (border, background, radius, padding) for embedding inside another field shell like LabeledField.                                     |
-| size           | `'default' \| 'compact'`          | `'default'` |                                                                                                                                                            |
-| variant        | `'default' \| 'error'`            | `'default'` |                                                                                                                                                            |
+| Prop           | Type                              | Default     | Description                                                                                                                                                                                           |
+| -------------- | --------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| aria-invalid   | `boolean`                         | —           |                                                                                                                                                                                                       |
+| className      | `string`                          | —           |                                                                                                                                                                                                       |
+| inputClassName | `string`                          | —           |                                                                                                                                                                                                       |
+| prefix         | `React.ReactNode`                 | —           |                                                                                                                                                                                                       |
+| suffix         | `React.ReactNode`                 | —           |                                                                                                                                                                                                       |
+| value          | `number \| null`                  | —           | Controlled numeric value.                                                                                                                                                                             |
+| defaultValue   | `number`                          | —           |                                                                                                                                                                                                       |
+| onValueChange  | `(value: number \| null) => void` | —           | Called with the figure as it is typed, and again when leaving or submitting the field brings it into `min` and `max`, before `onSubmitEditing` runs. A figure already in range is not reported twice. |
+| min            | `number`                          | —           | The lowest value; a typed figure below it is raised to it on leaving the field.                                                                                                                       |
+| max            | `number`                          | —           | The highest value; a typed figure above it is lowered to it on leaving the field.                                                                                                                     |
+| step           | `number`                          | `1`         | How far a stepper moves the value. Typing is not held to it: 12.99 stays 12.99 with a step of 1.                                                                                                      |
+| showSteppers   | `boolean`                         | `false`     | Show decrement/increment controls.                                                                                                                                                                    |
+| unstyled       | `boolean`                         | `false`     | Drop the field shell (border, background, radius, padding) for embedding inside another field shell like LabeledField.                                                                                |
+| size           | `'default' \| 'compact'`          | `'default'` |                                                                                                                                                                                                       |
+| variant        | `'default' \| 'error'`            | `'default'` |                                                                                                                                                                                                       |
 
 Also accepts the props of `TextInputProps`.
 <!-- /api:NumericInput -->
@@ -1595,11 +1655,9 @@ import { OTPInput } from '@thewhileloop/whileui';
 />;
 ```
 
-An `onComplete` that rejects is caught and the field stays editable, so the person can
-enter the code again; show why with `variant="error"`, which also marks the field invalid
-for screen readers. The field is named "Enter 6-digit verification code" (its length); an
-`aria-label` or `accessibilityLabel` you pass names the field instead. The cursor blinks
-while the field has focus and holds still when motion is reduced.
+`variant="error"` also marks the field invalid for screen readers. The field is named
+"Enter 6-digit verification code" (its length) unless you pass `aria-label` or
+`accessibilityLabel`. The cursor holds still when motion is reduced.
 
 <!-- api:OTPInput -->
 
@@ -1640,48 +1698,53 @@ import {
 </FormField>;
 ```
 
-`invalid` and `disabled` are inherited by `Input`, `Textarea`, `NumericInput`, and
-`Select`. An explicit control prop wins. `useFormFieldState()` exposes the same state for
-custom controls; labels, hints, messages, density, and required indicators remain part
-of the compound field rather than each input.
+`invalid` and `disabled` are inherited by `Input`, `Textarea`, `NumericInput` and
+`Select`; an explicit control prop wins. `useFormFieldState()` exposes the same state for
+custom controls.
 
-`FormLabel` names the `Input`, `Textarea` or `NumericInput` beside it for assistive
-technology:
+`FormLabel` names the `Input`, `Textarea` or `NumericInput` beside it:
 
-- On the web and Android the field links to the label with `aria-labelledby`.
+- On the web and Android the field links to it with `aria-labelledby`;
   `useFormFieldState().labelId` gives a custom control the same id.
-- iOS has no such link, so the field carries the label's text as its own name and
-  VoiceOver skips the label, which it would otherwise read twice. The field rotor and Voice
-  Control ("tap Email") find the field by that name. It needs the label to be plain text,
-  which `useFormFieldState().labelText` holds.
+- On iOS the field carries the label's text as its own name and VoiceOver skips the label,
+  so the rotor and Voice Control ("tap Email") find the field. The label must be plain
+  text; `useFormFieldState().labelText` holds it.
 - A label passed to the control itself wins, and the `FormLabel` then stays readable.
 
-Pressing the `FormLabel` focuses that field, as a label does on the web, so a tap on it
-moves the keyboard there instead of closing it. A label with no editable text field
-beside it, such as one above a `Select`, a `Switch` or a disabled field, stays plain text.
+Pressing the `FormLabel` focuses its field. A label with no editable text field beside it
+(above a `Select`, a `Switch` or a disabled field) stays plain text.
+
+`FormMessage` and `FormHint` describe the field with no wiring:
+
+- On the web the `Input`, `Textarea`, `NumericInput`, `Select` or `FieldTrigger` points to
+  them with `aria-describedby`, the message first; `useFormFieldState().describedBy` gives
+  a custom control the same ids.
+- On iOS and Android the field reads their plain text as its hint,
+  `useFormFieldState().description`.
+- A `FormMessage` is announced as it appears or changes. On the web it is an alert; on iOS
+  and Android VoiceOver and TalkBack say its plain text, unless it was already shown when
+  the field mounted.
+- A description passed to the control itself wins.
+
+An `Input` or `NumericInput` with `variant="error"` sets `aria-invalid`, inside a
+`FormField` or not.
 
 ## useFocusChain
 
 Experimental. Return moves to the next field of a form. Every field but the last shows
-Next and keeps the keyboard up while focus moves on; the last shows `submitKey`, closes the
-keyboard and runs `onSubmit`.
+Next and keeps the keyboard up; the last shows `submitKey`, closes the keyboard and runs
+`onSubmit`.
 
-- Name the fields on screen, in the order a person fills them. Leave out a field the form
-  hides, such as one a toggle shows, so the field before it shows `submitKey` rather than
-  a Next that would submit. A named field missing when Return is pressed is skipped.
+- Name the fields on screen, in fill order. Leave out a field the form hides, so the field
+  before it shows `submitKey`. A named field missing when Return is pressed is skipped.
 - Spread `field(name)` on an `Input`, `NumericInput`, `AmountInput` or any field that
   forwards its ref and takes `returnKeyType`, `submitBehavior` and `onSubmitEditing`.
-- A `Textarea` takes `field(name, { multiline: true })`: Return keeps adding lines there,
-  and the field before it still moves to it.
-- It works inside `Sheet`, `Dialog` and `FormModalScreen`, which keep the newly focused
-  field in sight.
-- In a `FormModalRoute`, leave `onSubmit` out: Return in the last field closes the
-  keyboard and Save stays a tap away. Calling the save from the chain skips the route's
-  own, and its discard guard then stops the leave that follows.
-- On iOS the number and decimal pads have no Return key, so the chain moves into such a
-  field but not out of it. Put a number field last where the order allows.
-- `focus(name)` focuses a field from code, as after a failed save. Agents set each field's
-  text directly and are unaffected.
+- A `Textarea` takes `field(name, { multiline: true })`: Return adds lines there.
+- `Sheet`, `Dialog` and `FormModalScreen` keep the newly focused field in sight.
+- In a `FormModalRoute`, leave `onSubmit` out (see the table).
+- On iOS the number and decimal pads have no Return key, so the chain cannot leave such a
+  field. Put a number field last where the order allows.
+- `focus(name)` focuses a field from code, as after a failed save.
 
 ```tsx
 import { Input, Textarea, useFocusChain } from '@thewhileloop/whileui';
@@ -1796,12 +1859,7 @@ import {
 </SegmentedControl>;
 ```
 
-By default (`wrap="auto"`) the segments share one row while every label fits its equal
-share, and wrap onto more rows when one would not. The control measures its labels before
-it first paints, and decides again when its width, its labels or the text size change.
-When the labels do not fit a phone, `wrap="scroll"` keeps them on one row at full width
-and scrolls sideways, fading the edge that has more past it, instead of wrapping or
-truncating them.
+With `wrap="auto"` the control decides again when its width, labels or text size change.
 
 <!-- api:SegmentedControl -->
 
@@ -1850,10 +1908,8 @@ import {
 </DataRow>;
 ```
 
-Give a row `onPress` and the whole row becomes one button: it gets the button role, the
-shared pressed background and a focus ring, and a screen reader reads its content as the
-button's name. Without `onPress` it stays plain content, so a row that does nothing
-never looks disabled. Do not wrap a row in your own `Pressable`.
+With `onPress` the whole row is one button, its content read as the name. Do not wrap a
+row in your own `Pressable`.
 
 ```tsx
 <DataRow onPress={() => router.push(`/members/${member.id}`)}>…</DataRow>
@@ -1874,9 +1930,8 @@ Also accepts the props of `ViewProps`.
 
 ## Fact
 
-Experimental. One stored value at rest, its label above it, for a record's details: who
-made it, when, the method. A screen reader reads it as one element, "Glazed by, Maya". A
-grid of facts is a wrapping row with each one taking about half the width.
+Experimental. One stored value with its label above it, for a record's details. A screen
+reader reads it as one element, "Glazed by, Maya".
 
 ```tsx
 import { Fact, Row } from '@thewhileloop/whileui';
@@ -1902,10 +1957,8 @@ Also accepts the props of `ViewProps`.
 
 ## IconTile
 
-Experimental. A picture or icon on a tinted tile, leading a row or standing for a group.
-It is decorative, since the row names what it shows. The corner grows with the tile, as an
-app icon's does, but is never rounder than the theme's largest radius, so a square theme
-draws square tiles. `dimmed` fades it for an entry that no longer counts.
+Experimental. A decorative picture or icon on a tinted tile, leading a row. The corner
+grows with the tile but never past the theme's largest radius.
 
 ```tsx
 import { IconTile, SmartImage } from '@thewhileloop/whileui';
@@ -1964,9 +2017,8 @@ import {
 </Card>;
 ```
 
-A list in a card is `flush`, not `className="p-0"`: a pressed row at its edge otherwise paints
-square corners over the rounded card, and clipping the card with `overflow-hidden` drops its
-shadow on iOS. Put a row's chevron inside the `DataRow`, so the whole row presses as one.
+A list in a card is `flush`, not `className="p-0"` or `overflow-hidden`. Put a row's
+chevron inside the `DataRow`, so the whole row presses as one.
 
 <!-- api:Card -->
 
@@ -1985,6 +2037,8 @@ Also accepts the props of `ViewProps`.
 <!-- /api:Card -->
 
 ## Badge
+
+Soft badges use tinted backgrounds with the theme foreground for readable labels.
 
 ```tsx
 import { Badge, BadgeText } from '@thewhileloop/whileui';
@@ -2025,10 +2079,8 @@ import { Alert, AlertTitle, AlertDescription } from '@thewhileloop/whileui';
 </Alert>;
 ```
 
-`Alert` owns status semantics, announcement behaviour, typography and semantic border
-colour; it draws no border or surface of its own. Add `border-b`, a full outline or a
-background where you use it. `icon` draws one beside the text when it adds meaning; mark an
-icon-font glyph `aria-hidden` so it does not join the alert's spoken text.
+`Alert` draws no border or surface by default. Add `border-b` for a divider, or `border`
+for a box with token-based padding and rounded corners.
 
 <!-- api:Alert -->
 
@@ -2079,19 +2131,13 @@ import {
 </Dialog>;
 ```
 
-Without a trigger, control it: `<Dialog open={open} onOpenChange={setOpen}>`, and open it
-from anything that sets `open`. Its `DialogTitle` is the dialog's accessible name, so a
-screen reader announces "Reviews, dialog" rather than "dialog"; give every dialog a title.
-The same holds for `AlertDialogTitle` and `SheetHeader`'s `title`, and the date and time
-pickers are named by their `title`. A title with a value in it, `Delete {count} photos?`,
-reads as it is drawn. On iOS, VoiceOver stays inside the panel of either dialog.
+Without a trigger, control it: `<Dialog open={open} onOpenChange={setOpen}>`. Its
+`DialogTitle` is the dialog's accessible name ("Reviews, dialog"); give every dialog a
+title. The same holds for `AlertDialogTitle`, `SheetHeader`'s `title` and the date and
+time pickers' `title`. On iOS, VoiceOver stays inside the panel of either dialog.
 
-A dialog with a field centres in the space above the keyboard on iOS and Android, so the
-field and the buttons under it stay in sight; `AlertDialog` does the same. Opening it
-blurs the field focused behind it, as `Sheet` does; `returnFocus` on `DialogContent` or
-`AlertDialogContent` focuses that field again once it has closed.
-
-`DialogContent` supports frosted props:
+A dialog with a field centres above the keyboard on iOS and Android, as `AlertDialog`
+does. Opening it blurs the field focused behind it, as `Sheet` does.
 
 <!-- api:DialogContent -->
 
@@ -2142,12 +2188,10 @@ import {
 </AlertDialog>;
 ```
 
-`AlertDialogContent` supports the same frosted props as `DialogContent`.
-`AlertDialogAction variant="destructive"` uses the destructive theme tokens in the themed
-presentation and the operating system's destructive action style in the native presentation.
-In the native presentation, an `AlertDialogAction asChild` runs its child's own `onPress`
-as well as its own, as the themed panel does, and the alert shows once per opening
-however often its owner re-renders. A class or `style` on `AlertDialogAction` or
+`AlertDialogAction variant="destructive"` uses the destructive tokens, or the system's
+destructive style with `presentation="native"`. There, an `AlertDialogAction asChild` runs
+its child's `onPress` as well as its own, and the alert shows once per opening however
+often its owner re-renders. A class or `style` on `AlertDialogAction` or
 `AlertDialogCancel` beats the theme's height, radius and padding.
 
 <!-- api:AlertDialogContent -->
@@ -2166,28 +2210,25 @@ Also accepts the props of `ViewProps`.
 
 ### React Native: stacked modals
 
-Render a confirmation inside the overlay it belongs to. An `AlertDialog` or `Dialog`
-nested in a `Sheet` opens above it, and Android back or Escape closes the confirmation
-before the sheet. iOS does not show a second `Modal` opened as a sibling of a full-screen
-one. When an `AlertDialog` cannot be nested, use `presentation="overlay"` inside that
-`Modal`, or `presentation="native"` for a system `Alert.alert` when themed UI is not
-required.
+Render a confirmation inside the overlay it belongs to: nested in a `Sheet`, it opens
+above it and closes first on Android back or Escape. iOS does not show a second `Modal`
+opened as a sibling of a full-screen one. When an `AlertDialog` cannot be nested, use
+`presentation="overlay"` inside that `Modal`, or `presentation="native"`.
 
 ## Slider
 
-Experimental. A value along a track, such as a distance or a volume, and `RangeSlider` for
-two, such as a price range. A thumb follows a drag on the UI thread, a tap on the track
-moves the nearest thumb there, and `onValueChange` reports each step it lands on, with
-`onValueCommit` once it stops. On the web the thumb is a slider: the arrows move a step,
-Page Up and Page Down a tenth, Home and End to the ends. A screen reader adjusts it with
-swipes, and hears `formatValue`'s words. A vertical swipe across it still scrolls the
-screen. If `onValueChange` clamps the value, the thumb settles at the clamped value on
-release. `label` is required: a slider has no words of its own.
+Experimental. A value along a track, and `RangeSlider` for two. A thumb follows a drag on
+the UI thread and a tap on the track moves the nearest thumb there. On the web the arrows
+move a step, Page Up and Page Down a tenth, Home and End to the ends. A screen reader
+adjusts it with swipes. A vertical swipe across it still scrolls the screen. If
+`onValueChange` clamps the value, the thumb settles there on release.
 
-An agent's `set` rounds to `step`, as a drag does, refuses a value outside `min` and `max`,
-and calls `onValueChange` and `onValueCommit` once with the new value. The thumb glides
-there rather than jumping, so a person sees what changed, unless the motion policy turns
-animation off. A value that rounds to where the thumb already is fails, saying so.
+The values run from `min` by `step`, and `max` is always one of them: from 0 to 10 by 3 a
+thumb holds 0, 3, 6, 9 or 10.
+
+An agent's `set` rounds to `step`, refuses a value outside `min` and `max`, and calls
+`onValueChange` and `onValueCommit` once. The thumb glides there unless the motion policy
+turns animation off.
 
 ```tsx
 import { RangeSlider, Slider } from '@thewhileloop/whileui';
@@ -2206,10 +2247,10 @@ import { RangeSlider, Slider } from '@thewhileloop/whileui';
 ```
 
 A range's thumbs never pass each other and are named "lowest" and "highest" after
-`label` unless `thumbLabels` says otherwise. To draw a slider your own way, `useSlider`
-gives the same behaviour: put `trackGesture` and `onTrackLayout` on the track, spread
+`label` unless `thumbLabels` says otherwise. `useSlider` gives the same behaviour to a
+slider drawn your own way: put `trackGesture` and `onTrackLayout` on the track, spread
 `getThumbProps(i)` on each thumb, and place everything from `fractions`, which move on the
-UI thread. The thumb is at least 24px, the web's smallest target.
+UI thread. Keep the thumb at least 24px.
 
 <!-- api:Slider -->
 
@@ -2270,13 +2311,10 @@ Also accepts the props of `SliderCommonProps`.
 
 ## Autocomplete
 
-Experimental. A text field whose suggestions narrow as the person types: a city, a
-colleague, a tag. Matching ignores case and accents; pass `filter` to change it, or have it
-return `true` when `options` come already filtered from a server, with `loading` while they
-arrive. Choosing fills the field with the option's label; editing the text afterwards
-un-chooses it, and `onValueChange` reports `null`. A `value` you set or clear from outside,
-or options that arrive after it, show in the field too, unless you hold `inputValue`; text
-the person typed stays theirs.
+Experimental. A text field whose suggestions narrow as the person types. Choosing fills
+the field with the option's label; editing the text afterwards un-chooses it
+(`onValueChange(null)`). A `value` set from outside, or options that arrive after it, show
+in the field unless you hold `inputValue`; text the person typed stays theirs.
 
 ```tsx
 import { Autocomplete } from '@thewhileloop/whileui';
@@ -2291,16 +2329,14 @@ import { Autocomplete } from '@thewhileloop/whileui';
 />;
 ```
 
-The suggestions sit in the flow under the field, never in an overlay, so the keyboard
-stays up and nothing clips them. On the web the field is a combobox: the arrows move
-through the suggestions while focus stays in the field, Enter chooses, Escape closes. A
-screen reader hears how many suggestions there are as they change. Each suggestion is
-named by its own words, label and description together. Inside React Native's plain
-`ScrollView`, set `keyboardShouldPersistTaps="handled"`, as WhileUI's scroll views do, or the
-first tap on a suggestion only closes the keyboard. The suggestions close as the field
-loses focus; a press on one, however slow, keeps it. `useCombobox` gives the same behaviour
-for a field drawn your own way: spread `getListProps()` on the list, which on the web keeps
-a press in it from taking focus out of the field.
+The suggestions sit in the flow under the field, not in an overlay, so the keyboard stays
+up. On the web the field is a combobox: the arrows move through suggestions while focus
+stays in the field, Enter chooses, Escape closes. A screen reader hears the suggestion
+count as it changes. Inside React Native's plain `ScrollView`, set
+`keyboardShouldPersistTaps="handled"` (WhileUI's scroll views do), or the first tap on a
+suggestion only closes the keyboard. `useCombobox` gives the same behaviour to a field
+drawn your own way: spread `getListProps()` on the list, which on the web keeps a press
+in it from taking focus out of the field.
 
 <!-- api:Autocomplete -->
 
@@ -2346,12 +2382,11 @@ Also accepts the props of `AutocompleteFieldProps`.
 
 ## TokenInput
 
-Experimental. A field that turns what is typed into tokens: tags on a piece, recipients of
-an invite, a member's skills. Return or a comma adds the text, Backspace in the empty
-field removes the last token, and each token has a remove button named "Remove" and the
-token. With `suggestions`, matches show under the field as in `Autocomplete`, without the
-ones already added; `allowCustom={false}` takes only those. A token is added once, ignoring
-case, and a suggestion keeps its own spelling. Each addition and removal is announced.
+Experimental. A field that turns what is typed into tokens, such as tags or recipients.
+Return or a comma adds the text, Backspace in the empty field removes the last token, and
+each token has a remove button named "Remove" and the token. Suggestions show under the
+field as in `Autocomplete`. A token is added once, ignoring case, and a suggestion keeps
+its own spelling. Each addition and removal is announced.
 
 ```tsx
 import { TokenInput } from '@thewhileloop/whileui';
@@ -2366,11 +2401,8 @@ import { TokenInput } from '@thewhileloop/whileui';
 />;
 ```
 
-Agents see one control, its `tokens`, and set the whole list with `set(...tokens)`, checked
-as a person's typing would be: no empty or repeated token, at most `maxTokens`, and only
-suggestions when custom text is off. At `maxTokens` the field takes no more text and
-offers no suggestions, the addition that reaches it is announced with the limit, and
-Backspace still removes the last token.
+Agents set the whole list with `set(...tokens)`, checked as typing would be: no empty or
+repeated token, at most `maxTokens`, and only suggestions when custom text is off.
 
 <!-- api:TokenInput -->
 
@@ -2391,11 +2423,9 @@ Backspace still removes the last token.
 
 ## AmountInput
 
-Experimental. The amount a money screen leads with: the figure at the preset's display size,
-the currency before it, and that currency's decimals and keyboard. Euros take two decimals
-and the decimal pad, yen none and the number pad; a keystroke past the decimals is refused.
-A comma is the decimal point, as the decimal pad types one in much of the world. `signed`
-takes a minus sign, for an adjustment or a refund.
+Experimental. A money amount with its currency's decimals and keyboard: euros take two
+decimals and the decimal pad, yen none and the number pad; a keystroke past the decimals
+is refused. A comma is read as the decimal point.
 
 ```tsx
 import { useState } from 'react';
@@ -2410,15 +2440,10 @@ function Deposit() {
 }
 ```
 
-The value is the decimal text, `"12.50"`, which is what money APIs take; `amountToMinor`
-gives the minor units for arithmetic, exactly, with no floating point. `currencyDecimals`
-reads a currency's decimals from `Intl`. Agents see one `amount-field` and `set` it as
-decimal text, held to the same rules. `useAmountInput` gives the same behaviour for a field
-drawn your own way.
-
-`size="field"` draws one field among others, such as the amount on a payment row: the
-`Input` shell at body size, the currency as its prefix, the same rules. Give it a
-`FormLabel` through `FormField` or `LabeledField` like any field.
+The value is decimal text; `amountToMinor` gives exact minor units for arithmetic, and
+`currencyDecimals` reads a currency's decimals from `Intl`. Agents `set` it as decimal
+text under the same rules. `useAmountInput` gives the same behaviour to a field drawn
+your own way. With `size="field"`, label it through `FormField` or `LabeledField`.
 
 <!-- api:AmountInput -->
 
@@ -2455,10 +2480,9 @@ Also accepts the props of `InputProps`.
 
 ## SwipeRow
 
-Experimental. A list row with actions behind it: swipe toward the start for the
-`trailing` actions, toward the end for the `leading` ones. A short swipe springs back, a
-flick opens, and a press on an open row closes it. A full swipe never runs an action, so a
-delete is always a second, deliberate press; pair it with a toast that can undo.
+Experimental. A list row with actions behind it. A short swipe springs back, a flick
+opens, and a press on an open row closes it. A full swipe never runs an action, so a
+delete is always a second press; pair it with a toast that can undo.
 
 ```tsx
 import { SwipeRow, Text } from '@thewhileloop/whileui';
@@ -2473,13 +2497,11 @@ import { SwipeRow, Text } from '@thewhileloop/whileui';
 </SwipeRow>;
 ```
 
-Nobody is left out by the gesture. A screen reader finds every action in the row's
-actions menu and double-taps for `onPress`. On the web the buttons are in the Tab order
-after the row, each named with its row ("Delete, Inês: …"), and the row slides open as one
-takes focus. Agents run an action by its `id`, or `press`. Keep the row's content
-presentational: its words name it, and a control inside it would sit inside another. A
-vertical swipe across the row still scrolls the list. `useSwipeActions` gives the same
-behaviour for a row drawn your own way.
+A screen reader finds every action in the row's actions menu and double-taps for
+`onPress`. On the web the buttons follow the row in the Tab order, each named with its row
+("Delete, Inês: …"), and the row slides open as one takes focus. Agents run an action by
+its `id`, or `press`. Keep the row's content presentational. A vertical swipe still
+scrolls the list. `useSwipeActions` gives the same behaviour to a row drawn your own way.
 
 <!-- api:SwipeRow -->
 
@@ -2511,11 +2533,9 @@ behaviour for a row drawn your own way.
 
 ## ReorderableList
 
-Experimental. Rows a person puts in order: a playlist, priorities, a kiln's loading order.
-Drag a row by its grip and the rows it passes slide aside on the UI thread; the order
-changes once, when it lands. The grip is the only drag area, so the rest of a row still
-scrolls the list. Keep the order in state and set it in `onReorder`, which receives every
-ID in the new order.
+Experimental. Rows a person puts in order. Drag a row by its grip and the rows it passes
+slide aside on the UI thread; `onReorder` fires once, when it lands. Only the grip drags,
+so the rest of a row still scrolls the list.
 
 ```tsx
 import { ReorderableList, Text } from '@thewhileloop/whileui';
@@ -2528,12 +2548,11 @@ import { ReorderableList, Text } from '@thewhileloop/whileui';
 />;
 ```
 
-Every way of moving a row ends in the same place. A screen reader finds Move up and Move
-down on the grip, named "Reorder" and the item's label, and hears its new place. On the
-web the arrow keys on a focused grip move its row, focus goes with it, and a live region
-says where it landed. Agents call `move(id, index)`. For rows drawn your own way,
-`useReorder` holds the list and `useReorderRow(list, index)` gives each row its gesture,
-its animated style and its grip's props.
+A screen reader finds Move up and Move down on the grip, named "Reorder" and the item's
+label, and hears the new place. On the web the arrow keys on a focused grip move its row
+and a live region says where it landed. Agents call `move(id, index)`. For rows drawn your
+own way, `useReorder` holds the list and `useReorderRow(list, index)` gives each row its
+gesture, animated style and grip props.
 
 <!-- api:ReorderableList -->
 
@@ -2561,17 +2580,13 @@ its animated style and its grip's props.
 
 ## ScrollFade
 
-Experimental. A row that scrolls sideways, such as filter chips or a strip of categories,
-and fades at an end with more beyond it, so a chip cut by the edge reads as "more this
-way" instead of as a mistake. The fade goes as the row reaches that end, and nothing fades
-when it all fits. It takes a `ScrollView`'s props and its ref.
+Experimental. A sideways-scrolling row, such as filter chips, that fades at an end with
+more beyond it; nothing fades when it all fits. It takes a `ScrollView`'s props and ref.
 
-The web fades the row itself with a CSS mask, over any background. React Native has no
-mask, so on iOS and Android the app registers one, once, before the first render:
-`registerEdgeFadeMask(MaskedView)` with the Expo SDK's
-`@react-native-masked-view/masked-view`. The row then fades itself over a picture, glass or
-a texture. Without a mask it scrolls unfaded. Start and end follow the reading direction,
-so a right-to-left row fades its left side first.
+The web fades with a CSS mask. On iOS and Android, register a mask once before the first
+render: `registerEdgeFadeMask(MaskedView)` with the Expo SDK's
+`@react-native-masked-view/masked-view`; without one the row scrolls unfaded. Start and
+end follow the reading direction.
 
 ```tsx
 import MaskedView from '@react-native-masked-view/masked-view';
@@ -2588,21 +2603,21 @@ registerEdgeFadeMask(MaskedView);
 
 <!-- api:ScrollFade -->
 
-| Prop      | Type     | Default | Description                                                                                                                                                                                                                        |
-| --------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string` | —       | Places and sizes the row, as `style` does; pad what scrolls with `contentContainerStyle`. With a mask registered on iOS and Android, both go on the box the mask draws in, so a negative margin moves the fade out with the chips. |
+| Prop                      | Type     | Default | Description                                                                                                                                                                                                                        |
+| ------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className                 | `string` | —       | Places and sizes the row, as `style` does; pad what scrolls with `contentContainerStyle`. With a mask registered on iOS and Android, both go on the box the mask draws in, so a negative margin moves the fade out with the chips. |
+| contentContainerClassName | `string` | —       |                                                                                                                                                                                                                                    |
 
 Also accepts the props of `ScrollViewProps`.
 <!-- /api:ScrollFade -->
 
 ## Carousel
 
-Experimental. Slides a page wide that a person swipes between: featured classes, a
-product's photos, onboarding. The scroll view snaps a slide at a time, and the dots under
-it are tabs: one Tab stop on the web, the arrow keys between them, Enter to choose, and a
-screen reader hears which slide is current. Each slide is announced by its place, "2 of 3",
-and its `label`. It never advances on its own: autoplay moves the page from someone still
-reading it.
+On the web, the slide viewport can take focus for keyboard scrolling.
+
+Experimental. Page-wide slides a person swipes between, snapping a slide at a time. The
+dots under it are tabs (one Tab stop on the web, arrow keys between them). Each slide is
+announced by its place, "2 of 3", and its `label`. It never advances on its own.
 
 ```tsx
 import { Carousel } from '@thewhileloop/whileui';
@@ -2614,12 +2629,10 @@ import { Carousel } from '@thewhileloop/whileui';
 />;
 ```
 
-Pass `index` and `onIndexChange` to control it. A jump from a dot scrolls past the slides
-between without stopping on them. `renderSlide` runs for the current slide, the ones
-beside it and every slide already shown. The rest are empty pages until the carousel comes
-near them, so a long carousel of photos loads only those it has reached, and it takes the
-height of its tallest drawn slide. `useCarousel` gives the paging for a carousel drawn your
-own way; draw its dots with `useSingleSelection` and `role: 'tab'`.
+`renderSlide` runs for the current slide, its neighbours and every slide already shown;
+the rest stay empty pages until reached. The carousel takes the height of its tallest
+drawn slide. `useCarousel` gives the paging to a carousel drawn your own way; draw its
+dots with `useSingleSelection` and `role: 'tab'`.
 
 <!-- api:Carousel -->
 
@@ -2650,11 +2663,9 @@ own way; draw its dots with `useSingleSelection` and `role: 'tab'`.
 ## Rating
 
 Experimental. Stars, given or read. Given, the row is one adjustable control: a tap on a
-star gives that many, a screen reader swipes it up and down and hears "3 of 5 stars", the
-web moves it with the arrow keys, Home and End, and agents `set` it. The stars themselves
-are out of the Tab order and hidden from assistive technology, so no control sits inside
-another. Read-only, it shows a fractional rating, such as an average, as an image named by
-its value.
+star gives that many, a screen reader swipes it and hears "3 of 5 stars", and the web
+moves it with the arrow keys, Home and End. Read-only, it shows a fractional rating as an
+image named by its value.
 
 ```tsx
 import { Rating } from '@thewhileloop/whileui';
@@ -2665,8 +2676,8 @@ import { Rating } from '@thewhileloop/whileui';
 </>;
 ```
 
-The stars are the ★ character in the theme's warning colour, so no icon set or drawing
-library ships with it. `useRating` gives the same behaviour for stars drawn your own way.
+The stars are the ★ character in the theme's warning colour. `useRating` gives the same
+behaviour to stars drawn your own way.
 
 <!-- api:Rating -->
 
@@ -2711,14 +2722,10 @@ import { Checkbox } from '@thewhileloop/whileui';
 />;
 ```
 
-With `label`, the whole row is one checkbox: the text names it and pressing the text
-toggles it. Do not wrap a checkbox in your own `Pressable` with a label beside it; that
-nests a checkbox inside a checkbox, which Android and web expose as two. For a row that
-leads with an avatar or icon, such as a member of a class, pass it as `leading`: it stays
-part of the one row, hidden from screen readers, and the label still names the control,
-with `description` after it. An `aria-label` or `accessibilityLabel` you pass replaces
-that name. A labelled row reaches the 48dp touch target from its own measured height,
-above and below, so rows in a list do not reach into each other.
+With `label`, the whole row is one checkbox. Do not wrap a checkbox in your own
+`Pressable` with a label beside it: Android and web then expose two. An `aria-label` or
+`accessibilityLabel` replaces the label as its name. A labelled row reaches 48dp from its
+own height, so rows in a list do not overlap.
 
 <!-- api:Checkbox -->
 
@@ -2773,10 +2780,8 @@ import { RadioGroup, RadioGroupItem } from '@thewhileloop/whileui';
 </RadioGroup>;
 ```
 
-With `label`, the row is one radio named by its text, so do not put a separate `Label`
-beside it. An unlabelled item needs an `accessibilityLabel`. On web the group is one Tab
-stop and the arrow keys move the selection, as in `SegmentedControl` and single-choice
-`ToggleGroup`; behaviour comes from `@rn-primitives/radio-group`.
+An unlabelled item needs an `accessibilityLabel`. On web the group is one Tab stop and
+the arrow keys move the selection.
 
 <!-- api:RadioGroup -->
 
@@ -2830,32 +2835,17 @@ import {
 </Select>;
 ```
 
-On a phone the options rise as a sheet from the bottom edge, with tall rows, the chosen
-row tinted and checked, and the backdrop fading behind it; the sheet leaves the same way.
-Past twelve options the sheet offers a search field that filters as you type; pass
-`searchable` to decide, and `searchPlaceholder` and `emptyText` to word it. On a tablet
-and on the web the options open as a popover beside the trigger, with typeahead on the
-web. The trigger's chevron turns as the options open, and on a phone the sheet closes on a
-pull down, as `Sheet` does. Motion follows the app's motion policy.
+On a phone the options rise as a sheet that closes on a pull down, as `Sheet` does; past
+twelve options it offers a search field (`searchable`, `searchPlaceholder`, `emptyText`).
+On a tablet and on the web they open as a popover beside the trigger, with typeahead on
+the web; the web popover matches the trigger width, fits the viewport and wraps long
+labels. A long selected value truncates on one line.
 
-Focused and pressed options use the subtle interaction-state tokens; the primary token
-marks the selected indicator without replacing the option's foreground colour. Long
-selected values stay on one line and truncate without displacing the trigger chevron.
-For popover presentation on web, the options panel matches the trigger width, caps
-itself to the collision-available viewport, and wraps long option labels inside it.
+`onValueChange` reports the chosen item's `value` and `label`. Pass `value={null}` to show
+the placeholder while staying controlled, as after a form reset; `undefined` leaves it
+uncontrolled. The package carries no haptics; call your own in `onValueChange`.
 
-`onValueChange` reports the chosen item's `value` and `label` on every platform. Pass
-`value={null}` to show the placeholder while the Select stays controlled, as after a form
-reset; `undefined` leaves it uncontrolled, holding whatever was last chosen.
-
-The package carries no haptics. For a tap on choosing, call your own in `onValueChange`,
-for example `Haptics.selectionAsync()` from expo-haptics.
-
-Opening a Select, or a Popover, closes the on-screen keyboard first, so options opened
-from a form are never hidden behind it. Both draw in a portal, where the platform would
-otherwise leave the keyboard up; the Modal-hosted overlays close it on their own.
-
-`SelectContent` supports optional frosted props:
+Opening a Select or Popover closes the on-screen keyboard first.
 
 <!-- api:SelectContent -->
 
@@ -2876,21 +2866,17 @@ otherwise leave the keyboard up; the Modal-hosted overlays close it on their own
 Also accepts the props of the underlying primitive.
 <!-- /api:SelectContent -->
 
-`SelectContent` keeps its listbox inside the safe area by default; pass `insets` only to
-change that margin. A list taller than the screen scrolls inside the listbox or sheet on
-every platform. Give the sheet an accessible name with `label`, such as the field's
-label. On the web the trigger is a `combobox` named by its value (after the `FormLabel`
-inside a `FormField`), and the listbox takes the same name unless `label` is set. Inside a
-Dialog, Sheet or other WhileUI overlay it renders in that overlay's layer automatically.
-Option values must be non-empty strings: the web primitive rejects `""`, so model "none"
-as an explicit value such as `'none'`, or use `SelectField`, which carries `''` for you.
+`SelectContent` keeps its listbox inside the safe area; pass `insets` only to change that
+margin. A long list scrolls inside the listbox or sheet. On the web the trigger is a
+`combobox` named by its value (after the `FormLabel` inside a `FormField`). Option values
+must be non-empty strings: model "none" as `'none'`, or use `SelectField`, which carries
+`''` for you.
 
 ## SearchField
 
-A text field for searching: a leading magnifier, a clear button once there is text, and a
-search return key. Pair it with `useDebouncedSearch`, which returns the query to run:
-trimmed, `''` under two characters, and 300ms behind the keys, so a server is asked once
-per pause rather than once per letter.
+A text field with a leading magnifier, a clear button once there is text, and a search
+return key. Pair it with `useDebouncedSearch`, which returns the query to run: trimmed,
+`''` under two characters, and 300ms behind the keys.
 
 ```tsx
 import { useState } from 'react';
@@ -2904,8 +2890,7 @@ function ClassSearch() {
 }
 ```
 
-The placeholder names the field for screen readers; pass `accessibilityLabel` to name it
-differently. `icon` replaces the drawn magnifier.
+Pass `accessibilityLabel` to name it other than by its placeholder.
 
 <!-- api:SearchField -->
 
@@ -2944,14 +2929,10 @@ function Seating() {
 ```
 
 A field that opens something instead of taking typing: a sheet, a picker, or a panel
-below it. It draws what `Input` and `Select` draw, from the same recipe, so it cannot
-drift from the fields beside it: their radius, fill, border, height, press colour and
-focus ring, with `FormField`'s disabled and invalid states. It holds no state; spread
-`useDisclosure().getTriggerProps()` on it, and its chevron turns while it is open.
-Agents see the disclosure, once. Its name is what it shows, so a screen reader hears the
-choice. `icon` draws before the text; `children` replace the value and description.
-`DatePickerModal`, `TimePickerModal` and `DateRangePickerModal` draw their triggers with
-it.
+below it. It matches `Input` and `Select` and takes `FormField`'s disabled and invalid
+states. It holds no state; spread `useDisclosure().getTriggerProps()` on it, and its
+chevron turns while open. Its name is what it shows. The date and time pickers draw their
+triggers with it.
 
 <!-- api:FieldTrigger -->
 
@@ -2974,10 +2955,8 @@ Also accepts the props of `PressableProps`.
 
 ## SelectField
 
-A labelled single choice built from an `options` array: a label over a trigger that shows
-the chosen option, with an optional hint or error under it. It is the field most forms
-need, without composing `FormField`, `Select`, `SelectTrigger`, `SelectContent` and an
-item per option.
+A labelled single choice built from an `options` array, without composing `FormField`,
+`Select` and its parts.
 
 ```tsx
 import { SelectField } from '@thewhileloop/whileui';
@@ -2993,10 +2972,9 @@ import { SelectField } from '@thewhileloop/whileui';
 />;
 ```
 
-An option's `value` may be `''`, for choices such as "None" or "All"; the `Select`
-primitive cannot hold an empty value, so `SelectField` carries it through for you. A
-`value` that matches no option shows the placeholder, so resetting a form clears the
-field. The trigger is named by the label and the current choice ("Studio, Any studio").
+An option's `value` may be `''`, for "None" or "All". A `value` that matches no option
+shows the placeholder. The trigger is named by the label and choice ("Studio, Any
+studio").
 
 <!-- api:SelectField -->
 
@@ -3032,22 +3010,23 @@ import { Tabs, TabsList, TabsTrigger, TabsTriggerText, TabsContent } from '@thew
 </Tabs>;
 ```
 
-A string label is drawn as `TabsTriggerText`, which is in the foreground on the active tab
-and muted on the others, at the same weight in both. Put it inside the trigger yourself when
-the label sits beside an icon; a plain `Text` does not know which tab is active.
+Text labels, including interpolated counts, are drawn as `TabsTriggerText`, foreground on the active tab and muted on
+the others. Use it yourself when the label sits beside an icon; a plain `Text` does not
+know which tab is active. `tabsTriggerTextVariants({ state })` (`'active'` or
+`'inactive'`) gives its classes. An `aria-label` on `Tabs` names its tab list.
 
-On web the tab list is one Tab stop, the arrow keys move between tabs and select them,
-and each panel is a `tabpanel` named by its tab; behaviour comes from
-`@rn-primitives/tabs`.
+On web the tab list is one Tab stop, the arrow keys move between and select tabs, and
+each panel is a `tabpanel` named by its tab.
 
 <!-- api:Tabs -->
 
-| Prop                    | Type                      | Default | Description                                       |
-| ----------------------- | ------------------------- | ------- | ------------------------------------------------- |
-| defaultValue (required) | `string`                  | —       | The tab shown first, before any choice.           |
-| value                   | `string`                  | —       | The tab shown, when you hold the choice yourself. |
-| onValueChange           | `(value: string) => void` | —       | Called with a tab's `value` when it is chosen.    |
-| className               | `string`                  | —       | Additional classes.                               |
+| Prop                    | Type                      | Default | Description                                                                                                                                                     |
+| ----------------------- | ------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| aria-label              | `string`                  | —       | Names the tab list for assistive technology and agent actions.                                                                                                  |
+| defaultValue (required) | `string`                  | —       | The tab shown first, before any choice.                                                                                                                         |
+| value                   | `string`                  | —       | The tab shown, when you hold the choice yourself.                                                                                                               |
+| onValueChange           | `(value: string) => void` | —       | Called with a tab's `value` when it is chosen. An agent looking for a control behind a closed tab chooses that tab, and the one that was open again afterwards. |
+| className               | `string`                  | —       | Additional classes.                                                                                                                                             |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:Tabs -->
@@ -3074,19 +3053,33 @@ import {
 </Accordion>;
 ```
 
-Each trigger is a button that says whether its panel is open (`aria-expanded`). It is not
-wrapped in a heading: the right level depends on your page, so wrap it yourself where the
-outline needs one. An `onPress` on `AccordionTrigger` runs before the panel toggles, and
-a `style` on `AccordionContent` joins its fade rather than replacing it.
+Each trigger is a button with `aria-expanded`, not wrapped in a heading; wrap it yourself
+where the outline needs one. An `onPress` on `AccordionTrigger` runs before the panel
+toggles, and a `style` on `AccordionContent` joins its fade rather than replacing it.
+
+For a header of your own, pass `AccordionTrigger` a function of `{ open }`; it replaces
+the built-in chevron too.
+
+```tsx
+<AccordionTrigger>
+  {({ open }) => (
+    <>
+      <Text>Returns</Text>
+      <Text aria-hidden>{open ? '−' : '+'}</Text>
+    </>
+  )}
+</AccordionTrigger>
+```
 
 <!-- api:Accordion -->
 
-| Prop         | Type                 | Default    | Description |
-| ------------ | -------------------- | ---------- | ----------- |
-| type         | `AccordionType`      | `'single'` |             |
-| defaultValue | `string \| string[]` | —          |             |
-| collapsible  | `boolean`            | `true`     |             |
-| className    | `string`             | —          |             |
+| Prop         | Type                 | Default    | Description                                                                     |
+| ------------ | -------------------- | ---------- | ------------------------------------------------------------------------------- |
+| aria-label   | `string`             | —          | Names the accordion group for agent actions; each header names its own section. |
+| type         | `AccordionType`      | `'single'` |                                                                                 |
+| defaultValue | `string \| string[]` | —          |                                                                                 |
+| collapsible  | `boolean`            | `true`     |                                                                                 |
+| className    | `string`             | —          |                                                                                 |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:Accordion -->
@@ -3112,12 +3105,10 @@ import { Avatar, AvatarImage, AvatarFallback } from '@thewhileloop/whileui';
 Also accepts the props of `ViewProps`.
 <!-- /api:Avatar -->
 
-`AvatarImage` keeps `AvatarFallback` visible while loading or after an error: the image
-fills the circle behind it, and the fallback goes once the image has loaded. A new source
-shows the fallback until it loads, and removing the image, as `{url && <AvatarImage …/>}`
-does, shows it again. Its `onLoadingStatusChange` callback reports `'loading'`,
-`'loaded'`, and `'error'`, including when a changed source begins loading, while the
-standard image event callbacks still run.
+`AvatarFallback` shows until the image has loaded, after an error, for a new source until
+it loads, and when the image is removed. `onLoadingStatusChange` on `AvatarImage` reports
+`'loading'` (also when a source changes), `'loaded'` and `'error'`; the standard image
+callbacks still run.
 
 ## Progress
 
@@ -3173,64 +3164,43 @@ function SendInvoice({ send, openInvoice }: SendInvoiceProps) {
 
 ### When to use a toast
 
-- **Not for a result the person can see.** A saved profile whose card shows the new name,
-  a row that appears in the list, a switch that flipped: the screen already says it. A
-  toast on top is noise.
+- **Not for a result the person can see**, such as a row that appears or a switch that
+  flipped.
 - **For an outcome out of sight**, with an action that goes to it: "Invoice sent" with
   View, "Moved to Archive" with Undo, "Link copied".
-- **Not for what must stay.** A failure the person has to fix, a warning they must read
-  before going on, or anything they may need to find again belongs inline, next to what it
-  is about. A toast leaves on its own.
+- **Not for what must stay.** A failure to fix, a warning to read first, or anything to
+  find again belongs inline, next to what it is about.
 
 ### Behaviour
 
 Look:
 
-- A bar on the inverse surface (the theme's `foreground` as fill, `background` as ink),
-  with the overlay shadow and the `lg` surface radius. It is the container's width less
-  the screen gutter, up to `max-w-md`, and one steady height for one line.
-- The title is one line; a `description` adds a second, smaller one. Both truncate.
-- `success` and `destructive` lead with a filled check or exclamation.
-- An `action` is a text button at the end in the bar's ink; pressing it dismisses the
-  toast.
-
-Placement:
-
-- `ToastContainer` comes from the bottom by default, above whichever reaches highest:
-  WhileUI's `BottomNav`, `FloatingBottomNav`, `TabBar` or `DockedInput` along the bottom
-  edge, the software keyboard, or the home indicator. For a bar of your own along the
-  bottom edge, pass its height as `offset`. `position="top"` clears the status bar
-  instead. Do not pad the container.
-- On a wide web window the stack sits in the corner of its edge, and opens into a list
-  when hovered or focused.
-
-Timing and stacking:
-
-- Each toast's timer runs independently. Up to three show, newest in front, each older one
-  a step smaller behind it; the rest wait until those in front leave.
-- A timer holds, then restarts in full, while a finger is on the toast, while the pointer
-  is over the stack or a toast has keyboard focus, and while an agent's `act` call runs.
+- A bar on the inverse surface (`foreground` as fill, `background` as ink), up to
+  `max-w-md`. The title and `description` are one line each and truncate. `success` and
+  `destructive` lead with a filled check or exclamation.
+- `ToastContainer` sits at the bottom by default, above WhileUI's bottom bars, the
+  keyboard or the home indicator. For a bar of your own along the bottom edge, pass its
+  height as `offset`. `position="top"` clears the status bar. Do not pad the container.
+- On a wide web window the stack sits in its edge's corner and opens into a list when
+  hovered or focused.
+- Up to three show, newest in front; the rest wait. A timer holds, then restarts in full,
+  while a finger is on the toast, while the pointer or keyboard focus is on the stack,
+  and while an agent's `act` call runs.
 - On a phone a toast is swiped away. The web keeps a close button, as does a toast with
   `duration: 0`; Escape dismisses the front toast while focus is inside it.
-- A toast raised while a `FormModalRoute` saves appears once the route has closed; see
-  [Expo Router](#expo-router).
-
-Accessibility and motion:
-
-- `default` and `success` are polite status messages; `destructive` is an alert,
-  announced at once. On iOS, which has no live regions, a toast is announced when it
-  appears. None takes focus.
-- Its words are one element with a Dismiss action; its `action` stays a separate button.
-- It rises a little as it fades in and sinks as it leaves; with reduced motion it appears
-  and goes without moving.
+- A toast raised while a `FormModalRoute` saves appears once the route has closed.
+- `default` and `success` are polite status messages; `destructive` is an alert. On iOS a
+  toast is announced when it appears. None takes focus. Its words are one element with a
+  Dismiss action; its `action` stays a separate button.
+- With reduced motion it appears and goes without moving.
 
 <!-- api:ToastContainer -->
 
-| Prop      | Type                | Default    | Description                                                                                                                                                                                                                                                                                    |
-| --------- | ------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| position  | `'top' \| 'bottom'` | `'bottom'` | The edge toasts come from. At the bottom they sit above WhileUI's `BottomNav`, `FloatingBottomNav`, `TabBar` or `DockedInput` along that edge, and above the keyboard while it is open, whichever reaches higher. On the web from 768 points wide they stack in that edge's right-hand corner. |
-| offset    | `number`            | `0`        | At the bottom: how far up from the edge a bar of the app's own reaches, in points, so toasts sit above it. Only for a bar not built from WhileUI; WhileUI's bars report themselves.                                                                                                            |
-| className | `string`            | —          |                                                                                                                                                                                                                                                                                                |
+| Prop      | Type                | Default    | Description                                                                                                                                                                                                                                                                                                     |
+| --------- | ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| position  | `'top' \| 'bottom'` | `'bottom'` | The edge toasts come from. At the bottom they sit above WhileUI's `BottomNav`, `FloatingBottomNav`, `TabBar`, `DockedInput` or `Chat` composer along that edge, and above the keyboard while it is open, whichever reaches higher. On the web from 768 points wide they stack in that edge's right-hand corner. |
+| offset    | `number`            | `0`        | At the bottom: how far up from the edge a bar of the app's own reaches, in points, so toasts sit above it. Only for a bar not built from WhileUI; WhileUI's bars report themselves.                                                                                                                             |
+| className | `string`            | —          |                                                                                                                                                                                                                                                                                                                 |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:ToastContainer -->
@@ -3252,8 +3222,6 @@ import { Popover, PopoverTrigger, PopoverContent } from '@thewhileloop/whileui';
 </Popover>;
 ```
 
-`PopoverContent` supports frosted props:
-
 <!-- api:PopoverContent -->
 
 | Prop          | Type                     | Default       | Description                                                                                                                                        |
@@ -3268,9 +3236,8 @@ import { Popover, PopoverTrigger, PopoverContent } from '@thewhileloop/whileui';
 Also accepts the props of the underlying primitive.
 <!-- /api:PopoverContent -->
 
-On the web the popover is a dialog named by its trigger. Pass `aria-label` or
-`aria-labelledby` to `PopoverContent` to name it yourself, and do so when the trigger has
-its own `nativeID`.
+On the web the popover is a dialog named by its trigger; pass `aria-label` or
+`aria-labelledby` to `PopoverContent` when the trigger has its own `nativeID`.
 
 ## DropdownMenu / ContextMenu
 
@@ -3304,26 +3271,22 @@ import {
 ```
 
 `DropdownMenu`, `ContextMenu` and `Menubar` are one menu that rises from the bottom edge,
-opened three ways: a press, a long press, or a menubar button. Choosing an item runs its
-`onPress` and closes the menu; call `event.preventDefault()` in the handler to keep it
-open. The trigger says whether the menu is open (`aria-expanded`). On web, opening from
-the keyboard puts focus on the first item, the arrow keys, Home and End move between
-items, and Escape closes the menu and returns focus to the trigger. A long press has no
-keyboard or mouse equivalent, so on web `ContextMenuTrigger` also opens on right-click,
-the context-menu key, Shift+F10, Enter and Space. An agent opens it with `open()`; a
-trigger with its own `onPress`, such as a row that opens a thread, also takes `press()`,
-which runs that tap.
+opened by a press, a long press, or a menubar button. Choosing an item runs its `onPress`
+and closes the menu; call `event.preventDefault()` in the handler to keep it open. On web,
+opening from the keyboard focuses the first item, the arrow keys, Home and End move, and
+Escape closes and returns focus to the trigger. `ContextMenuTrigger` also opens on
+right-click, the context-menu key, Shift+F10, Enter and Space. An agent opens it with
+`open()`; a trigger with its own `onPress` also takes `press()`.
 
-`DropdownMenuContent`, `ContextMenuContent` and `MenubarContent` take the same frosted
-props as `PopoverContent` (default blur preset: medium). Each menu is announced by its
-trigger's name; pass `label` to the content to name it yourself, and do so when the trigger
-has its own `nativeID`.
+`DropdownMenuContent`, `ContextMenuContent` and `MenubarContent` take the frosted props
+(default blur: medium). Each menu is named by its trigger; pass `label` to the content
+when the trigger has its own `nativeID`.
 
 ## HoverCard
 
-More about its trigger, such as a profile behind a name, drawn in the portal host. It opens
-on hover on the web; `openDelay` and `closeDelay` set the timing. `HoverCardContent` takes
-the same frosted props as `PopoverContent` (default blur preset: subtle).
+More about its trigger, such as a profile behind a name, opening on hover on the web;
+`openDelay` and `closeDelay` set the timing. `HoverCardContent` takes the frosted props
+(default blur: subtle).
 
 ## Menubar
 
@@ -3357,9 +3320,8 @@ import {
 </Menubar>;
 ```
 
-`MenubarLabel` is a non-interactive section heading. It takes a string or elements, and
-announces as a heading to assistive technology, as do `DropdownMenuLabel` and
-`ContextMenuLabel`.
+`MenubarLabel`, `DropdownMenuLabel` and `ContextMenuLabel` are non-interactive section
+headings, announced as headings.
 
 ## Block API
 
@@ -3368,7 +3330,7 @@ Application-shaped compositions built from the components above.
 ## SignInForm
 
 Copy `sign-in-form.tsx` and its sibling `auth-form-footer.tsx` from
-[`apps/showcase/catalog/templates/auth/`](../apps/showcase/catalog/templates/auth), then:
+[`templates/auth/`](../templates/auth), then:
 
 ```tsx
 import { SignInForm } from './templates/auth'; // or your path
@@ -3393,7 +3355,7 @@ import { SignInForm } from './templates/auth'; // or your path
 ## SignUpForm
 
 Copy `sign-up-form.tsx` and its sibling `auth-form-footer.tsx` from
-[`apps/showcase/catalog/templates/auth/`](../apps/showcase/catalog/templates/auth), then:
+[`templates/auth/`](../templates/auth), then:
 
 ```tsx
 import { SignUpForm } from './templates/auth'; // or your path
@@ -3415,12 +3377,102 @@ import { SignUpForm } from './templates/auth'; // or your path
 | onGooglePress | `() => void`                                               | Called when Google is tapped    |
 | onApplePress  | `() => void`                                               | Called when Apple is tapped     |
 
+## ForgotPasswordForm
+
+Copy `forgot-password-form.tsx` from [`templates/auth/`](../templates/auth), then:
+
+```tsx
+import { ForgotPasswordForm } from './templates/auth'; // or your path
+
+<ForgotPasswordForm
+  onSubmit={({ email }) => sendResetLink(email)}
+  onBackToSignIn={() => navigate('SignIn')}
+/>;
+```
+
+| Prop           | Type                        | Description                             |
+| -------------- | --------------------------- | --------------------------------------- |
+| onSubmit       | `(data: { email }) => void` | Called with the address to send to      |
+| onBackToSignIn | `() => void`                | Called when "Back to Sign In" is tapped |
+
+## VerifyEmailForm
+
+Copy `verify-email-form.tsx` from [`templates/auth/`](../templates/auth), then:
+
+```tsx
+import { VerifyEmailForm } from './templates/auth'; // or your path
+
+<VerifyEmailForm onSubmit={({ code }) => verify(code)} onResend={() => resendCode()} />;
+```
+
+| Prop     | Type                       | Description                    |
+| -------- | -------------------------- | ------------------------------ |
+| onSubmit | `(data: { code }) => void` | Called with the code entered   |
+| onResend | `() => void`               | Called when "Resend" is tapped |
+
+## ResetPasswordForm
+
+Copy `reset-password-form.tsx` from [`templates/auth/`](../templates/auth), then:
+
+```tsx
+import { ResetPasswordForm } from './templates/auth'; // or your path
+
+<ResetPasswordForm onSubmit={({ password }) => setNewPassword(password)} />;
+```
+
+| Prop     | Type                                            | Description                     |
+| -------- | ----------------------------------------------- | ------------------------------- |
+| onSubmit | `(data: { password, confirmPassword }) => void` | Called with both fields' values |
+
+## SocialConnections
+
+Copy `social-connections.tsx` from [`templates/auth/`](../templates/auth), then:
+
+```tsx
+import { SocialConnections } from './templates/auth'; // or your path
+
+<SocialConnections
+  onGooglePress={() => signInWithGoogle()}
+  onApplePress={() => signInWithApple()}
+  onGitHubPress={() => signInWithGitHub()}
+/>;
+```
+
+| Prop          | Type         | Description                  |
+| ------------- | ------------ | ---------------------------- |
+| onGooglePress | `() => void` | Called when Google is tapped |
+| onApplePress  | `() => void` | Called when Apple is tapped  |
+| onGitHubPress | `() => void` | Called when GitHub is tapped |
+
+## UserMenu
+
+Copy `user-menu.tsx` from [`templates/auth/`](../templates/auth), then:
+
+```tsx
+import { UserMenu } from './templates/auth'; // or your path
+
+<UserMenu
+  name="Maya Okafor"
+  email="maya@studio.example"
+  avatarFallback="MO"
+  onSelect={(key) => (key === 'logout' ? signOut() : navigate(key))}
+/>;
+```
+
+| Prop           | Type                    | Description                                                          |
+| -------------- | ----------------------- | -------------------------------------------------------------------- |
+| name           | `string`                | The name at the top of the menu                                      |
+| email          | `string`                | The address under the name                                           |
+| avatarFallback | `string`                | Initials shown in the trigger                                        |
+| onSelect       | `(key: string) => void` | Called with `profile`, `billing`, `settings`, `new-team` or `logout` |
+
 ## BottomNav
 
 ```tsx
 import { BottomNav } from '@thewhileloop/whileui';
 
 <BottomNav
+  aria-label="Main navigation"
   items={[
     { key: 'home', label: 'Home', icon: ({ color }) => <Feather name="home" color={color} /> },
     {
@@ -3435,21 +3487,16 @@ import { BottomNav } from '@thewhileloop/whileui';
 />;
 ```
 
-Pass `icon` as a function of `{ active, color }` so the icon takes the tab's colour: an
-icon font needs a colour value, not a class, so a fixed-colour element stays grey on the
-active tab. `BottomNav`, `FloatingBottomNav` and `TabBar` all accept it, and a plain
-element still works. Selection is shown by colour alone. Inside `AppShell` the shell's
-safe area pads the bottom inset. A bar at the foot of the screen with nothing under it,
-such as expo-router's `tabBar`, takes `safeArea`: the home indicator's strip then stands
-for the space under the labels, as on the system's own bar.
+Pass `icon` as a function of `{ active, color }` so the icon takes the tab's colour;
+`BottomNav`, `FloatingBottomNav` and `TabBar` all accept it, and a plain element still
+works. Selection is shown by colour alone.
 
-An app's one main action, such as booking a class, goes in the bar as `action`: a circle
-between two halves of the tabs, so it never covers a row the way a floating button does.
-It is a button beside the tablist, named by its `label`; give the bar an even number of
-items.
+An app's one main action goes in the bar as `action`, a circle between two halves of the
+tabs, named by its `label`:
 
 ```tsx
 <BottomNav
+  aria-label="Main navigation"
   safeArea
   items={tabs}
   value={value}
@@ -3462,22 +3509,27 @@ items.
 />
 ```
 
-An item's `badge` draws a count on the icon's top-right corner (`99+` above 99); a longer
-count grows away from the icon. The count is part of the tab's name ("Inbox, 12").
+An item's `badge` draws a count on the icon's corner (`99+` above 99), part of the tab's
+name ("Inbox, 12").
 
-On iOS the bar carries the tab bar trait the system's own bar has, which is what lets
-VoiceOver announce each item as a tab and give its place; `Tabs` does the same. An item's
-`testID` finds the tab in a UI test even where a heading shares its label;
-`FloatingBottomNav` and `TabBar` items take it too.
+On iOS the bar carries the tab bar trait, so VoiceOver announces each item as a tab with
+its place; `Tabs` does the same. On the web `BottomNav`, `FloatingBottomNav` and `SideNav`
+are each a `navigation` landmark named by the bar's `aria-label`; `TabBar` is not. Give
+`BottomNav` an `aria-label` such as `"Main navigation"` so the bridge can select tabs by
+name. Individual item labels name the tabs, and an item's `testID` finds it in UI tests.
+
+Run `bun run agent audit --platform ios` with the bridge installed to catch unnamed
+groups. Check each main destination because an audit covers the current screen.
 
 With expo-router, draw it as the `Tabs` navigator's `tabBar` with `tabsFromRouter` from
-[`@thewhileloop/whileui/expo-router`](#expo-router). The navigator's own bar does not
-follow the theme and agents cannot operate it; this one does both.
+[`@thewhileloop/whileui/expo-router`](#expo-router), so it follows the theme and agents
+can operate it.
 
 <!-- api:BottomNav -->
 
 | Prop                     | Type                    | Default | Description                                                                                                                                                                                                                                |
 | ------------------------ | ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| aria-label               | `string`                | —       | Names the navigation group for assistive technology and agent actions.                                                                                                                                                                     |
 | items (required)         | `BottomNavItem[]`       | —       |                                                                                                                                                                                                                                            |
 | value (required)         | `string`                | —       | Key of the selected item.                                                                                                                                                                                                                  |
 | onValueChange (required) | `(key: string) => void` | —       | Called with the key of the item the user chose.                                                                                                                                                                                            |
@@ -3488,28 +3540,22 @@ follow the theme and agents cannot operate it; this one does both.
 Also accepts the props of `ViewProps`.
 <!-- /api:BottomNav -->
 
-On a wide screen the tabs keep a maximum width and centre in the bar, as a tablet's own bar
-does; a phone's tabs are narrower than the cap, so nothing changes there.
+On a wide screen the tabs keep a maximum width and centre in the bar.
 
 ## SideNav
 
-The same places down the left edge, for a window wide enough to spare it: the desktop and
-tablet form of `BottomNav`. It takes the same `items`, `value`, `onValueChange` and
-`action`, and gives agents the same control, so their steps work at any width. The main
-action becomes a full button above the places, with its `label` as its text; `header` sits
-above everything, such as the app's mark.
-
-`useNavLayout()` answers which one the window has room for: `bar` below 1024px, `rail`
-from there. Choose between the two with it:
+The desktop and tablet form of `BottomNav`, down the left edge. It takes the same
+`items`, `value`, `onValueChange` and `action`, and gives agents the same control.
+`useNavLayout()` returns `bar` below 1024px and `rail` from there:
 
 ```tsx
 import { BottomNav, SideNav, useNavLayout } from '@thewhileloop/whileui';
 
 function AppNav(props: NavProps) {
   return useNavLayout() === 'rail' ? (
-    <SideNav safeArea {...props} />
+    <SideNav aria-label="Main navigation" safeArea {...props} />
   ) : (
-    <BottomNav safeArea {...props} />
+    <BottomNav aria-label="Main navigation" safeArea {...props} />
   );
 }
 ```
@@ -3521,6 +3567,7 @@ from [`@thewhileloop/whileui/expo-router`](#expo-router).
 
 | Prop                     | Type                    | Default | Description                                                                                                             |
 | ------------------------ | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| aria-label               | `string`                | —       | Names the navigation group for assistive technology and agent actions.                                                  |
 | items (required)         | `BottomNavItem[]`       | —       | The same items a `BottomNav` takes, so one list draws both.                                                             |
 | value (required)         | `string`                | —       | Key of the selected item.                                                                                               |
 | onValueChange (required) | `(key: string) => void` | —       | Called with the key of the item the user chose.                                                                         |
@@ -3534,14 +3581,14 @@ Also accepts the props of `ViewProps`.
 
 ## WhileUIProvider
 
-The root every app sets up, once, around its navigator: `FontProvider` when you pass
-`fonts`, `MotionProvider`, `ToastProvider` with its `ToastContainer`, and `PortalHost`,
-in the order they need. The parts stay exported for a root that needs another order.
+The root, set up once around the navigator: `FontProvider` when you pass `fonts`,
+`MotionProvider`, `ToastProvider` with its `ToastContainer`, and `PortalHost`. The parts
+stay exported for a root that needs another order. It also brings a `SafeAreaProvider`
+when none is above it.
 
 - Your own providers go inside it, so they can raise toasts.
-- A provider that portalled content reads goes outside it. A `Select`, `Popover`, `Tooltip`
-  or `HoverCard` draws in the portal host and sees only the providers above it, so a query
-  client that a `Popover`'s content uses must wrap `WhileUIProvider`.
+- A provider that portalled content reads (a `Select`, `Popover`, `Tooltip` or
+  `HoverCard`'s) goes outside it, such as a query client.
 
 ```tsx
 import { WhileUIProvider } from '@thewhileloop/whileui';
@@ -3563,6 +3610,7 @@ import { WhileUIProvider } from '@thewhileloop/whileui';
 | fonts               | `FontFamilyMap`       | —          | The font family registered for each weight class, as `FontProvider` takes it. Leave it out to use the platform's font.                                                                                                             |
 | motion              | `MotionMode`          | `'system'` | How much the interface moves, as `MotionProvider` takes it.                                                                                                                                                                        |
 | toast               | `ToastContainerProps` | —          | Props for the `ToastContainer` it renders, such as `position`.                                                                                                                                                                     |
+| shareThemeTokens    | `boolean`             | `true`     | Share theme token reads across the app for faster web renders. Set `false` if the tree overrides tokens inside a theme with Uniwind `ScopedVariables`.                                                                             |
 
 <!-- /api:WhileUIProvider -->
 
@@ -3570,13 +3618,21 @@ import { WhileUIProvider } from '@thewhileloop/whileui';
 
 Layout shell for full-screen pages. Keep the header and navigation mounted and swap only
 the content with `loading` and `skeleton`.
+The shell background extends behind the safe-area insets, including custom backgrounds.
 
 ```tsx
 import { AppShell, PageSkeleton } from '@thewhileloop/whileui';
 
 <AppShell
   header={<Header title="Settings" />}
-  bottomNav={<BottomNav items={tabs} value="settings" onValueChange={setTab} />}
+  bottomNav={
+    <BottomNav
+      aria-label="Settings navigation"
+      items={tabs}
+      value="settings"
+      onValueChange={setTab}
+    />
+  }
   loading={loading}
   skeleton={<PageSkeleton variant="settings" headerPlaceholder />}
 >
@@ -3616,23 +3672,17 @@ import { ActionBar, Button, ButtonText } from '@thewhileloop/whileui';
 
 ## KeyboardAwareScreen / DockedInput
 
-Use one keyboard-aware root for the screen, then place the composer in a bottom dock. Feed
-the dock height into the scroll content inset so the last item remains visible.
-
-`KeyboardAwareScreen` is for a screen with controls docked to its bottom edge. It
-shortens itself by the keyboard on iOS and Android, so a `DockedInput` pinned to its
-bottom edge rises above the keyboard. It does not scroll, and it is the wrong root for a
-form: use `KeyboardAwareScrollView` below.
-
-Inside a WhileUI `Sheet` or `Dialog`, which lift themselves above the keyboard, it does
-nothing. While the keyboard is up, `DockedInput` and `SmartInput` drop the home
-indicator's inset, which the keyboard covers.
+`KeyboardAwareScreen` is the root for a screen with controls docked to its bottom edge.
+It shortens itself by the keyboard on iOS and Android, so a `DockedInput` pinned to its
+bottom rises above it. Feed the dock height into the scroll content inset so the last
+item stays visible. It does not scroll; a form uses `KeyboardAwareScrollView`. Inside a
+WhileUI `Sheet` or `Dialog` it does nothing. While the keyboard is up, `DockedInput` and
+`SmartInput` drop the home indicator's inset.
 
 Known limit: inside a native iOS sheet (a `pageSheet` modal, or a stack screen presented
 as a modal) a docked bar stops short of the keyboard by the sheet's distance from the top
-of the screen. `KeyboardAvoidingView`, which this wraps, cannot see where iOS placed the
-sheet. Put a docked composer on a full screen or in a WhileUI `Sheet`, or pass that
-distance as `keyboardVerticalOffset`.
+of the screen. Put a docked composer on a full screen or in a WhileUI `Sheet`, or pass
+that distance as `keyboardVerticalOffset`.
 
 ```tsx
 import { DockedInput, KeyboardAwareScreen, SmartInput } from '@thewhileloop/whileui';
@@ -3650,17 +3700,13 @@ import { DockedInput, KeyboardAwareScreen, SmartInput } from '@thewhileloop/whil
 The scroll root for a form: the focused field stays above the keyboard.
 `FormModalScreen`, `SheetContent` and `PullToRefreshScrollView` are built on it.
 
-- On iOS the native scroll view insets its content by whatever the keyboard covers and
-  scrolls the field into view.
-- On Android, where an edge-to-edge app's window does not shrink for the keyboard, the
-  scroll view ends at the keyboard's top edge, measured on screen so a header above it
-  counts, and scrolls the focused field above the keyboard once it is up.
-- Inside a WhileUI `Sheet` or `Dialog`, which lift themselves above the keyboard, it takes
-  no keyboard inset of its own, and the surface scrolls the focused field into view.
+- On iOS the scroll view insets its content by what the keyboard covers.
+- On Android the scroll view ends at the keyboard's top edge, measured on screen, and
+  scrolls the focused field above it.
+- Inside a WhileUI `Sheet` or `Dialog` it takes no keyboard inset; the surface scrolls the
+  focused field into view.
 
-A form scrolls in this in place of `KeyboardAwareScreen`, never inside one: both would
-avoid the keyboard, and `KeyboardAwareScreen` misjudges it inside a native iOS sheet (see
-the known limit above).
+Never nest it inside `KeyboardAwareScreen`: both would avoid the keyboard.
 
 ```tsx
 import { Input, KeyboardAwareScrollView } from '@thewhileloop/whileui';
@@ -3690,15 +3736,12 @@ A composer, inline or inside `DockedInput`. It forwards its ref to the `TextInpu
 - `variant` is `bar` or `card`.
 - Slots: `leftSlot`, `centerSlot` (such as a model or intent picker) and `rightSlot`.
 - `submitBehavior` is `newline` (the default), `submit` or `blurAndSubmit`.
-- `placeholderExamples` rotates through example prompts after `placeholderPrefix`, which
-  stays put: each character is typed every `placeholderTypingInterval` ms, the whole
-  example holds for `placeholderPauseDuration` ms, and each is cleared every
-  `placeholderClearInterval` ms. It holds still with reduced motion.
+- `placeholderExamples` types out example prompts after a fixed `placeholderPrefix`,
+  timed by `placeholderTypingInterval`, `placeholderPauseDuration` and
+  `placeholderClearInterval` (ms). It holds still with reduced motion.
 
-The field starts one line tall and grows with what is typed up to `smartInputMaxHeight`,
-on the web as well; the slots stay on the last line. In a `card`, the text starts just past
-a slot's glyph and focus colours the card's border; in a `bar`, the field's own border.
-Pass slots that are `size="icon"` buttons so one line sits on their centre line.
+The field grows from one line up to `smartInputMaxHeight`; the slots stay on the last
+line. Pass `size="icon"` buttons as slots so one line sits on their centre line.
 
 ```tsx
 import { Button, SmartInput } from '@thewhileloop/whileui';
@@ -3722,13 +3765,10 @@ import { Button, SmartInput } from '@thewhileloop/whileui';
 
 ## ChatConversation / Chat
 
-`ChatConversation` is the low-level viewport for custom conversation screens. Its content
-keeps to a column on wide windows, follows new or streaming output while the reader is
-near the bottom, and stops following once the reader scrolls up. Compose it with
-`SmartInput`; the application owns message data, streaming, tools, approvals and sources.
-
-It is a `ScrollView` for a bounded active transcript. Paginate or window older messages,
-and use a virtualised list when the full history can grow without a bound.
+`ChatConversation` is the low-level viewport for custom conversation screens. It keeps to
+a column on wide windows and follows new or streaming output while the reader is near the
+bottom. Compose it with `SmartInput`. It is a `ScrollView`: paginate older messages, or
+use a virtualised list for unbounded history.
 
 ```tsx
 import { ChatConversation, SmartInput, View } from '@thewhileloop/whileui';
@@ -3752,22 +3792,18 @@ import { ChatConversation, SmartInput, View } from '@thewhileloop/whileui';
 ```
 
 `Chat` is the ready-made composition: message bubbles, suggestion chips, and `SmartInput`
-with a send button. Use `renderMessage` for Markdown, code, tool calls, reasoning or
+with a send button. The agent bridge can set the draft by its placeholder and press `Send message`. Use `renderMessage` for Markdown, code, tool calls, reasoning or
 sources, and `loadingIndicator` for streaming feedback.
 
-Until the first message, `emptyTitle` and `emptyDescription` sit in the middle of the
-conversation and `suggestions` sit in one row just above the composer, where the thumb is;
-the row scrolls and fades when the chips do not fit (`ChatSuggestions`). On a wide window
-the composer and the suggestions keep to the conversation's column.
+Until the first message, `emptyTitle` and `emptyDescription` sit mid-conversation and
+`suggestions` sit in one scrolling row above the composer (`ChatSuggestions`).
 
-`Chat` lifts its composer above the keyboard on iOS and Android by the part of the keyboard
-that covers it, measured where Chat sits on screen, so a header or safe-area inset above it
-needs no offset. Inside a `Sheet` or `Dialog` the surface lifts it instead.
+`Chat` lifts its composer above the keyboard on iOS and Android, measured where it sits,
+so a header above it needs no offset. Inside a `Sheet` or `Dialog` the surface lifts it.
 
-Chat never clears `value`: your `onSend` does, when it suits. A send that returns a
-promise keeps the send button busy until it settles, so a second tap cannot send twice; a
-rejection is caught and the button is ready to send again, so show why it failed. A
-`rightSlot` replaces the built-in send button, and with it that busy state.
+Chat never clears `value`; your `onSend` does. A send that returns a promise keeps the
+send button busy until it settles; a rejection is caught, so show why it failed. A
+`rightSlot` replaces the built-in send button and that busy state.
 
 ```tsx
 import { useState } from 'react';
@@ -3834,8 +3870,7 @@ function Assistant({ ask }: { ask: (text: string) => Promise<ChatMessage[]> }) {
 
 ### Optional Markdown and code
 
-These are explicit subpaths so the root package remains independent of a Markdown
-parser. Install `markdown-it` only in applications that render Markdown.
+Separate subpaths; install `markdown-it` only if you render Markdown.
 
 ```tsx
 import { Markdown } from '@thewhileloop/whileui/markdown';
@@ -3848,41 +3883,33 @@ import { CodeBlock } from '@thewhileloop/whileui/code';
 ```
 
 `Markdown` supports headings, paragraphs, emphasis, links, lists, quotes, rules, inline
-code, and fenced code. It never opens links or writes to the clipboard itself:
-`onLinkPress` and `codeActions` keep those capabilities in the application. `CodeBlock`
-is dependency-free and accepts an application-owned `actions` slot. Its header reads as
-"TypeScript code" to a screen reader, and the code reads as itself.
+code and fenced code. It never opens links or writes to the clipboard itself; use
+`onLinkPress` and `codeActions`. `CodeBlock` has no dependencies and takes an `actions`
+slot; its header reads as "TypeScript code" to a screen reader.
 
 ## Expo Router
 
-`@thewhileloop/whileui/expo-router`, for apps routed with expo-router, an optional peer that
-such an app already has. A navigator's own tab bar is not a WhileUI control, and a
-navigator keeps the screens it is not showing mounted; these two pieces make an agent see
-what a person sees.
+`@thewhileloop/whileui/expo-router` makes an agent see what a person sees in an
+expo-router app.
 
 `tabsFromRouter(props)` turns the props expo-router passes a `tabBar` into the tabs, the
 active one and an `onValueChange` for `BottomNav`, `FloatingBottomNav` or `TabBar`. A press
-emits `tabPress` as the navigator's bar does, so a screen can still stop the switch or pop
-its stack to the top. Tabs are selected by route name, so an agent asks for `settings`, not
-a generated key. Give the bar `safeArea`, since the bottom inset was the navigator's own
-bar's to pad. Each tab keeps its place when you leave it, as on iOS, and a second press on
-the tab showing returns its stack to the top, for an agent's `select` of it too; for tabs
-that open on their first screen every time, set `popToTopOnBlur: true` in the navigator's
-`screenOptions`.
+emits `tabPress` as the navigator's bar does. Tabs are selected by route name, so an agent
+asks for `settings`. Give the bar `safeArea`. Each tab keeps its place when you leave it,
+and a second press (or an agent's `select`) on the tab showing returns its stack to the
+top; for tabs that always open on their first screen, set `popToTopOnBlur: true` in the
+navigator's `screenOptions`.
 
 A tab whose screen is a `Stack` names its first screen as the stack's anchor:
-`export const unstable_settings = { anchor: 'index' }` in that stack's `_layout.tsx`. A
-link straight to a screen inside it (a reload on the web, a deep link, a notification)
-otherwise builds the stack from that one screen, so returning to the top, by leaving the
-tab with `popToTopOnBlur` or pressing it again, lands on the linked screen and Back has
-nowhere to go.
+`export const unstable_settings = { anchor: 'index' }` in that stack's `_layout.tsx`.
+Otherwise a deep link or web reload builds the stack from the linked screen alone, and
+Back has nowhere to go.
 
-On a wide window, draw a `SideNav` instead of the bar (`useNavLayout()`), and pass
-`useTabBarPosition()` as the navigator's `tabBarPosition` so the rail sits beside the
-screens rather than under them. Both read the same breakpoint.
+On a wide window, draw a `SideNav` (`useNavLayout()`) and pass `useTabBarPosition()` as
+the navigator's `tabBarPosition`; both read the same breakpoint.
 
-`focusedScreenLayout` is each navigator's `screenLayout`: it hides from agents the controls
-of every screen not in focus, the tab you left and the screen under the one on top.
+`focusedScreenLayout`, as each navigator's `screenLayout`, hides from agents the controls
+of every screen not in focus.
 
 ```tsx
 import { Tabs, type BottomTabBarProps } from 'expo-router/tabs';
@@ -3923,42 +3950,37 @@ export default function TabLayout() {
 - While `dirty`, every way of leaving asks "Discard changes?" first: Cancel, a swipe down,
   Android back and the browser's back. `onClose` leaves the route.
 - `onSave` resolves once it has saved, and rejects (after showing why) when it did not.
-  While it runs, Save is busy and a second tap does nothing.
-- Once `onSave` resolves, the route leaves without asking, even though `dirty` is still
-  true. A rejection keeps the guard, since the input is still unsaved.
+  Once it resolves, the route leaves without asking, though `dirty` is still true.
 - A form that stays open after saving passes `dirty={false}` once the saved input is its
-  new baseline; the guard returns with the next edit.
+  new baseline.
 
 <!-- api:FormModalRoute -->
 
-| Prop                | Type                          | Default    | Description                                                                                                                                                                                                                             |
-| ------------------- | ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| holdToasts          | `boolean`                     | `true`     | Toasts raised by the save wait until the route has gone, so one thing moves at a time and the toast is not missed behind the closing modal. False shows them as they are raised, for an app that wants the toast with the save itself.  |
-| className           | `string`                      | —          |                                                                                                                                                                                                                                         |
-| title (required)    | `string`                      | —          |                                                                                                                                                                                                                                         |
-| subtitle            | `string`                      | —          |                                                                                                                                                                                                                                         |
-| leftSlot            | `React.ReactNode`             | —          | Replaces the Cancel button.                                                                                                                                                                                                             |
-| rightSlot           | `React.ReactNode`             | —          | Replaces the Save button.                                                                                                                                                                                                               |
-| onClose             | `() => void`                  | —          | Draws a Cancel text button that calls this.                                                                                                                                                                                             |
-| closeLabel          | `string`                      | `'Cancel'` |                                                                                                                                                                                                                                         |
-| dirty               | `boolean`                     | `false`    | The form holds input that Cancel would throw away: Cancel asks first. Under expo-router, `FormModalRoute` also asks before a swipe down or Back leaves.                                                                                 |
-| onSave              | `() => void \| Promise<void>` | —          | Draws a primary Save button that calls this. A returned promise holds the form as `saving` does until it settles, so a second tap cannot save twice; a rejection leaves the form as it was, to save again. Show why it failed yourself. |
-| saveLabel           | `string`                      | `'Save'`   |                                                                                                                                                                                                                                         |
-| saveDisabled        | `boolean`                     | —          | Disable Save, for a form that is not ready to submit.                                                                                                                                                                                   |
-| loading             | `boolean`                     | —          | Draws a spinner in place of the form, while its data loads.                                                                                                                                                                             |
-| saving              | `boolean`                     | —          | Save shows its spinner and is busy; Cancel and scrolling wait.                                                                                                                                                                          |
-| loadingSpinnerColor | `string`                      | —          | The loading spinner's colour, as hex: `ActivityIndicator` takes no OKLCH.                                                                                                                                                               |
-| scrollEnabled       | `boolean`                     | —          |                                                                                                                                                                                                                                         |
-| children (required) | `React.ReactNode`             | —          |                                                                                                                                                                                                                                         |
+| Prop                | Type                          | Default    | Description                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| holdToasts          | `boolean`                     | `true`     | Toasts raised by the save wait until the route has gone, so one thing moves at a time and the toast is not missed behind the closing modal. False shows them as they are raised, for an app that wants the toast with the save itself.                                                                                                                                            |
+| className           | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| title (required)    | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| subtitle            | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| leftSlot            | `React.ReactNode`             | —          | Replaces the Cancel button.                                                                                                                                                                                                                                                                                                                                                       |
+| rightSlot           | `React.ReactNode`             | —          | Replaces the Save button.                                                                                                                                                                                                                                                                                                                                                         |
+| onClose             | `() => void`                  | —          | Draws a Cancel text button that calls this.                                                                                                                                                                                                                                                                                                                                       |
+| closeLabel          | `string`                      | `'Cancel'` |                                                                                                                                                                                                                                                                                                                                                                                   |
+| dirty               | `boolean`                     | `false`    | The form holds input that Cancel would throw away: Cancel asks first. Under expo-router, `FormModalRoute` also asks before a swipe down or Back leaves.                                                                                                                                                                                                                           |
+| onSave              | `() => void \| Promise<void>` | —          | Draws a primary Save button that calls this. A returned promise holds the form as `saving` does until it settles, so a second tap cannot save twice; a rejection leaves the form as it was, to save again. Show why it failed yourself. When it settles with a `FormField` marked `invalid`, the first such field that takes text is focused, so a screen reader reads its error. |
+| saveLabel           | `string`                      | `'Save'`   |                                                                                                                                                                                                                                                                                                                                                                                   |
+| saveDisabled        | `boolean`                     | —          | Disable Save, for a form that is not ready to submit.                                                                                                                                                                                                                                                                                                                             |
+| loading             | `boolean`                     | —          | Draws a spinner in place of the form, while its data loads.                                                                                                                                                                                                                                                                                                                       |
+| saving              | `boolean`                     | —          | Save shows its spinner and is busy; Cancel and scrolling wait.                                                                                                                                                                                                                                                                                                                    |
+| loadingSpinnerColor | `string`                      | —          | The loading spinner's colour, as hex: `ActivityIndicator` takes no OKLCH.                                                                                                                                                                                                                                                                                                         |
+| scrollEnabled       | `boolean`                     | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| children (required) | `React.ReactNode`             | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
 
 Also accepts the props of `FormModalScreenProps`.
 <!-- /api:FormModalRoute -->
 
-A toast raised during the save waits until the route has unmounted, so it appears after
-the modal has gone, not over it while it slides away. It shows at once when the save
-fails, and after a second when the route stays open; `holdToasts={false}` shows it as it
-is raised. Raise one only for an outcome the screen it returns to does not show
-([When to use a toast](#when-to-use-a-toast)).
+A toast raised during the save waits until the route has unmounted; it shows at once when
+the save fails, and after a second when the route stays open.
 
 ```tsx
 <FormModalRoute
@@ -3977,9 +3999,8 @@ is raised. Raise one only for an outcome the screen it returns to does not show
 
 ## Charts
 
-A small chart set for dashboards and summaries: a line over time, bars side by side, parts
-of a whole, a sparkline and a progress ring. They draw with `react-native-svg`, an optional
-peer, so they live on their own subpath and an app without charts installs nothing extra.
+Line, bar and donut charts, a sparkline and a progress ring, on their own subpath because
+they need the optional peer `react-native-svg`.
 
 ```sh
 npx expo install react-native-svg
@@ -4013,17 +4034,14 @@ const money = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`
 </>;
 ```
 
-Each chart draws itself in once as it appears (instantly when motion is reduced) and
-takes its colour from the theme's primary unless given one. To a screen reader a chart is
-one image named by a summary of its data, such as "Line chart, 12 values, highest $73,328
-at Nov, lowest $58,200 at Dec, from $58,200 to $73,328."; pass `formatValue` so amounts
-are read as money, or `accessibilityLabel` to say it better. `ProgressRing` is a progress
-bar with its percentage as its value. `DonutChart` colours its segments in steps from the
-primary; `useDonutColors(segments)` returns them for a legend, and a segment's own `color`
-wins. A segment of zero or less is no part of the whole: it is not drawn and not read.
-`BarChart` grows a bar up from zero for a value above it and down for one below. Line and
-bar charts measure their width from layout, so they fill their container; pass `width` to
-fix it.
+Each chart animates in once (instantly when motion is reduced). To a screen reader a chart
+is one image named by a summary of its data, such as "Line chart, 12 values, highest
+$73,328 at Nov, lowest $58,200 at Dec, from $58,200 to $73,328."; `formatValue` sets how
+amounts read. `ProgressRing` is a progress bar with its percentage as its value.
+`DonutChart` colours its segments in steps from the primary; `useDonutColors(segments)`
+returns them for a legend, and a segment's own `color` wins. `seriesPalette(base, count)`
+gives the same steps from any colour. A segment of zero or less is neither drawn nor read.
+`BarChart` grows a negative value's bar down from zero.
 
 <!-- api:LineChart -->
 
@@ -4142,39 +4160,30 @@ import { SmartImage } from '@thewhileloop/whileui';
 Also accepts the props of `ViewProps`.
 <!-- /api:SmartImage -->
 
-The skeleton returns whenever the primary image starts loading again. A failed primary
-source switches to `fallbackSource` when supplied without re-entering a primary/fallback
-loop. A new `source` (another `uri`) starts over from the skeleton, even after an earlier
-source fell back.
+A skeleton shows while the image loads. A failed source switches to `fallbackSource`
+once; a new `source` starts over from the skeleton.
 
 ## DatePickerModal / DatePickerInline / DateRangePickerModal / TimePickerModal
 
-The date pickers come from `@thewhileloop/whileui/datepicker` and draw their calendar with
-`react-native-calendars`, an optional peer: install it only if you import that entry
-(`npx expo install react-native-calendars`). `TimePickerModal` needs nothing extra and is
-in the root entry.
+The date pickers come from `@thewhileloop/whileui/datepicker` and need the optional peer
+`react-native-calendars`. `TimePickerModal` needs nothing extra and is in the root entry.
 
-The calendar follows the light or dark theme through `useCalendarTheme`. To set its
-colours yourself, pass `theme` with React Native colour strings (hex, rgb, hsl or named).
-`CalendarTheme` maps to react-native-calendars' `Theme`, including `arrowColor`,
-`disabledArrowColor` and the font keys.
+The calendar follows the theme through `useCalendarTheme`; pass `theme` with React Native
+colour strings to set it yourself. `CalendarTheme` maps to react-native-calendars'
+`Theme`, including `arrowColor`, `disabledArrowColor` and the font keys.
 
-- **DatePickerModal**: a field-like trigger that opens a calendar in a bottom sheet. Use
-  `DatePickerTrigger` as the trigger.
-- **DatePickerInline**: a calendar inside the page, for a form or a dashboard.
-- **DateRangePickerModal**: picks a start and an end, marking the days between. Use
-  `DateRangePickerTrigger` as the trigger.
+- **DatePickerModal**: a trigger (`DatePickerTrigger`) that opens a calendar in a bottom
+  sheet.
+- **DatePickerInline**: a calendar inside the page.
+- **DateRangePickerModal**: picks a start and an end (`DateRangePickerTrigger`).
 - **TimePickerModal**: hour and minute wheels (plus AM/PM under a 12-hour `hourCycle`) in
-  the same bottom sheet, so a form's date and time fields open the same way. `value` is
-  always `HH:MM` in 24-hour form. `minuteStep` is rounded to a whole number from 1 to 30,
-  and a `value` between two of its minutes opens on the earlier one, which Done saves.
-  Each wheel is one adjustable element for assistive technology and the keyboard, and
-  selects the row it comes to rest on, on the web as well. Use `TimePickerTrigger` as the
-  trigger.
+  the same sheet (`TimePickerTrigger`). `value` is always 24-hour `HH:MM`. `minuteStep` is
+  rounded to a whole number from 1 to 30, and a `value` between steps opens on the earlier
+  one, which Done saves. Each wheel is one adjustable element for assistive technology and
+  the keyboard; on the web Up and Right raise it, Down and Left lower it.
 
-Each modal's draft starts from `value` every time it opens; a cancel discards it. The
-trigger stays on the page while the sheet is open, so on the web focus returns to it when
-the sheet closes.
+Each modal's draft starts from `value` every time it opens; cancel discards it. On the web
+focus returns to the trigger when the sheet closes.
 
 ```tsx
 import { TimePickerModal, TimePickerTrigger } from '@thewhileloop/whileui';
@@ -4285,12 +4294,10 @@ import { ConfirmActionSheet } from '@thewhileloop/whileui';
 />;
 ```
 
-An `onConfirm` (or an action's `onPress`) that returns a promise keeps the sheet open
-until it settles: its button shows it is busy, the others and the backdrop wait, and a
-rejection stays open with the error's message under the description. A plain function
-closes the sheet at once. `description` takes a string, drawn as muted text, or any
-content. `destructive` is on by default. For when to use it, see
-[Choosing a confirmation](#choosing-a-confirmation).
+An `onConfirm` (or an action's `onPress`) that returns a promise keeps the sheet open,
+its button busy, until it settles; a rejection stays open with the error's message under
+the description. A plain function closes the sheet at once. `destructive` is on by
+default. See [Choosing a confirmation](#choosing-a-confirmation).
 
 <!-- api:ConfirmActionSheet -->
 
@@ -4319,12 +4326,10 @@ Also accepts the props of `ViewProps`.
 A modal panel that rises from the bottom edge. Its parts are `SheetHeader`,
 `SheetContent`, `SheetFooter` and `SheetClose`.
 
-On iOS and Android it follows a pull down, on the UI thread: it closes when released past
-a third of its height or on a quick flick, and springs back otherwise, while the backdrop
-lightens with the pull. A pull that starts in `SheetContent` scrolls the content until it
-reaches the top and only then moves the sheet, and pushing back up hands the scroll back.
-The backdrop, Android back and the close button still close it, so nothing depends on the
-gesture. The web closes on Escape and a click outside instead.
+On iOS and Android it follows a pull down: it closes when released past a third of its
+height or on a flick, and springs back otherwise. A pull in `SheetContent` scrolls the
+content to the top before moving the sheet. The backdrop, Android back and the close
+button also close it; the web closes on Escape and a click outside.
 
 ```tsx
 import {
@@ -4367,30 +4372,21 @@ import {
 
 <!-- /api:Sheet -->
 
-`SheetContent` is a `ScrollView` and accepts its props. It enables nested scrolling and
-keeps taps on inputs while the keyboard is open (`keyboardShouldPersistTaps="handled"`).
-Your `contentContainerStyle` is merged after the default padding. Tapping the backdrop
-closes the sheet; a drag across the backdrop does not, so a missed scroll never dismisses
-it. A Select, Popover or confirmation Dialog placed inside the sheet opens above it, and
-back or Escape closes that inner layer before the sheet.
+`SheetContent` is a `ScrollView` and accepts its props, with
+`keyboardShouldPersistTaps="handled"`; your `contentContainerStyle` merges after the
+default padding. A drag across the backdrop does not close the sheet; a tap does. A
+Select, Popover or Dialog inside the sheet opens above it and closes first.
 
 The keyboard, on iOS and Android:
 
-- The sheet rises with the keyboard, footer included, so a field and the buttons under it
-  stay in sight. It moves on the keyboard's own duration, and jumps when motion is
-  reduced.
-- Its height stops below the status bar, so the header stays on screen and `SheetContent`
-  scrolls; once the sheet has arrived, the focused field is scrolled into view.
-- A `KeyboardAwareScrollView`, `KeyboardAwareScreen` or `Chat` inside a sheet leaves the
-  keyboard to it.
-- Opening a sheet blurs the field focused behind it, and closing one closes the keyboard,
-  so no field shows a caret without a keyboard. A field with `autoFocus` inside takes
-  focus as the sheet opens.
-- A sheet opened mid-form passes `returnFocus`: once it has closed, the field that was
-  focused when it opened is focused again, with the keyboard. The web keeps the browser's
-  own focus handling.
-- A pull down with the keyboard up moves the sheet under the keyboard and closes it as
-  usual.
+- The sheet rises with the keyboard, footer included, on the keyboard's own duration.
+- Its height stops below the status bar, so the header stays and `SheetContent` scrolls
+  the focused field into view.
+- A `KeyboardAwareScrollView`, `KeyboardAwareScreen` or `Chat` inside leaves the keyboard
+  to the sheet.
+- Opening a sheet blurs the field focused behind it, and closing one closes the keyboard.
+  A field with `autoFocus` inside takes focus as the sheet opens. A sheet opened mid-form
+  passes `returnFocus`.
 
 ## Header
 
@@ -4412,10 +4408,8 @@ you pass `icon`.
 
 ## PageHeader
 
-The heading at the top of a screen's content. `Header` is the app bar; `PageHeader` sits
-inside the scroll view under it: a kicker over the title, an optional mark and back
-button leading, actions trailing, and anything under the row (tabs, a search field) as
-children. The title is announced as a header.
+The heading at the top of a screen's content, inside the scroll view under the `Header`
+app bar.
 
 ```tsx
 import { PageHeader } from '@thewhileloop/whileui';
@@ -4482,8 +4476,8 @@ Also accepts the props of `ViewProps`.
 
 ## ContentSkeleton
 
-A placeholder in the shape of the content to come, from a few presets. Use it in place
-of a spinner when the layout is known.
+A placeholder in the shape of the content to come; use it in place of a spinner when the
+layout is known.
 
 ```tsx
 import { ContentSkeleton } from '@thewhileloop/whileui';
@@ -4491,8 +4485,7 @@ import { ContentSkeleton } from '@thewhileloop/whileui';
 <ContentSkeleton variant="list" rows={4} />;
 ```
 
-It draws `PageSkeleton`'s list, card and generic layouts with `padding="sm"`; reach for
-`PageSkeleton` directly to change the padding or add a header.
+Use `PageSkeleton` directly to change the padding or add a header.
 
 <!-- api:ContentSkeleton -->
 
@@ -4582,11 +4575,8 @@ import { ErrorBoundary } from '@thewhileloop/whileui';
 
 ## HeroScrollView
 
-A screen led by a picture: the hero fills the top of the screen under the status bar, the
-content rises over it on a sheet with rounded top corners, and a compact bar with the title
-takes over once the hero has scrolled away. The hero drifts at half the scroll speed and,
-pulled down, stretches from the top of the screen to stay under the sheet; under reduced
-motion it moves with the page.
+A screen led by a picture: the content rises over the hero on a sheet with rounded top
+corners, and a compact bar with the title takes over once the hero has scrolled away.
 
 ```tsx
 import { HeroScrollView, Text } from '@thewhileloop/whileui';
@@ -4608,32 +4598,27 @@ import { Image } from 'expo-image';
 </HeroScrollView>;
 ```
 
-- The `overlay` sits on a soft gradient at the bottom of the hero, so light text reads on
-  any photograph; the gradient is a style, with no gradient package. The overlay pads its
-  own sides, to line up with the content below.
-- The compact bar repeats the title, so it is hidden from screen readers: the overlay's
-  title is the one they meet.
-- The hero is drawn behind the scroll view and never takes a touch; put controls in
-  `leading` and `trailing`, which float over the hero and the bar.
-- `onScrollDirectionChange` fires on a change of direction, not every frame, for a
-  floating control that shrinks while the reader scrolls down.
+- The compact bar's title is hidden from screen readers, so give the `overlay` the
+  heading.
+- The hero never takes a touch; put controls in `leading` and `trailing`.
 
 <!-- api:HeroScrollView -->
 
-| Prop                    | Type                                  | Default | Description                                                                                                                                                                                                       |
-| ----------------------- | ------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| hero (required)         | `React.ReactNode`                     | —       | The picture, edge to edge under the status bar: usually an image filling its box. It drifts at half the scroll speed and stretches when pulled down; with reduced motion it moves with the page.                  |
-| heroHeight              | `number`                              | `0.62`  | The hero's height: a fraction of the window's height, or points.                                                                                                                                                  |
-| overlay                 | `React.ReactNode`                     | —       | Laid on the bottom of the hero over a soft gradient, and scrolled with the page: the screen's title, a line under it. Light text reads on the gradient. It pads its own sides, to line up with the content below. |
-| scrim                   | `boolean`                             | `true`  | The gradient under `overlay`, in the hero's darkest tone.                                                                                                                                                         |
-| title                   | `string`                              | —       | Shown in a bar across the top once the hero has scrolled away, so the reader keeps their place. It repeats the title, so it is hidden from screen readers.                                                        |
-| leading                 | `React.ReactNode`                     | —       | Floating controls in the top corners, over the hero and over the bar: back, share.                                                                                                                                |
-| trailing                | `React.ReactNode`                     | —       |                                                                                                                                                                                                                   |
-| onCompactChange         | `(compact: boolean) => void`          | —       | Called when the bar appears (`true`) or goes (`false`), to switch the status bar.                                                                                                                                 |
-| onScrollDirectionChange | `(direction: 'up' \| 'down') => void` | —       | Called when the reader changes scroll direction: `down` to read, `up` to look back. For a floating control that shrinks while reading. Called on a change, not every frame.                                       |
-| sheetClassName          | `string`                              | —       | Classes for the sheet the content sits on.                                                                                                                                                                        |
-| children (required)     | `React.ReactNode`                     | —       |                                                                                                                                                                                                                   |
-| className               | `string`                              | —       |                                                                                                                                                                                                                   |
+| Prop                      | Type                                  | Default | Description                                                                                                                                                                                                       |
+| ------------------------- | ------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| hero (required)           | `React.ReactNode`                     | —       | The picture, edge to edge under the status bar: usually an image filling its box. It drifts at half the scroll speed and stretches when pulled down; with reduced motion it moves with the page.                  |
+| heroHeight                | `number`                              | `0.62`  | The hero's height: a fraction of the window's height, or points.                                                                                                                                                  |
+| overlay                   | `React.ReactNode`                     | —       | Laid on the bottom of the hero over a soft gradient, and scrolled with the page: the screen's title, a line under it. Light text reads on the gradient. It pads its own sides, to line up with the content below. |
+| scrim                     | `boolean`                             | `true`  | The gradient under `overlay`, in the hero's darkest tone.                                                                                                                                                         |
+| title                     | `string`                              | —       | Shown in a bar across the top once the hero has scrolled away, so the reader keeps their place. It repeats the title, so it is hidden from screen readers.                                                        |
+| leading                   | `React.ReactNode`                     | —       | Floating controls in the top corners, over the hero and over the bar: back, share.                                                                                                                                |
+| trailing                  | `React.ReactNode`                     | —       |                                                                                                                                                                                                                   |
+| onCompactChange           | `(compact: boolean) => void`          | —       | Called when the bar appears (`true`) or goes (`false`), to switch the status bar.                                                                                                                                 |
+| onScrollDirectionChange   | `(direction: 'up' \| 'down') => void` | —       | Called when the reader changes scroll direction: `down` to read, `up` to look back. For a floating control that shrinks while reading. Called on a change, not every frame.                                       |
+| sheetClassName            | `string`                              | —       | Classes for the sheet the content sits on.                                                                                                                                                                        |
+| children (required)       | `React.ReactNode`                     | —       |                                                                                                                                                                                                                   |
+| className                 | `string`                              | —       |                                                                                                                                                                                                                   |
+| contentContainerClassName | `string`                              | —       |                                                                                                                                                                                                                   |
 
 Also accepts the props of `ScrollViewProps`.
 <!-- /api:HeroScrollView -->
@@ -4659,17 +4644,14 @@ import { PullToRefreshScrollView } from '@thewhileloop/whileui';
 | refreshColor                      | `string`                      | —                                      | Override tint/colors. Defaults to theme primary.                                                                                                                                                                                                                                                |
 | automaticallyAdjustKeyboardInsets | `boolean`                     | `true, false inside a Sheet or Dialog` | iOS only. Inset the content by whatever the keyboard covers and scroll a focused field above it, so a search box or an inline form in the list stays reachable. Inside a `Sheet` or `Dialog`, which lift themselves above the keyboard, the default is false, as for `KeyboardAwareScrollView`. |
 | className                         | `string`                      | —                                      |                                                                                                                                                                                                                                                                                                 |
+| contentContainerClassName         | `string`                      | —                                      |                                                                                                                                                                                                                                                                                                 |
 
 Also accepts the props of `ScrollViewProps`.
 <!-- /api:PullToRefreshScrollView -->
 
-The scroll view owns the refresh gesture; don't pass `refreshControl`. Inside a `Sheet` or
-`Dialog` it leaves the keyboard to the surface, as `KeyboardAwareScrollView` does. It bounces even
-when content is shorter than the screen, so a short list can still be pulled. Screen
-reader users get the same refresh as a Refresh accessibility action, since they
-cannot pull. It is ignored while `refreshing` is true, and any `accessibilityActions` you
-pass are kept. An `onRefresh` that rejects is caught; `refreshing` stays yours to turn off,
-and showing why is yours too.
+Do not pass `refreshControl`. A short list can still be pulled. The Refresh accessibility
+action is ignored while `refreshing` is true, and your own `accessibilityActions` are
+kept.
 
 ## EmptyState
 
@@ -4692,8 +4674,7 @@ import { LoadingState } from '@thewhileloop/whileui';
 <LoadingState label="Loading activity" />;
 ```
 
-The in-flow counterpart of `EmptyState` and `ErrorState` for a section that is still
-fetching. The spinner is named for assistive technology by `label` (default "Loading").
+The in-flow counterpart of `EmptyState` and `ErrorState`. `label` defaults to "Loading".
 
 <!-- api:LoadingState -->
 
@@ -4708,7 +4689,7 @@ Also accepts the props of `ViewProps`.
 
 ## ProfileHeader
 
-Copy from [`apps/showcase/catalog/templates/profile/profile-header.tsx`](../apps/showcase/catalog/templates/profile/profile-header.tsx), then:
+Copy from [`templates/profile/profile-header.tsx`](../templates/profile/profile-header.tsx), then:
 
 ```tsx
 import { ProfileHeader } from './templates/profile'; // or your path
@@ -4728,9 +4709,36 @@ import { ProfileHeader } from './templates/profile'; // or your path
 />;
 ```
 
+## AccountCard
+
+Copy from [`templates/profile/account-card.tsx`](../templates/profile/account-card.tsx), then:
+
+```tsx
+import { AccountCard } from './templates/profile'; // or your path
+
+<AccountCard
+  name="Maya Okafor"
+  email="maya@studio.example"
+  avatarFallback="MO"
+  badge="Owner"
+  onPress={() => navigate('Account')}
+/>;
+```
+
+It takes `Pressable`'s props besides these.
+
+| Prop           | Type              | Description                          |
+| -------------- | ----------------- | ------------------------------------ |
+| name           | `string`          | The account holder's name (required) |
+| email          | `string`          | The address under the name           |
+| avatarUrl      | `string`          | The picture's address                |
+| avatarFallback | `string`          | Initials while the picture loads     |
+| badge          | `string`          | A short role or plan, as `Owner`     |
+| rightElement   | `React.ReactNode` | What sits at the trailing edge       |
+
 ## SettingsSection / SettingsItem
 
-Copy from [`apps/showcase/catalog/templates/profile/`](../apps/showcase/catalog/templates/profile), then:
+Copy from [`templates/profile/`](../templates/profile), then:
 
 ```tsx
 import { SettingsSection, SettingsItem } from './templates/profile'; // or your path
@@ -4826,9 +4834,6 @@ import { SubscriptionCard } from '@thewhileloop/whileui';
 />;
 ```
 
-An `onUpgrade` that returns a promise keeps Upgrade busy until it settles; a rejection is
-caught and Upgrade is ready again, so show why it failed.
-
 <!-- api:SubscriptionCard -->
 
 | Prop                | Type                          | Default         | Description                                                                                                                                       |
@@ -4861,9 +4866,8 @@ import { FeatureGate } from '@thewhileloop/whileui';
 />;
 ```
 
-Pass `children` to show the locked content dimmed behind the upgrade prompt. An
-`onUpgrade` that returns a promise keeps the button busy until it settles; a rejection is
-caught and the button is ready again, so show why it failed.
+Pass `children` to show the locked content dimmed behind the upgrade prompt. `onUpgrade`
+may return a promise (see [Async handlers](#quick-reference)).
 
 ## UsageBar
 
@@ -4900,8 +4904,8 @@ import { PlanToggle } from '@thewhileloop/whileui';
 />;
 ```
 
-A two-segment `SegmentedControl` underneath: a radio group with one Tab stop and the
-arrow keys, read-only without `onValueChange`. It passes its other props to the control.
+A two-segment `SegmentedControl`, read-only without `onValueChange`; other props pass to
+it.
 
 ## UpgradeBanner
 
@@ -4961,10 +4965,9 @@ import { DrawerMenu } from '@thewhileloop/whileui';
 
 <!-- /api:DrawerMenu -->
 
-Closes from the backdrop, an item, Android back or Escape on web. It is hosted in a modal
-on every platform, so keyboard focus stays inside it while it is open. The row for `value`
-is the current page on the web (`aria-current="page"`) and selected on iOS and Android, so
-a screen reader names the screen showing.
+Closes from the backdrop, an item, Android back or Escape on web. Keyboard focus stays
+inside it while open. The row for `value` is `aria-current="page"` on the web and
+selected on iOS and Android.
 
 ## More components
 
@@ -5014,7 +5017,7 @@ Also accepts the props of `ViewProps`.
 ### MotionProvider
 
 Sets the motion policy for what is inside it. `WhileUIProvider` already renders one; use
-it directly only in a root that does not use `WhileUIProvider`, or around a preview.
+it directly only without `WhileUIProvider`, or around a preview.
 
 ```tsx
 import { MotionProvider } from '@thewhileloop/whileui';
@@ -5033,10 +5036,8 @@ import { MotionProvider } from '@thewhileloop/whileui';
 
 ### Textarea
 
-Multi-line text input. It grows with its text, and while focused inside a
-`KeyboardAwareScrollView`, `SheetContent` or `FormModalScreen` it keeps its newest line
-above the keyboard. Return
-adds a line; in a `useFocusChain` form, give it `field(name, { multiline: true })`.
+Multi-line text input that grows with its text; inside a `KeyboardAwareScrollView`,
+`SheetContent` or `FormModalScreen` its newest line stays above the keyboard.
 
 ```tsx
 import { Textarea } from '@thewhileloop/whileui';
@@ -5057,8 +5058,7 @@ Also accepts the props of `TextInputProps`.
 
 ### Label
 
-A label for a control outside a `FormField`. Inside one, use `FormLabel`, which also names
-the field for assistive technology.
+A label for a control outside a `FormField`; inside one, use `FormLabel`.
 
 ```tsx
 import { Label } from '@thewhileloop/whileui';
@@ -5077,10 +5077,9 @@ Also accepts the props of `TextProps`.
 
 ### Toggle
 
-A button that stays on or off. Put words in `ToggleText`. For an icon, pass a function: it
-gets `{ pressed, color }`, and `color` is what the text would use, so the icon turns light
-on the accent fill as the text does. An icon font takes a colour value, not a class, so an
-icon with a fixed colour stays dark there. `ToggleGroupItem` takes the same function.
+A button that stays on or off. Text labels inherit `ToggleText` styling. For an icon, pass a function of
+`{ pressed, color }`, where `color` matches the text on the current fill.
+`ToggleGroupItem` takes the same function.
 
 ```tsx
 import { Toggle } from '@thewhileloop/whileui';
@@ -5090,11 +5089,9 @@ import { Toggle } from '@thewhileloop/whileui';
 </Toggle>;
 ```
 
-A sun and moon theme button is a `Toggle` too, pressed while dark, so it keeps one name,
-screen readers hear its state, and an agent sets it with `set(true)`. A button whose label
-flips between "Switch to dark" and "Switch to light" has neither. Drawn plain, with
-`bg-transparent` in place of the pressed fill, the icon takes the page's colour rather
-than the one `Toggle` hands it, which is meant for the fill:
+A sun and moon theme button is a `Toggle` pressed while dark, so it keeps one name and
+exposes its state. Drawn plain with `bg-transparent`, colour the icon from the page rather
+than the toggle:
 
 ```tsx
 const { resolvedTheme, setMode } = useThemeBridge({ adapter });
@@ -5134,9 +5131,8 @@ Also accepts the props of `PressableProps`.
 
 ### ToggleGroup
 
-A row of toggle items. `type="single"` is a radio group: one item is checked, and a
-screen reader says which. `type="multiple"` is a set of toggle buttons, each pressed or
-not. For choice chips, add `flex-wrap` so they flow onto the next line.
+A row of toggle items. `type="single"` is a radio group; `type="multiple"` is a set of
+toggle buttons. For choice chips, add `flex-wrap`.
 
 ```tsx
 import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from '@thewhileloop/whileui';
@@ -5279,8 +5275,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@thewhilelo
 ```
 
 `CollapsibleContent` renders only while open. With `forceMount` it stays mounted, so a
-field in it keeps its state, and closed it takes no touches, is hidden from screen
-readers, and leaves the layout and the Tab order once its fade has finished.
+field keeps its state; closed, it takes no touches and leaves the accessibility tree,
+layout and Tab order once its fade ends.
 
 <!-- api:Collapsible -->
 
@@ -5338,15 +5334,16 @@ import { FloatingBottomNav } from '@thewhileloop/whileui';
 
 <!-- api:FloatingBottomNav -->
 
-| Prop                     | Type                      | Default                | Description                                     |
-| ------------------------ | ------------------------- | ---------------------- | ----------------------------------------------- |
-| items (required)         | `FloatingBottomNavItem[]` | —                      |                                                 |
-| value (required)         | `string`                  | —                      | Key of the selected item.                       |
-| onValueChange (required) | `(key: string) => void`   | —                      | Called with the key of the item the user chose. |
-| className                | `string`                  | —                      |                                                 |
-| frosted                  | `boolean`                 | `false`                | Enable the optional frosted overlay.            |
-| blurIntensity            | `number`                  | medium preset          | Override blur amount directly.                  |
-| blurTintToken            | `FrostedTintToken`        | `'surfaceTranslucent'` | Tint token used for frosted mode.               |
+| Prop                     | Type                      | Default                | Description                                                            |
+| ------------------------ | ------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| aria-label               | `string`                  | —                      | Names the navigation group for assistive technology and agent actions. |
+| items (required)         | `FloatingBottomNavItem[]` | —                      |                                                                        |
+| value (required)         | `string`                  | —                      | Key of the selected item.                                              |
+| onValueChange (required) | `(key: string) => void`   | —                      | Called with the key of the item the user chose.                        |
+| className                | `string`                  | —                      |                                                                        |
+| frosted                  | `boolean`                 | `false`                | Enable the optional frosted overlay.                                   |
+| blurIntensity            | `number`                  | medium preset          | Override blur amount directly.                                         |
+| blurTintToken            | `FrostedTintToken`        | `'surfaceTranslucent'` | Tint token used for frosted mode.                                      |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:FloatingBottomNav -->
@@ -5402,38 +5399,32 @@ import { FormModalScreen } from '@thewhileloop/whileui';
 </FormModalScreen>;
 ```
 
-`onClose` and `onSave` draw text buttons; `leftSlot` and `rightSlot` replace them. Each
-side keeps the width its button needs and the title truncates between them. While
-`saving`, both buttons are disabled, the body does not scroll, and Save shows a spinner;
-nothing is added under the header to push the form down. An `onSave` that returns a promise
-does the same until it settles, so a second tap cannot save twice; a rejection is caught
-and the form is ready to save again, so show why it failed.
-
-Pass `dirty` while the form holds input it has not saved: Cancel then asks "Discard
-changes?" before calling `onClose`. A screen that is a whole expo-router route uses
-`FormModalRoute` from `@thewhileloop/whileui/expo-router` instead, which also asks before
-a swipe down, Android back or the browser's back leaves.
+The title truncates between the buttons. When a save settles with a `FormField` marked
+`invalid`, the first such field with a text control is focused, so a screen reader reads
+its label and its error. Pass `dirty` while the form holds unsaved input:
+Cancel then asks "Discard changes?" before calling `onClose`. A form that is a whole
+expo-router route uses [`FormModalRoute`](#expo-router) instead.
 
 <!-- api:FormModalScreen -->
 
-| Prop                | Type                          | Default    | Description                                                                                                                                                                                                                             |
-| ------------------- | ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className           | `string`                      | —          |                                                                                                                                                                                                                                         |
-| title (required)    | `string`                      | —          |                                                                                                                                                                                                                                         |
-| subtitle            | `string`                      | —          |                                                                                                                                                                                                                                         |
-| leftSlot            | `React.ReactNode`             | —          | Replaces the Cancel button.                                                                                                                                                                                                             |
-| rightSlot           | `React.ReactNode`             | —          | Replaces the Save button.                                                                                                                                                                                                               |
-| onClose             | `() => void`                  | —          | Draws a Cancel text button that calls this.                                                                                                                                                                                             |
-| closeLabel          | `string`                      | `'Cancel'` |                                                                                                                                                                                                                                         |
-| dirty               | `boolean`                     | `false`    | The form holds input that Cancel would throw away: Cancel asks first. Under expo-router, `FormModalRoute` also asks before a swipe down or Back leaves.                                                                                 |
-| onSave              | `() => void \| Promise<void>` | —          | Draws a primary Save button that calls this. A returned promise holds the form as `saving` does until it settles, so a second tap cannot save twice; a rejection leaves the form as it was, to save again. Show why it failed yourself. |
-| saveLabel           | `string`                      | `'Save'`   |                                                                                                                                                                                                                                         |
-| saveDisabled        | `boolean`                     | `false`    | Disable Save, for a form that is not ready to submit.                                                                                                                                                                                   |
-| loading             | `boolean`                     | `false`    | Draws a spinner in place of the form, while its data loads.                                                                                                                                                                             |
-| saving              | `boolean`                     | `false`    | Save shows its spinner and is busy; Cancel and scrolling wait.                                                                                                                                                                          |
-| loadingSpinnerColor | `string`                      | —          | The loading spinner's colour, as hex: `ActivityIndicator` takes no OKLCH.                                                                                                                                                               |
-| scrollEnabled       | `boolean`                     | `true`     |                                                                                                                                                                                                                                         |
-| children (required) | `React.ReactNode`             | —          |                                                                                                                                                                                                                                         |
+| Prop                | Type                          | Default    | Description                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className           | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| title (required)    | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| subtitle            | `string`                      | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
+| leftSlot            | `React.ReactNode`             | —          | Replaces the Cancel button.                                                                                                                                                                                                                                                                                                                                                       |
+| rightSlot           | `React.ReactNode`             | —          | Replaces the Save button.                                                                                                                                                                                                                                                                                                                                                         |
+| onClose             | `() => void`                  | —          | Draws a Cancel text button that calls this.                                                                                                                                                                                                                                                                                                                                       |
+| closeLabel          | `string`                      | `'Cancel'` |                                                                                                                                                                                                                                                                                                                                                                                   |
+| dirty               | `boolean`                     | `false`    | The form holds input that Cancel would throw away: Cancel asks first. Under expo-router, `FormModalRoute` also asks before a swipe down or Back leaves.                                                                                                                                                                                                                           |
+| onSave              | `() => void \| Promise<void>` | —          | Draws a primary Save button that calls this. A returned promise holds the form as `saving` does until it settles, so a second tap cannot save twice; a rejection leaves the form as it was, to save again. Show why it failed yourself. When it settles with a `FormField` marked `invalid`, the first such field that takes text is focused, so a screen reader reads its error. |
+| saveLabel           | `string`                      | `'Save'`   |                                                                                                                                                                                                                                                                                                                                                                                   |
+| saveDisabled        | `boolean`                     | `false`    | Disable Save, for a form that is not ready to submit.                                                                                                                                                                                                                                                                                                                             |
+| loading             | `boolean`                     | `false`    | Draws a spinner in place of the form, while its data loads.                                                                                                                                                                                                                                                                                                                       |
+| saving              | `boolean`                     | `false`    | Save shows its spinner and is busy; Cancel and scrolling wait.                                                                                                                                                                                                                                                                                                                    |
+| loadingSpinnerColor | `string`                      | —          | The loading spinner's colour, as hex: `ActivityIndicator` takes no OKLCH.                                                                                                                                                                                                                                                                                                         |
+| scrollEnabled       | `boolean`                     | `true`     |                                                                                                                                                                                                                                                                                                                                                                                   |
+| children (required) | `React.ReactNode`             | —          |                                                                                                                                                                                                                                                                                                                                                                                   |
 
 Also accepts the props of `ViewProps`.
 <!-- /api:FormModalScreen -->
@@ -5452,11 +5443,7 @@ import { ErrorState } from '@thewhileloop/whileui';
 />;
 ```
 
-A screen that fails to load should never leave someone with only "Try again": a deleted
-class or an expired invite stays failed however often they retry. Give a full-screen error
-a `secondaryAction` that leaves, as `EmptyState` takes one. An `onRetry` that returns a
-promise keeps "Try again" busy until it settles; a rejection is caught and the button is
-ready again, so say why on the screen.
+Give a full-screen error a `secondaryAction` that leaves.
 
 <!-- api:ErrorState -->
 
@@ -5476,8 +5463,7 @@ Also accepts the props of `ViewProps`.
 
 ### LoadingScreen
 
-`LoadingState` filling the screen on the background colour, for a screen with no data yet.
-The `message` names the spinner for assistive technology and shows under it.
+`LoadingState` filling the screen, for a screen with no data yet.
 
 ```tsx
 import { LoadingScreen } from '@thewhileloop/whileui';
@@ -5677,11 +5663,10 @@ Also accepts the props of `PressableProps`.
 
 ### SectionedList
 
-Rows grouped under a heading wherever the section changes: a month, a day, a letter. With
-every row in one section it draws no heading, which would only repeat what the reader can
-see. Headings are headers, so a screen reader can jump between them. Every item renders,
-so use it for a bounded list such as one page of results; use React Native's virtualised
-`SectionList` for a list that can grow without limit.
+Rows grouped under a heading wherever the section changes, such as a month. With every
+row in one section it draws no heading. Headings are headers. Every item renders, so use
+it for a bounded list such as one page of results, and React Native's `SectionList` for an
+unbounded one.
 
 ```tsx
 import { SectionedList, Pagination } from '@thewhileloop/whileui';
@@ -5713,10 +5698,9 @@ Also accepts the props of `ViewProps`.
 
 ### Pagination
 
-"83 total · Previous · Page 2 of 4 · Next" under a paged list. It draws nothing when there
-is one page, disables Previous and Next at the ends, and announces the new page after a
-press. The buttons are named "Previous page" and "Next page"; change the words with
-`previousLabel` and `nextLabel`.
+"83 total · Previous · Page 2 of 4 · Next" under a paged list. It draws nothing for one
+page and announces the new page after a press. `previousLabel` and `nextLabel` rename the
+buttons ("Previous page", "Next page").
 
 <!-- api:Pagination -->
 
@@ -5776,10 +5760,6 @@ import { CheckoutSummary } from '@thewhileloop/whileui';
   onCheckout={placeOrder}
 />;
 ```
-
-An `onCheckout` that returns a promise holds the button as `loading` does until it
-settles, so a second tap cannot place a second order; a rejection is caught and the button
-is ready again, so show why it failed.
 
 <!-- api:CheckoutSummary -->
 

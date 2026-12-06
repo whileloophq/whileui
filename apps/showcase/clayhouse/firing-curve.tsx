@@ -9,7 +9,6 @@ import Animated, {
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Text, useMotionPolicy, useThemeColors } from '@thewhileloop/whileui';
 import { FIRING_PEAK, FIRING_PLAN } from './data';
-import { mono } from './fonts';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -108,12 +107,12 @@ export function FiringCurve({ temp }: { temp: number }) {
           <Circle cx={x(now)} cy={y(temp)} r={2} fill={colors.background} />
         </Svg>
       ) : null}
-      <Text size="xs" className="absolute right-0 top-0 text-muted-foreground" style={mono}>
+      <Text size="xs" className="absolute right-0 top-0 text-muted-foreground font-mono">
         CONE 10 · {FIRING_PEAK}°
       </Text>
       <View className="absolute inset-x-0 bottom-0 flex-row justify-between">
         {['LIT', '4H', '8H', `${PLAN_HOURS}H`].map((label) => (
-          <Text size="xs" key={label} className="text-muted-foreground" style={mono}>
+          <Text size="xs" key={label} className="text-muted-foreground font-mono">
             {label}
           </Text>
         ))}

@@ -114,21 +114,79 @@ export async function focusWalk(page) {
   const seen = new Set();
   for (let i = 0; i < 80; i++) {
     await page.keyboard.press('Tab');
-    const stop = await page.evaluate(() => {
-      const el = document.activeElement;
+    const stop = await page.evaluate(async () => {
+      const el = /** @type {HTMLElement | null} */ (document.activeElement);
       if (!el || el === document.body) return null;
       const style = getComputedStyle(el);
       if (parseFloat(style.opacity) === 0) return null;
-      const field = ['INPUT', 'TEXTAREA'].includes(el.tagName);
+      const box = el.getBoundingClientRect();
+      const key = `${el.tagName}:${Math.round(box.x)}:${Math.round(box.y + window.scrollY)}`;
+      const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.innerText ?? '')
+        .join(' ');
+      const placeholder = el.getAttribute('placeholder');
+      const name = (
+        el.getAttribute('aria-label') ||
+        labelledBy ||
+        el.innerText ||
+        placeholder ||
+        el.tagName
+      )
+        .trim()
+        .slice(0, 40);
       const ring = /0px 0px 0px [1-9]\d*px/.test(style.boxShadow);
       const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-      const box = el.getBoundingClientRect();
-      return {
-        key: `${el.tagName}:${Math.round(box.x)}:${Math.round(box.y + window.scrollY)}`,
-        // Text fields show focus on their own border (`focusField`), not a ring.
-        indicated: field || ring || outline,
-        name: (el.getAttribute('aria-label') || el.innerText || el.tagName).trim().slice(0, 40),
+      if (!['INPUT', 'TEXTAREA'].includes(el.tagName))
+        return { key, name, indicated: ring || outline };
+      // A text field shows focus on its own border, a wrapper's (`focusField`), the box a
+      // `LabeledField` draws around it, or a cell beside it, as a code input does, not a
+      // ring: it passes when any of those looks different at rest.
+      const ancestors = [];
+      for (let node = el; node && ancestors.length < 6; node = node.parentElement) {
+        ancestors.push(node);
+      }
+      const near = el.parentElement?.parentElement ?? el;
+      const boxes = [...new Set([...ancestors, ...Array.from(near.querySelectorAll('*'))])].slice(
+        0,
+        200
+      );
+      // After a render and any transition on those boxes; never a spinner's endless one.
+      const settled = async () => {
+        await new Promise((resolve) =>
+          window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))
+        );
+        const finite = boxes
+          .flatMap((node) => node.getAnimations())
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+        await Promise.all(finite.map((animation) => animation.finished.catch(() => {})));
       };
+      // What shows: an outline counts only while it is drawn.
+      const look = () =>
+        boxes
+          .map((node) => {
+            const s = getComputedStyle(node);
+            const outline =
+              s.outlineStyle === 'none'
+                ? 'none'
+                : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`;
+            return [
+              s.borderTopColor,
+              s.borderTopWidth,
+              s.boxShadow,
+              outline,
+              s.backgroundColor,
+            ].join(' ');
+          })
+          .join(' | ');
+      await settled();
+      const focused = look();
+      el.blur();
+      await settled();
+      const rest = look();
+      el.focus();
+      await settled();
+      return { key, name, indicated: focused !== rest };
     });
     if (!stop) continue;
     if (seen.has(stop.key)) break;

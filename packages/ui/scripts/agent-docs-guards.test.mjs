@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   findPhantomComponents,
   findStaleSkillNames,
+  findUndocumentedExports,
   findUnnamedIconButtons,
+  importOf,
   prepareForAgents,
   rebaseLinks,
 } from './agent-docs-guards.mjs';
@@ -16,6 +18,28 @@ test('a README component the package does not export is caught', () => {
   ];
   const sources = { packageExports: 'export { Button }', templateExports: 'export { SignInForm }' };
   assert.deepEqual(findPhantomComponents(components, sources), ['Carousel']);
+});
+
+test('an export no doc names fails, and a known one leaves the list once documented', () => {
+  const docs = 'Use `Button` and `seriesPalette`.';
+  const exported = ['Button', 'seriesPalette', 'buttonVariants', 'parseTime', 'Button'];
+  assert.deepEqual(findUndocumentedExports(exported, docs, ['buttonVariants', 'seriesPalette']), {
+    undocumented: ['parseTime'],
+    settled: ['seriesPalette'],
+  });
+});
+
+test('a name imports from the root when the root exports it, else from its subpath', () => {
+  const entries = [
+    { specifier: 'pkg', source: 'export { BottomNav }' },
+    { specifier: 'pkg/charts', source: 'export { LineChart }' },
+    // A subpath that only mentions a root name must not claim it.
+    { specifier: 'pkg/expo-router', source: '// wraps BottomNav\nexport { tabsFromRouter }' },
+  ];
+  assert.equal(importOf('BottomNav', entries), 'pkg');
+  assert.equal(importOf('LineChart', entries), 'pkg/charts');
+  assert.equal(importOf('tabsFromRouter', entries), 'pkg/expo-router');
+  assert.throws(() => importOf('Marquee', entries), /exported by no entry/);
 });
 
 test('a skill naming a prop is checked against the generated API tables', () => {
@@ -80,7 +104,7 @@ test('agent text drops table markers and makes repo links absolute', () => {
 test('the reference in docs/ joins the README with links that resolve from the root', () => {
   const reference = [
     'Back to the [README](../README.md) or [Theming](#theming).',
-    'Templates are in [templates](../apps/showcase/catalog/templates).',
+    'Templates are in [templates](../templates).',
     'See [the looks](catalog-looks.md) and [Uniwind](https://uniwind.dev).',
     '<img src="assets/demo.webp" />',
   ].join('\n');
@@ -88,7 +112,7 @@ test('the reference in docs/ joins the README with links that resolve from the r
     rebaseLinks(reference, 'docs'),
     [
       'Back to the [README](README.md) or [Theming](#theming).',
-      'Templates are in [templates](apps/showcase/catalog/templates).',
+      'Templates are in [templates](templates).',
       'See [the looks](docs/catalog-looks.md) and [Uniwind](https://uniwind.dev).',
       '<img src="./docs/assets/demo.webp" />',
     ].join('\n')

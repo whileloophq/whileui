@@ -12,7 +12,6 @@ import {
 import { FIRING_LOG, type FiringKind } from '../data';
 import { FiringCurve } from '../firing-curve';
 import { FiringSchedule } from '../firing-schedule';
-import { mono } from '../fonts';
 import { useFiring } from '../studio-state';
 import { GUTTER, Reveal, ScreenHeader, SectionHeader, TabScreen } from '../ui';
 
@@ -36,7 +35,7 @@ export function FiringsScreen() {
 
       <Reveal order={0}>
         <View className="mt-6" style={{ paddingHorizontal: GUTTER }}>
-          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest" style={mono}>
+          <Text variant="eyebrow" size="xs" className="uppercase tracking-widest font-mono">
             Tonight · Kiln 2
           </Text>
           <View className="mt-3">
@@ -65,7 +64,7 @@ export function FiringsScreen() {
               <View key={entry.id}>
                 {i > 0 ? <Separator /> : null}
                 <View className="flex-row gap-4 py-4">
-                  <Text size="xs" className="w-20 pt-1 text-muted-foreground" style={mono}>
+                  <Text size="xs" className="w-20 pt-1 text-muted-foreground font-mono">
                     {entry.when.toUpperCase()}
                   </Text>
                   <View className="flex-1">

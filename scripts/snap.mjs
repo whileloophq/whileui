@@ -15,7 +15,7 @@
  * accessible name (button, link, tab, radio, checkbox), falling back to visible text.
  * --ref "screen@width=a.png+b.png" stacks the images, scales them to that width and writes
  * `<screen>-<width>-compare.png`: reference left, build right, cropped to the same height.
- * Start the app first. Without --screen it behaves as before: one --click path, one PNG.
+ * Start the app first. Without --screen it follows one --click path and writes one PNG.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';

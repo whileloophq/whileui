@@ -57,8 +57,8 @@ function TabBarItemComponent({
 
   const showUnderline = variant === 'default' || (variant === 'underline' && isActive);
   const tokenStyle = {
-    // As tall as a small control, which its padding and label already nearly were, so the
-    // slop that reaches the touch minimum can be worked out from the preset.
+    // As tall as a small control, so the slop that reaches the touch minimum follows from
+    // the preset.
     minHeight: visual.controlHeightSm,
     paddingHorizontal: visual.controlPaddingXDefault,
     paddingVertical: visual.controlPaddingYSm,

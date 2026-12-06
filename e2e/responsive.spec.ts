@@ -2,13 +2,10 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase } from './showcase';
 
 /**
- * `docs/architecture.md` > Platform contract promises working layout across the whole width range.
- * Nothing asserted it until a horizontal scrollbar turned up in review and there was no
- * way to tell a real overflow from a device-emulation artifact without measuring.
- *
- * A sideways scrollbar on a phone is a layout bug, not a preference. The one thing that
- * *should* scroll horizontally is the category strip, so the check ignores anything
- * inside a clipping ancestor and looks only at content that escapes the page.
+ * `docs/architecture.md` > Platform contract promises working layout across the whole
+ * width range, and a sideways scrollbar on a phone is a layout bug. The category strip
+ * scrolls horizontally by design, so the check ignores anything inside a clipping ancestor
+ * and looks only at content that escapes the page.
  */
 const WIDTHS = [320, 390];
 const CATEGORIES_UNDER_TEST = ['All Components', 'Controls', 'Layout', 'Chat', 'Lists'];
@@ -64,14 +61,8 @@ for (const width of WIDTHS) {
 }
 
 /**
- * The other end of the same promise.
- *
- * The checks above only ever ran at 320 and 390 px, so they proved content does not
- * overflow a phone and said nothing about what happens on a monitor. A phone-first
- * layout stretched edge to edge at 1512 px passed this suite for as long as it existed
- * — the defect was invisible to the gate, not absent from the product.
- *
- * `Container` is what caps it, so this asserts the cap actually engages.
+ * The other end of the same promise: on a monitor, a phone-first layout must not stretch
+ * edge to edge. `Container` caps it, so this asserts the cap engages.
  */
 test.describe('desktop width', () => {
   test.use({ viewport: { width: 1512, height: 900 } });

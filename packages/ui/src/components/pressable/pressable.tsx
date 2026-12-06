@@ -55,8 +55,7 @@ const WEB_MIN_TARGET = 'web:min-h-6 web:min-w-6';
 
 /**
  * Roles Space must activate. React Native Web presses on Space only for `button` and
- * `menuitem`, so a checkbox, switch, radio or tab answered Enter alone — the reverse of
- * what the WAI-ARIA patterns ask of them.
+ * `menuitem`, while the WAI-ARIA patterns have Space activate these roles too.
  */
 const SPACE_ROLES = new Set([
   'checkbox',
@@ -84,19 +83,6 @@ function disabledOpacity(
   return tokens.disabledOpacity;
 }
 
-/**
- * The base every control renders through.
- *
- * It decides from the handlers whether it is a control at all. With a press handler it
- * is a `button` unless told otherwise, a Tab stop on web, shows a focus ring and is at
- * least 24px there. Without one it is plain content: no role, no feedback, and not a
- * Tab stop — React Native Web otherwise makes every Pressable focusable, which put
- * role-less stops on static rows and cards.
- *
- * State goes through `aria-*` props (`aria-checked`, `aria-selected`, `aria-expanded`).
- * React Native folds them into native accessibility state and React Native Web emits
- * them as written, so one prop serves every target.
- */
 // A pressable that carries state, or a role with its own meaning, is registered by the
 // component that owns that state, as a checkbox, a tab or a disclosure: not as a button.
 const STATE_PROPS = [
@@ -108,6 +94,18 @@ const STATE_PROPS = [
 ] as const;
 const STATEFUL_ROLES = new Set(['checkbox', 'switch', 'radio', 'tab', 'option', 'combobox']);
 
+/**
+ * The base every control renders through.
+ *
+ * It decides from the handlers whether it is a control at all. With a press handler it
+ * is a `button` unless told otherwise, a Tab stop on web, shows a focus ring and is at
+ * least 24px there. Without one it is plain content: no role, no feedback, and not a
+ * Tab stop (React Native Web otherwise makes every Pressable focusable).
+ *
+ * State goes through `aria-*` props (`aria-checked`, `aria-selected`, `aria-expanded`).
+ * React Native folds them into native accessibility state and React Native Web emits
+ * them as written, so one prop serves every target.
+ */
 const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.forwardRef(
   (
     {
@@ -162,11 +160,15 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
     const stateful =
       STATE_PROPS.some((key) => (props as Record<string, unknown>)[key] !== undefined) ||
       STATEFUL_ROLES.has(resolvedRole ?? '');
+    const hiddenFromAccessibility =
+      props['aria-hidden'] === true ||
+      props.accessibilityElementsHidden === true ||
+      props.importantForAccessibility === 'no-hide-descendants';
     // Every press in the library and its apps lands here, so this is where agents reach it.
     useAgentButton({
       kind: resolvedRole === 'link' || resolvedRole === 'menuitem' ? resolvedRole : 'button',
       label: () => agentNameOf(props),
-      onPress: stateful ? undefined : props.onPress,
+      onPress: stateful || hiddenFromAccessibility ? undefined : props.onPress,
       disabled,
       busy: loading,
       confirm: agentConfirm,

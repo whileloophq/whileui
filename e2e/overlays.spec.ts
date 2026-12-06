@@ -2,9 +2,8 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase, waitForAnimations } from './showcase';
 
 /**
- * Overlay behaviour the unit layer cannot reach: real focus, a real `Escape` key, and the
- * accessibility tree a browser actually builds. `07-verification.md` lists these as the
- * browser layer's job precisely because Jest renders a React tree, not a document.
+ * Overlay behaviour Jest cannot reach: real focus, a real `Escape` key, and the
+ * accessibility tree a browser builds.
  */
 test.describe('AlertDialog', () => {
   test.beforeEach(async ({ page }) => {
@@ -17,8 +16,6 @@ test.describe('AlertDialog', () => {
   }) => {
     await page.getByRole('button', { name: 'Delete project', exact: true }).first().click();
 
-    // The title is a heading, and both controls are buttons. Neither was true before
-    // 2026-09-12: the title was plain text and the controls carried no role at all.
     // Scoped to the dialog: card titles on the tab behind it are headings too.
     const dialog = page.locator('[role="alert"]', { hasText: 'Delete Spring launch?' });
     await expect(dialog.getByRole('heading')).toHaveCount(1);
@@ -46,10 +43,9 @@ test.describe('AlertDialog', () => {
   test('leaves nothing hidden from assistive technology behind it', async ({ page }) => {
     await page.getByRole('button', { name: 'Delete project', exact: true }).first().click();
 
-    // The backdrop carries `importantForAccessibility="no"`, and in several overlays the
-    // backdrop *wraps* the panel. If React Native Web ever maps that to `aria-hidden`,
-    // the whole dialog disappears from the accessibility tree and this catches it.
-    // Decorative icons are aria-hidden on purpose, so assert on the dialog's ancestry.
+    // The backdrop carries `importantForAccessibility="no"` and in several overlays wraps
+    // the panel; mapped to `aria-hidden`, it would hide the whole dialog. Decorative icons
+    // are aria-hidden on purpose, so assert on the dialog's ancestry.
     const panel = page.locator('[role="alert"]', { hasText: 'Delete Spring launch?' });
     await expect(panel).toHaveCount(1);
     await expect(page.locator('[aria-hidden="true"]', { has: panel })).toHaveCount(0);
@@ -59,11 +55,10 @@ test.describe('AlertDialog', () => {
 });
 
 /**
- * Overlays nested inside a Sheet. A Select or Popover that portals to the app root lands
- * outside the sheet's `aria-modal` dialog and its focus trap, and one Escape press closed
- * both layers: Radix dismisses on `keydown`, React Native Web's Modal on `keyup`. The host
- * gives nested content a portal target inside the dialog and routes a dismiss request to
- * the topmost nested overlay first. Both tests fail with the host logic disabled.
+ * Overlays nested inside a Sheet. Content portaled to the app root lands outside the sheet's
+ * `aria-modal` dialog and its focus trap, and one Escape would close both layers: Radix
+ * dismisses on `keydown`, React Native Web's Modal on `keyup`. The host gives nested content
+ * a portal target inside the dialog and sends a dismiss to the topmost nested overlay first.
  */
 test.describe('Nested overlays', () => {
   const sheetDescription = 'Choose where to deploy, or remove one.';
@@ -80,9 +75,8 @@ test.describe('Nested overlays', () => {
     page,
   }) => {
     await page.getByRole('combobox', { name: 'Choose a region' }).click();
-    // React Native Web marks the Modal `aria-modal`, which tells assistive technology to
-    // ignore everything outside that dialog. A listbox portaled to the document root is
-    // outside it, so the option must be a descendant of the sheet's own dialog.
+    // Assistive technology ignores everything outside the `aria-modal` Modal, so the option
+    // must be inside the sheet's own dialog.
     const sheet = page.getByRole('dialog').filter({ hasText: sheetDescription });
     await sheet.getByRole('option', { name: 'Europe' }).click();
     await expect(page.getByRole('combobox', { name: 'Europe' })).toBeVisible();
@@ -114,6 +108,11 @@ test.describe('Nested overlays', () => {
     await page.getByRole('button', { name: 'Remove region', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Remove region?' })).toBeVisible();
     await waitForAnimations(page);
+    await expect(page.locator('[aria-modal="true"]')).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: 'Remove region?' })).toHaveAttribute(
+      'aria-modal',
+      'true'
+    );
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name: 'Remove region?' })).toHaveCount(0);
@@ -137,7 +136,6 @@ test.describe('DrawerMenu', () => {
     await expect(footer).toHaveCount(0);
   });
 
-  // The row of the screen showing was only tinted; nothing told a screen reader which it was.
   test('names the row of the screen showing as the current page', async ({ page }) => {
     await openShowcase(page);
     await page.getByRole('button', { name: /Open menu/ }).click();
@@ -150,10 +148,9 @@ test.describe('DrawerMenu', () => {
 });
 
 /**
- * The date, range and time pickers' sheets. The trigger used to remount with the sheet's
- * per-opening session, so the focused field left the page as the sheet opened and React
- * Native Web's focus trap handed focus back to the body on close. And React Native Web's
- * scroll view sends no end-of-drag or momentum event, so a scrolled wheel never selected.
+ * The date, range and time pickers' sheets. The trigger keeps focus as the sheet opens
+ * and closes, and a scrolled wheel selects the row under the band, though React Native
+ * Web's scroll view sends no end-of-drag or momentum event.
  */
 test.describe('Picker sheets', () => {
   test.beforeEach(async ({ page }) => {

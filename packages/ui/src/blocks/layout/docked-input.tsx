@@ -25,8 +25,8 @@ export function DockedInput({
 }: DockedInputProps) {
   const insets = useSafeAreaInsets();
   const visual = useVisualTokens();
-  // Risen with the keyboard, the dock no longer sits over the home indicator, and its inset
-  // left a gap the height of the indicator's zone between the field and the keys.
+  // Above the keyboard the dock is clear of the home indicator, and its inset would leave a
+  // gap between the field and the keys.
   const keyboardUp = useKeyboardHeight() > 0;
 
   const handleLayout = useCallback(

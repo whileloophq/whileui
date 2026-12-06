@@ -12,7 +12,7 @@ Expo SDK at a time; bare React Native is not supported.
 ## See it in action
 
 **The catalog**: every component and block, in seven looks switched at runtime from one
-token contract ([`apps/showcase/catalog`](apps/showcase/catalog)). Light and dark, the
+token contract ([`apps/catalog`](apps/catalog)). Light and dark, the
 controls and sheets, then the Dusk, Mono and Bloom looks, on an iPhone 17 Pro:
 
 https://github.com/user-attachments/assets/6ff88d97-5457-435e-ac0f-1b255b39378f
@@ -47,7 +47,7 @@ npx @thewhileloop/whileui init --brand '#0f766e'
 
 `init` installs WhileUI and its peers at the versions your SDK expects, writes
 `metro.config.js`, sets up `global.css` and generates a light and dark theme around your
-brand colour. It never changes anything already in a file, and it ends by naming what is
+brand colour. It never changes what a file already holds, and ends by naming what is
 left, usually the root component:
 
 ```tsx
@@ -93,6 +93,10 @@ function MyScreen() {
 }
 ```
 
+To keep default-Metro bundles small without experimental tree shaking, import the root from
+`@thewhileloop/whileui/provider` and each component from `@thewhileloop/whileui/components/<name>`
+(for example, `@thewhileloop/whileui/components/button`).
+
 ## Make it yours
 
 A theme is a light and a dark value for every token, and every component reads the same
@@ -133,12 +137,12 @@ Controls and forms, overlays and menus, layout and navigation, keyboard-aware sc
 loading, empty and error states, and product blocks for chat, commerce, lists and media.
 Charts, date pickers, Markdown and expo-router support come from optional subpaths, so an
 app bundles only what it imports. Auth and profile screens are
-[templates](apps/showcase/catalog/templates) you copy rather than import. For a control
+[templates](templates) you copy rather than import. For a control
 drawn your own way, the experimental behaviour hooks handle state, roles, keys and agent
 access.
 
-[docs/components.md](docs/components.md) lists every export, and the
-[reference](docs/reference.md) has props, examples and platform notes.
+[docs/components.md](docs/components.md) indexes every component, block and behaviour
+hook, and the [reference](docs/reference.md) has props, examples and platform notes.
 
 ## Contributing
 

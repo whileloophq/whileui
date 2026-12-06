@@ -45,7 +45,6 @@ describe('CheckoutSummary', () => {
     expect(onCheckout).not.toHaveBeenCalled();
   });
 
-  // `void onCheckout()`: a second tap placed a second order, and a failure went unhandled.
   it('is busy while the checkout it started runs, and can try again after one fails', async () => {
     const checkout = pendingCallback();
     await render(

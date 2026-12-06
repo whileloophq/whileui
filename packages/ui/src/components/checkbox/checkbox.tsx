@@ -64,9 +64,8 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
     const size = Math.max(18, Math.round(visual.controlHeightSm * 0.55));
     const boxRadius = Math.max(6, Math.round(visual.radiusSm * 0.7));
     const tickStroke = Math.max(2, Math.round(size * 0.12));
-    // A labelled row is the pressable, so its slop is worked out from the row's own height,
-    // measured, and only above and below it: slop sized for the box overlapped the rows
-    // beside it in a list.
+    // A labelled row is the pressable, so its slop is worked out from the row's measured
+    // height, and only above and below it, so it never overlaps the rows beside it in a list.
     const [rowHeight, setRowHeight] = useState<number | undefined>(undefined);
 
     return (
@@ -77,8 +76,7 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
         // The ring sits on the pressable, which is what takes keyboard focus.
         style={{ borderRadius: label ? visual.radiusSm : boxRadius }}
         className={label ? 'flex-row items-start gap-3' : 'items-center justify-center'}
-        // Worked out from the box, which is smaller than the minimum on every side; a fixed
-        // 12 left the default 18pt box at 42.
+        // Worked out from the box, so the target reaches the minimum whatever its size.
         hitSlop={label ? touchHitSlop(rowHeight ?? size) : touchHitSlop(size, size)}
         onLayout={
           label
@@ -100,7 +98,7 @@ const Checkbox: ForwardRefComponent<PressableInstance, CheckboxProps> = React.fo
             : undefined
         }
         // The pressable is the control, so names, test IDs and layout handlers belong on it.
-        // Spread on the inner view, a caller's `accessibilityLabel` named nothing on web.
+        // Spread on the inner view, a caller's `accessibilityLabel` would name nothing on web.
         {...props}
       >
         <View

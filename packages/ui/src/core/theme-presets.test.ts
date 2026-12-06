@@ -25,9 +25,7 @@ describe('createThemePreset', () => {
       dark: base,
     });
 
-    // The point of the factory: an author supplies 25 keys and no token is missing.
-    // A theme with a hole renders unstyled at runtime with no build error, which is
-    // exactly the failure this is meant to make unreachable.
+    // A theme with a hole renders unstyled at runtime, with no build error.
     for (const spec of THEME_TOKEN_SPECS) {
       expect(preset.light[spec.key as keyof ThemeColors]).toBeTruthy();
       expect(preset.dark[spec.key as keyof ThemeColors]).toBeTruthy();
@@ -76,8 +74,6 @@ describe('createThemePreset', () => {
       dark: base,
     });
 
-    // Same input palette, different scheme: the derived overlay and state colours
-    // cannot be identical, or `scheme` would be a parameter that does nothing.
     expect(preset.light.overlay).not.toBe(preset.dark.overlay);
   });
 });
@@ -227,6 +223,14 @@ describe('themePresetsToCss', () => {
       expect(body).toContain(`${name}: ${value};`);
     }
     expect(body).toContain(`--radius-md: ${atelier.visual.radiusMd ?? 8}px;`);
+  });
+
+  it('declares the utility variables in @theme, where Tailwind makes classes from them', () => {
+    const theme = themePresetsToCss([soft, atelier]).split('@layer theme')[0]!;
+    for (const name of ['--spacing-control-sm', '--spacing-control', '--spacing-control-lg']) {
+      expect(theme).toContain(`${name}:`);
+    }
+    expect(theme).toContain('--radius-md:');
   });
 
   it('defines the same variables in every theme, as Uniwind requires', () => {

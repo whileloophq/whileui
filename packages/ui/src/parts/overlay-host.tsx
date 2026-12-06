@@ -24,6 +24,7 @@ import { AgentLayerContext, AgentSectionRoot, useAgentControl } from '../lib/age
 import { openAgentLayer } from '../core/agent-registry';
 import { focusedField } from '../lib/keyboard-lift';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
+import { useWebModalRef } from './web-modal-ref';
 
 type PortalContainer = React.ComponentProps<typeof PopoverPrimitive.Portal>['container'];
 
@@ -139,7 +140,8 @@ export function OverlayHost({
     return () => cancelAnimationFrame(frame);
   }, [open, giveFocusBack]);
   const reachable = open && released && !closing;
-  useEffect(() => (reachable ? openAgentLayer(layer) : undefined), [layer, reachable]);
+  // In the commit that opens or closes it, as controls register: see `useAgentControl`.
+  useLayoutEffect(() => (reachable ? openAgentLayer(layer) : undefined), [layer, reachable]);
   // The keyboard leaves with the overlay, not after its exit animation has unmounted the
   // field that held it.
   useEffect(() => {
@@ -220,8 +222,11 @@ export function OverlayHost({
           ? { 'aria-labelledby': labelledBy }
           : undefined;
 
+  const modalRef = useWebModalRef();
+
   return (
     <Modal
+      ref={modalRef}
       visible={open && released}
       transparent
       animationType={animationType}
@@ -280,13 +285,10 @@ function OverlayAgentControl({
 }
 
 /**
- * Holds an overlay back for one frame while it blurs the field focused behind it. The
- * Modal's window takes the keyboard, and a field still focused when it was presented came
- * back after it closed: on iOS with its caret and focus ring but no keyboard, while typing
- * still went into it. Blurring as the Modal mounts was too late, since iOS had already
- * noted the field to give focus back to. Nothing looks focused behind an overlay or after
- * it unless the overlay was asked to `returnFocus`; the field is kept in `behindRef` for that.
- * Returns whether the overlay may show.
+ * Holds an overlay back for one frame while it blurs the field focused behind it. On iOS a
+ * field still focused when the Modal presents comes back after it closes with a caret and
+ * focus ring but no keyboard, and blurring as the Modal mounts is too late. The field is
+ * kept in `behindRef` for `returnFocus`. Returns whether the overlay may show.
  */
 function useReleaseFocusBehind(
   open: boolean,

@@ -12,6 +12,8 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { controlHitSlop, typographyStyle, type TypographyRole } from '../../lib/recipes';
 import { tv } from '../../lib/tv';
 import { usePendingAction } from '../../lib/pending-action';
+import { useReportBottomChrome } from '../../lib/bottom-chrome';
+import { useKeyboardHeight } from '../../lib/keyboard-height';
 import { useKeyboardAvoider, useKeyboardClearance } from '../../lib/keyboard-lift';
 import Animated from 'react-native-reanimated';
 
@@ -162,8 +164,8 @@ export function ChatSuggestions({ suggestions, onSelect, className }: ChatSugges
             accessibilityRole="button"
             accessibilityLabel={`Suggestion: ${text}`}
             className="items-center justify-center rounded-full border-border bg-muted active:bg-state-pressed"
-            // As tall as a small control, which its padding and label already nearly were, so
-            // the slop that reaches the touch minimum can be worked out from the preset.
+            // As tall as a small control, so the slop that reaches the touch minimum follows
+            // from the preset.
             style={{
               minHeight: visual.controlHeightSm,
               borderWidth: visual.borderWidthHairline,
@@ -231,6 +233,11 @@ export function Chat({
     style: clearance,
   } = useKeyboardClearance({ enabled: !avoider, extra: keyboardVerticalOffset });
 
+  const keyboardHeight = useKeyboardHeight();
+  const { ref: chromeRef, onLayout: reportComposer } = useReportBottomChrome(undefined, {
+    composer: true,
+    keyboardHeight,
+  });
   const composer = React.useRef<TextInputInstance>(null);
   const composerRef = useComposedRefs(composer, inputRef);
   const chooseSuggestion = (text: string) => {
@@ -299,17 +306,19 @@ export function Chat({
       {showSuggestions ? (
         <ChatSuggestions suggestions={suggestions} onSelect={chooseSuggestion} className={COLUMN} />
       ) : null}
-      <SmartInput
-        ref={composerRef}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        leftSlot={leftSlot}
-        rightSlot={defaultRightSlot}
-        editable={!loading}
-        safeArea={inputSafeArea}
-        className={COLUMN}
-      />
+      <View ref={chromeRef} onLayout={reportComposer} collapsable={false}>
+        <SmartInput
+          ref={composerRef}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          leftSlot={leftSlot}
+          rightSlot={defaultRightSlot}
+          editable={!loading}
+          safeArea={inputSafeArea}
+          className={COLUMN}
+        />
+      </View>
     </Animated.View>
   );
 }
@@ -331,6 +340,7 @@ function ChatSendButton({
       loading={busy}
       accessibilityLabel="Send message"
       feedback="strong"
+      disabledFeedback="none"
       style={{ height: visual.controlHeightDefault, width: visual.controlHeightDefault }}
       hitSlop={controlHitSlop(visual, 'icon')}
       className={cn(
@@ -338,7 +348,10 @@ function ChatSendButton({
         disabled || busy ? 'bg-muted' : 'bg-primary'
       )}
     >
-      <Text className="text-primary-foreground" style={typographyStyle(visual, 'emphasis')}>
+      <Text
+        className={disabled || busy ? 'text-muted-foreground' : 'text-primary-foreground'}
+        style={typographyStyle(visual, 'emphasis')}
+      >
         ↑
       </Text>
     </Pressable>

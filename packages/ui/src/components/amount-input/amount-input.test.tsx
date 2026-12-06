@@ -54,14 +54,15 @@ describe('AmountInput', () => {
       runAgent([{ label: 'Amount in EUR', action: 'set', args: [amount] }]);
     expect((await set('-2.40')).ok).toBe(true);
     expect(state()).toMatchObject({ value: '-2.40', minor: -240 });
+    // The amount it holds, with spaces around it: a no-op.
+    expect((await set(' -2.40 ')).results[0]).toMatchObject({ ok: true, unchanged: true });
     expect((await set('2.405')).results[0]).toMatchObject({
       ok: false,
       error: '"Amount in EUR" takes an amount in EUR with at most 2 decimals.',
     });
   });
 
-  // A payment row's amount is one field among others, not the figure a screen leads with:
-  // apps drew it with a bare Input and lost the currency's decimals.
+  // A payment row's amount is one field among others, not the figure a screen leads with.
   it('draws a field-sized amount in the field shell, with the same rules', async () => {
     await render(<Amount size="field" />);
     const input = field();

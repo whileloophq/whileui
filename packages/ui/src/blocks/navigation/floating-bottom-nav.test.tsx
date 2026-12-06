@@ -1,9 +1,10 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '../../test/render';
 import { Text } from '../../components/text';
 import { FloatingBottomNav } from './floating-bottom-nav';
 import { BottomNav } from './bottom-nav';
 import { TabBar } from './tab-bar';
+import { SideNav } from './side-nav';
 import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 
 describe('FloatingBottomNav', () => {
@@ -22,6 +23,57 @@ describe('FloatingBottomNav', () => {
     expect(screen.getByRole('tab', { name: 'Home', selected: true })).toBeOnTheScreen();
     expect(screen.getByRole('tab', { name: 'Search', selected: false })).toBeOnTheScreen();
   });
+});
+
+describe('the navigation landmark', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const items = [
+    { key: 'home', label: 'Home', icon: <Text>H</Text> },
+    { key: 'search', label: 'Search', icon: <Text>S</Text> },
+  ];
+  const named = { 'aria-label': 'Studio', value: 'home', onValueChange: jest.fn(), items };
+  const bars = {
+    BottomNav: <BottomNav {...named} />,
+    'BottomNav with an action': (
+      <BottomNav {...named} action={{ label: 'New', icon: <Text>+</Text>, onPress: jest.fn() }} />
+    ),
+    FloatingBottomNav: <FloatingBottomNav {...named} />,
+    SideNav: <SideNav {...named} />,
+  };
+  type Node = { props: Record<string, unknown>; children: (Node | string)[] | null };
+  /** Each role with its name, from the root down to the first tab group, skipping views with none. */
+  function rolesAbove(node: unknown): string[] {
+    for (const child of (Array.isArray(node) ? node : node ? [node] : []) as Node[]) {
+      const role = (child.props.role ?? child.props.accessibilityRole) as string | undefined;
+      const named = role && `${role} ${String(child.props['aria-label'])}`;
+      if (role === TAB_GROUP_ROLE) return [named as string];
+      const below = rolesAbove((child.children ?? []).filter((c) => typeof c !== 'string'));
+      if (below.length > 0) return named ? [named, ...below] : below;
+    }
+    return [];
+  }
+
+  it.each(Object.entries(bars))(
+    'wraps %s’s tabs in a navigation landmark of the same name on the web',
+    async (_, bar) => {
+      jest.replaceProperty(Platform, 'OS', 'web');
+      await render(bar);
+      expect(rolesAbove(screen.toJSON())).toEqual([
+        'navigation Studio',
+        `${TAB_GROUP_ROLE} Studio`,
+      ]);
+    }
+  );
+
+  it.each(Object.entries(bars))(
+    'names only %s’s tabs on a device, which has no landmarks',
+    async (_, bar) => {
+      await render(bar);
+      expect(rolesAbove(screen.toJSON())).toEqual([`${TAB_GROUP_ROLE} Studio`]);
+      // A named view around the tabs would be read on its own on Android.
+      expect(screen.getAllByLabelText('Studio')).toHaveLength(1);
+    }
+  );
 });
 
 describe('navigation bar icons', () => {
@@ -116,8 +168,8 @@ describe('BottomNav safe area', () => {
     return StyleSheet.flatten(screen.getByTestId('bar').props.style).paddingBottom;
   };
 
-  // The item's own padding stacked on the whole inset left a gap under the labels that
-  // read as a bar cut short. The inset's strip is the space under them instead.
+  // The item's own padding is not added to the whole inset, which would leave a gap under
+  // the labels.
   it('lets the home indicator stand for the space under the labels', async () => {
     expect(await bottom(true)).toBe(34 - 8);
   });
@@ -127,7 +179,7 @@ describe('BottomNav safe area', () => {
   });
 });
 
-// A floating `+` covered the rows under it; the action now has its own place in the bar.
+// The action has its own place in the bar, so it covers none of the rows under it.
 describe('BottomNav action', () => {
   const items = ['Home', 'Friends', 'Groups', 'You'].map((label) => ({
     key: label.toLowerCase(),

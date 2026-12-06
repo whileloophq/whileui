@@ -2,7 +2,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { Separator, Text, cn } from '@thewhileloop/whileui';
 import { FIRING_STAGES } from './data';
-import { mono } from './fonts';
 import { formatTemp } from './use-live-firing';
 
 /** The stages as a ruled list: past stages fade, the current one is marked in the margin. */
@@ -42,8 +41,7 @@ export function FiringSchedule({ stageIndex }: { stageIndex: number }) {
               </View>
               <Text
                 size="xs"
-                className={cn('', current ? 'text-primary' : 'text-muted-foreground')}
-                style={mono}
+                className={cn('font-mono', current ? 'text-primary' : 'text-muted-foreground')}
               >
                 {stage.from === 0 ? 'START' : formatTemp(stage.from)}
               </Text>

@@ -4,8 +4,8 @@ import { openCategory, openShowcase } from './showcase';
 /**
  * A stack of toasts in a desktop corner, which only a browser lays out. Jest renders no
  * layout and mocks Reanimated's layout animations, so it cannot see a toast that stops
- * following its stack; that happened on the web when a custom entering keyframe ended and
- * Reanimated pinned the toast where it stood.
+ * following its stack, as one does on the web when Reanimated pins it where a custom
+ * entering keyframe ended.
  */
 
 const GAP = 8;
@@ -89,8 +89,7 @@ test.describe('Toast stack', () => {
 
     await page.mouse.move(10, 10);
     const reclosed = await settledBoxes(toasts);
-    // Back where it started, and on the screen: a pinned toast stayed where the open stack
-    // had put it, below the window once the stack shrank.
+    // Back where it started, not left where the open stack put it, below the window.
     expect(reclosed).toEqual(closed);
     for (const box of reclosed) expect(box.bottom).toBeLessThanOrEqual(height);
   });

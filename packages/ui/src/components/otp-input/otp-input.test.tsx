@@ -19,7 +19,7 @@ describe('OTPInput', () => {
   });
 
   // Below 0.01 alpha an iOS view takes no touches, and iOS and Android both leave it out
-  // of the accessibility tree: the cells did nothing and screen readers missed the field.
+  // of the accessibility tree.
   it('keeps the hidden field touchable and reachable', async () => {
     const { StyleSheet } = jest.requireActual('react-native');
     await render(<OTPInput />);
@@ -112,7 +112,6 @@ describe('OTPInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('');
   });
 
-  // `void onComplete(code)`: a code the server refused went unhandled.
   it('takes a rejected code and stays editable for the next one', async () => {
     const onComplete = jest.fn(() => Promise.reject(new Error('That code has expired.')));
     const user = userEvent.setup();

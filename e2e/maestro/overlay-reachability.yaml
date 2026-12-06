@@ -3,13 +3,13 @@ name: Every overlay family reaches its own controls
 ---
 # The iOS half of the control contract. An accessible container on iOS is one element
 # and its descendants vanish from VoiceOver, so each overlay below is opened and the
-# controls inside it asserted as elements of their own. Phase 2C rebuilt every backdrop
-# and panel (`parts/overlay-backdrop`) and merged the three menus (`parts/menu-sheet`); only
-# this layer can see whether that kept them reachable. `alert-dialog.yaml`,
-# `nested-overlays.yaml` and `drawer-lifecycle.yaml` cover the other families.
+# controls inside it asserted as elements of their own. Every backdrop and panel shares
+# `parts/overlay-backdrop`, and the three menus share `parts/menu-sheet`; only this layer
+# can see whether they stay reachable. `alert-dialog.yaml`, `nested-overlays.yaml` and
+# `drawer-lifecycle.yaml` cover the other families.
 #
-# It also proves on a device that choosing a menu item closes the menu, which every
-# menu failed to do while an item spread its props over its own closing handler.
+# It also holds on a device that choosing a menu item closes the menu; an item that
+# spreads its props over its own closing handler does not.
 
 - launchApp:
     clearState: true
@@ -56,12 +56,13 @@ name: Every overlay family reaches its own controls
 - assertNotVisible: 'Cancel order'
 
 # DropdownMenu: items reachable; choosing one closes the menu. The selector is the whole
-# label: Maestro matches case-insensitively, and `.*Menu$` also hit the "Open menu" button.
+# label: Maestro matches case-insensitively, so `.*Menu$` would match "Open menu" too.
 - scrollUntilVisible:
     element:
       text: 'Workspace'
     direction: DOWN
-    centerElement: true
+    # Not centred, as above: centring overshoots and leaves the trigger under the sticky
+    # header, which then takes the tap.
 - tapOn: 'Workspace'
 - assertVisible: 'Acme Studio'
 - assertVisible: 'Members'

@@ -22,9 +22,9 @@ tangle and cost, not by its call count.
 
 - Is any docblock longer than three lines? Does it explain _why_, or narrate _what_?
 - Is an `AGENTS.md` rule repeated as a comment at a call site?
-- Is any `@deprecated` alias, adapter or re-export kept so callers need not change? The
-  rule is delete and replace: pre-stable, a superseded API is removed, with a major bump
-  and the call-site fix in the changeset.
+- Is any `@deprecated` alias, adapter or re-export kept so callers need not change? In an
+  approved major, delete and replace with the call-site fix in the release note; otherwise
+  keep changes backwards-compatible.
 - Is there a fallback (`?? default`, `if (!x) return`) for a case a typed caller cannot
   produce?
 - Is a new component or prop added because it "might be useful", with no screen pulling

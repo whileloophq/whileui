@@ -16,8 +16,8 @@ describe('CardTitle', () => {
   });
 });
 
-// A pressed row at a card's edge painted square corners over the rounded card, and
-// clipping the card itself dropped its shadow on iOS.
+// A pressed row at the edge keeps the card's rounded corners. The clip is a view inside
+// the card, because clipping the card itself drops its shadow on iOS.
 describe('Card flush', () => {
   it('clips its rows to its corners inside, and keeps its shadow on the card', async () => {
     await render(

@@ -6,10 +6,9 @@ import { PullToRefreshScrollView } from './pull-to-refresh-scroll-view';
 import { SheetContent } from './sheet';
 
 /**
- * Whether the keyboard is avoided is decided natively: the iOS scroll view measures
- * itself in window coordinates when the keyboard frame changes. That is the only
- * measurement that sees where a native sheet sits, and it is a device question. What a
- * test can hold is that every form scroll root asks for it.
+ * The iOS scroll view avoids the keyboard natively, measuring itself in window coordinates
+ * when the keyboard frame changes, which only a device shows. A test holds that every form
+ * scroll root asks for it.
  */
 describe('keyboard insets on form scroll roots', () => {
   it('KeyboardAwareScrollView asks the native scroll view to clear the keyboard', async () => {

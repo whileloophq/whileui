@@ -1,0 +1,4 @@
+# Run after the native agent test sends the draft. Maestro only reads the visible reply.
+appId: dev.whileloop.showcase
+---
+- assertVisible: 'Which recipe\? Pick one from your saved list.*'

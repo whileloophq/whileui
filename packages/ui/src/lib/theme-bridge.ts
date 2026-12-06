@@ -185,9 +185,9 @@ export function useThemeBridge({
       return;
     }
 
-    // `loadThemeMode` is the consumer's storage. If it rejects — a corrupt store, a
-    // keychain prompt the user dismissed — the app must still render in the initial
-    // mode rather than remaining in the hydrating phase forever.
+    // `loadThemeMode` is the app's storage. If it rejects, as a corrupt store or a
+    // dismissed keychain prompt does, the app renders in the initial mode rather than
+    // staying in the hydrating phase.
     void (async () => {
       let next: ThemeMode;
       try {

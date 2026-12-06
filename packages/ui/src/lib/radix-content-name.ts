@@ -17,13 +17,12 @@ export interface RadixContentName {
 
 /**
  * Web only: names the element Radix draws around an overlay's content, the `role="dialog"`
- * of a Popover or the `role="listbox"` of a Select. `@rn-primitives` hands Radix a fixed
- * allowlist of props that has no `aria-*`, and renders the caller's view one level inside
- * the element that carries the role, so a screen reader announced only "dialog" or
- * "listbox". Returns a ref for that inner view: when it mounts inside the role element,
- * the name goes on that element. React never sets these attributes on it, so it never
- * clears them. Reaching the element this way keeps the primitive's root, and its context,
- * as the one that owns the overlay.
+ * of a Popover or the `role="listbox"` of a Select. `@rn-primitives` passes Radix no
+ * `aria-*` props and renders the caller's view one level inside the role element, which a
+ * screen reader would announce as a bare "dialog" or "listbox". Returns a ref for that
+ * inner view; when it mounts, the name goes on its parent. React never sets these
+ * attributes there, so it never clears them, and the primitive's root keeps owning the
+ * overlay.
  */
 export function useRadixContentName(
   role: 'dialog' | 'listbox',

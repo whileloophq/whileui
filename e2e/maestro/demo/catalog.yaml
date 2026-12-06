@@ -6,7 +6,7 @@ name: README clip — controls in use, then the same screen in three more looks
 #   node scripts/demo/record-ios.mjs e2e/maestro/demo/catalog.yaml docs/assets/catalog
 # Pauses are for the viewer: each result stays on screen long enough to read.
 - stopApp
-# The argument has the app draw each touch (apps/showcase/modules/touch-overlay).
+# The argument has the app draw each touch (apps/modules/touch-overlay).
 - launchApp:
     arguments:
       ShowTouches: 'YES'

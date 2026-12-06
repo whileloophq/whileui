@@ -67,6 +67,12 @@ describe('Carousel', () => {
     ).toMatchObject({ ok: false, error: '"Featured classes" takes an index from 0 to 2.' });
     await runAgent([{ label: 'Featured classes', action: 'go', args: [1] }]);
     expect(onIndexChange).toHaveBeenLastCalledWith(1);
+    // The slide showing: a no-op, said at once.
+    onIndexChange.mockClear();
+    expect(
+      (await runAgent([{ label: 'Featured classes', action: 'go', args: [1] }])).results[0]
+    ).toMatchObject({ ok: true, unchanged: true, state: { index: 1 } });
+    expect(onIndexChange).not.toHaveBeenCalled();
   });
 
   it('draws the slides beside the current one, and keeps each it has drawn', async () => {

@@ -83,7 +83,6 @@ describe('SmartImage', () => {
     expect(skeletonIn(result)).toHaveLength(1);
   });
 
-  // Once a load had failed over to the fallback, it stayed there for every later source.
   it('shows a new source after an earlier one fell back', async () => {
     const result = await render(
       <SmartImage source={{ uri: 'broken.png' }} fallbackSource={{ uri: 'fallback.png' }} alt="" />
@@ -106,7 +105,8 @@ describe('SmartImage', () => {
   });
 });
 
-// Uniwind applies inline style after `className`, so the token radius beat a caller's class.
+// Uniwind applies inline style after `className`, so a token radius set inline would
+// beat a caller's class.
 describe('SmartImage class overrides', () => {
   it("lets a caller's radius class beat the token radius", async () => {
     await render(<SmartImage testID="themed" source={{ uri: 'a.png' }} alt="Bowl" />);

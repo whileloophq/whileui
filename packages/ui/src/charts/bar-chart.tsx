@@ -58,7 +58,8 @@ function Bar({
 
 /**
  * Amounts side by side, from a zero baseline: bars that grow once as the chart appears,
- * up for a value above zero and down for one below, one of them highlighted. One image to a screen reader, named by a summary.
+ * up for a value above zero and down for one below, one of them highlighted. One image to
+ * a screen reader, named by a summary.
  */
 export function BarChart({
   data,

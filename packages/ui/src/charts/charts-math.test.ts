@@ -66,7 +66,6 @@ describe('chart scales', () => {
 });
 
 describe('bars', () => {
-  // A negative value stretched the scale below zero and drew no bar at all.
   it('hang a negative value below the baseline, as far as its size', () => {
     const y = linearScale(extentOf([30, -10], true), [100, 0]);
     const baseline = y(0);
@@ -79,8 +78,6 @@ describe('bars', () => {
 });
 
 describe('donut arcs', () => {
-  // A part of zero or less was drawn as a one-point tick, and with every part at zero the
-  // ticks stacked at twelve o'clock while the label said there was no data.
   it('draws nothing for a part of zero or less', () => {
     const arcs = donutArcs([0, 50, -20, 50], 600, 20, 4);
     expect(arcs[0]!.length).toBe(0);
@@ -131,7 +128,6 @@ describe('chart summaries', () => {
     ).toBe('Donut chart, 2 parts totalling 2,000: Rent 1,500, 75%; Food 500, 25%.');
   });
 
-  // A negative part was read aloud with a negative share.
   it('reads only the parts that are drawn', () => {
     expect(
       partsSummary([

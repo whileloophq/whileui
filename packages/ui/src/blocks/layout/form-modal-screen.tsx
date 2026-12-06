@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ViewProps } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button, ButtonText } from '../../components/button';
@@ -10,6 +10,11 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { useOverlayDescription, useOverlayTitleId } from '../../parts/overlay-host';
 import { ConfirmActionSheet } from './confirm-action-sheet';
 import { usePendingAction } from '../../lib/pending-action';
+import {
+  FormFieldsContext,
+  focusFirstInvalid,
+  type FormFields,
+} from '../../components/form-field/form-field';
 
 export interface FormModalScreenProps extends Omit<ViewProps, 'className'> {
   className?: string;
@@ -32,7 +37,9 @@ export interface FormModalScreenProps extends Omit<ViewProps, 'className'> {
   /**
    * Draws a primary Save button that calls this. A returned promise holds the form as
    * `saving` does until it settles, so a second tap cannot save twice; a rejection leaves
-   * the form as it was, to save again. Show why it failed yourself.
+   * the form as it was, to save again. Show why it failed yourself. When it settles with a
+   * `FormField` marked `invalid`, the first such field that takes text is focused, so a
+   * screen reader reads its error.
    */
   onSave?: () => void | Promise<void>;
   /** @default 'Save' */
@@ -78,10 +85,32 @@ function FormModalScreen({
   // A save the screen runs itself counts as the caller's `saving`.
   const { pending, run } = usePendingAction();
   const busy = saving || pending !== null;
+  const [fields] = useState<FormFields>(() => new Set());
+  // Counts saves that settled; each one checks the fields once it has rendered.
+  const [saved, setSaved] = useState(0);
+  useEffect(() => {
+    if (saved > 0) focusFirstInvalid(fields);
+  }, [saved, fields]);
+  const save = onSave
+    ? () => {
+        const settled = () => setSaved((count) => count + 1);
+        let result: void | Promise<void>;
+        try {
+          result = onSave();
+        } catch (caught) {
+          settled();
+          throw caught;
+        }
+        if (!(result instanceof Promise)) {
+          settled();
+          return;
+        }
+        return result.finally(settled);
+      }
+    : undefined;
 
-  // `className` is silently dropped on react-native-safe-area-context's `SafeAreaView`:
-  // it is a native view, and Uniwind only wraps React Native's own components. The
-  // background — and any `className` a caller passes — has to go on a child.
+  // react-native-safe-area-context's `SafeAreaView` drops `className`: Uniwind wraps only
+  // React Native's own components. The background and a caller's `className` go on a child.
   const content = loading ? (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <View style={styles.fill} className="bg-background items-center justify-center">
@@ -92,8 +121,8 @@ function FormModalScreen({
     <SafeAreaView style={styles.fill} edges={['top']}>
       <View style={styles.fill} className={cn('bg-background', className)} {...props}>
         {/* Each side takes the width its button needs and never shrinks; the title takes
-            the rest and truncates. A fixed 48px slot let a Save button spill into the
-            title, and equal flexible sides let a long title push over both buttons. */}
+            the rest and truncates, so neither a wide button nor a long title overlaps the
+            other. */}
         <View className="flex-row items-center gap-2 px-4 py-3 border-b border-border">
           <View className="shrink-0 items-start">
             {leftSlot ??
@@ -130,7 +159,7 @@ function FormModalScreen({
               (onSave ? (
                 <Button
                   size="sm"
-                  onPress={() => run('save', onSave)}
+                  onPress={() => run('save', save)}
                   disabled={saveDisabled || busy}
                   loading={busy}
                 >
@@ -140,7 +169,7 @@ function FormModalScreen({
           </View>
         </View>
 
-        {/* Busy shows on Save alone: a strip under the header moved the form down. */}
+        {/* Busy shows on Save alone, so the form does not move down. */}
         <KeyboardAwareScrollView
           className="bg-transparent"
           contentContainerStyle={{
@@ -149,7 +178,7 @@ function FormModalScreen({
           }}
           scrollEnabled={!busy && scrollEnabled}
         >
-          {children}
+          <FormFieldsContext.Provider value={fields}>{children}</FormFieldsContext.Provider>
         </KeyboardAwareScrollView>
         {onClose ? (
           <DiscardChangesSheet open={asking} onOpenChange={setAsking} onDiscard={onClose} />

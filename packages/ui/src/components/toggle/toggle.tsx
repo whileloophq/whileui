@@ -3,6 +3,7 @@ import { type TextProps, type ViewStyle } from 'react-native';
 import { Text } from '../text';
 import { agentNameOf } from '../../lib/agent-control';
 import { useToggle } from '../../behavior/toggle';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
@@ -31,7 +32,7 @@ const toggleVariants = tv({
   base: 'inline-flex items-center justify-center active:bg-state-pressed',
   variants: {
     variant: {
-      // A resting fill, as ToggleGroup items have: bare text did not read as a control.
+      // A resting fill, as ToggleGroup items have, so the toggle reads as a control.
       default: 'bg-muted',
       outline: 'border border-input bg-transparent',
     },
@@ -55,8 +56,7 @@ const toggleVariants = tv({
 
 const TOGGLE_TEXT_ROLE: Record<string, TypographyRole> = {
   default: 'label',
-  // Label size: a small control is shorter, not harder to read. Caption text (11px in
-  // most presets) made the action look like a footnote.
+  // Label size: a small control is shorter, not harder to read.
   sm: 'label',
   lg: 'body',
   icon: 'label',
@@ -67,7 +67,7 @@ const toggleTextVariants = tv({
   variants: {
     pressed: {
       true: 'text-accent-foreground',
-      // Full strength: the fill or border already says "off"; dim text on top said "disabled".
+      // Full strength: the fill or border already says "off", and dim text reads as disabled.
       false: 'text-foreground',
     },
     size: {
@@ -93,8 +93,8 @@ export interface ToggleContentState {
 
 /**
  * A toggle's content. Pass a function to colour an icon with the toggle: an icon font takes
- * a colour value, not a class, so an icon with a fixed colour stayed dark on the accent
- * fill while `ToggleText` beside it turned light. A plain element is drawn as given.
+ * a colour value, not a class, so this is how it follows `ToggleText` onto the accent fill.
+ * A plain element is drawn as given.
  *
  * @example {({ color }) => <Feather name="bold" size={16} color={color} />}
  */
@@ -123,7 +123,8 @@ export function toggleTokenStyle(
 }
 
 export function renderToggleContent(content: ToggleContent, state: ToggleContentState) {
-  return typeof content === 'function' ? content(state) : content;
+  const drawn = typeof content === 'function' ? content(state) : content;
+  return plainTextChildren(drawn) !== undefined ? <ToggleText>{drawn}</ToggleText> : drawn;
 }
 
 export interface ToggleProps extends Omit<PressableProps, 'children'> {

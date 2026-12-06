@@ -14,6 +14,8 @@ interface PackageJson {
 export interface AppSnapshot {
   packageJson: PackageJson | null;
   files: Record<string, string>;
+  /** The version of each dependency installed in the app's own node_modules. */
+  installed?: Record<string, string>;
 }
 
 const METRO_FILES = ['metro.config.js', 'metro.config.cjs', 'metro.config.mjs', 'metro.config.ts'];
@@ -63,7 +65,15 @@ export function readApp(root: string): AppSnapshot {
   };
   walk(root);
 
-  return { packageJson: manifest ? (JSON.parse(manifest) as PackageJson) : null, files };
+  const packageJson = manifest ? (JSON.parse(manifest) as PackageJson) : null;
+  const installed: Record<string, string> = {};
+  const names = Object.keys({ ...packageJson?.dependencies, ...packageJson?.devDependencies });
+  for (const name of names) {
+    const text = read(join('node_modules', name, 'package.json'));
+    const version = text && (JSON.parse(text) as { version?: string }).version;
+    if (version) installed[name] = version;
+  }
+  return { packageJson, files, installed };
 }
 
 export function packageRange(app: AppSnapshot, name: string): string | undefined {

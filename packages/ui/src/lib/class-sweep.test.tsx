@@ -31,9 +31,9 @@ import { Surface } from '../components/surface/surface';
 
 /**
  * Every part a caller can put a class on, where the part also sets the same property
- * inline from the theme. Uniwind applies inline style after `className`, so the class lost
- * with no error: `text-2xl` on a dialog title, `p-6` on a Surface, `text-lg` on a field.
- * A class set on the part must win for the property it sets.
+ * inline from the theme. Uniwind applies inline style after `className`, so a class set on
+ * the part, such as `text-2xl` on a dialog title or `p-6` on a Surface, must still win for
+ * the property it sets.
  */
 const SIZE = 'text-[31px]';
 const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
@@ -149,8 +149,7 @@ describe("a caller's class beats the theme's inline value", () => {
     expect(style.paddingVertical).toBeUndefined();
   });
 
-  // These containers set their radius, height or padding inline with no override step,
-  // so `rounded-full` on a Badge or `p-0` on an Alert did nothing.
+  // These containers set their radius, height or padding inline from the theme.
   it("on the containers' radius, height and padding", async () => {
     await render(
       <>

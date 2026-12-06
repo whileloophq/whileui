@@ -25,3 +25,29 @@ export function textOfNode(node: React.ReactNode, separator = ' '): string {
   }
   return '';
 }
+
+function readPlainText(node: React.ReactNode): { found: boolean; text: string } | null {
+  if (node == null || typeof node === 'boolean') return { found: false, text: '' };
+  if (typeof node === 'string' || typeof node === 'number' || typeof node === 'bigint') {
+    return { found: true, text: String(node) };
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.type === React.Fragment) {
+    return readPlainText(node.props.children);
+  }
+  if (!Array.isArray(node)) return null;
+  let found = false;
+  let text = '';
+  for (const child of node) {
+    const part = readPlainText(child);
+    if (!part) return null;
+    if (part.found) found = true;
+    text += part.text;
+  }
+  return { found, text };
+}
+
+/** Read a JSX text label without flattening custom elements. */
+export function plainTextChildren(node: React.ReactNode): string | undefined {
+  const result = readPlainText(node);
+  return result?.found ? result.text : undefined;
+}

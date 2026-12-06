@@ -12,7 +12,7 @@ interface OverlayPresenceOptions {
 /**
  * Keeps an overlay mounted through its exit animation. `progress` runs 0 → 1 on open and
  * back to 0 on close; `mounted` drops when the exit animation reports it finished, not on
- * a timer beside it, which a busy JS thread let fire early or late. Only the latest
+ * a timer, which a busy JS thread can fire early or late. Only the latest
  * animation may unmount it, so an exit that an opening interrupted never does. Reduced
  * motion and the disabled test policy collapse both durations to zero.
  */

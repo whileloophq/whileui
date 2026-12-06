@@ -22,10 +22,9 @@ import { StoreProvider } from '../src/store';
 // The native splash stays up until the fonts are in, so the first frame is the trip.
 void SplashScreen.preventAutoHideAsync();
 
-// Lets an agent read and operate this app in development, through
-// `@thewhileloop/whileui/agent`; `bun run agent` reaches it on a phone.
 // The assistant books on screen through the same controls an outside agent reaches, in every
-// build, so they register before the first render. The dev bridge adds outside agents.
+// build, so they register before the first render. In development the bridge
+// (`@thewhileloop/whileui/agent`) lets an outside agent in; `bun run agent` reaches it on a phone.
 enableAgentControls();
 if (__DEV__) installAgentBridge();
 // Meridian has one look, paper: lock it so a system setting cannot flip the overlays.

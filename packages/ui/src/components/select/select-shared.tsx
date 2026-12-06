@@ -12,10 +12,8 @@ import { typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { useVisualTokens } from '../../lib/visual-tokens';
 
-// What every Select file shares: the prop contracts, the small parts that render the same
-// on every platform, the trigger's id, and the context the list uses to tell a sheet row
-// from a popover row. The trigger, the content and the item have a native and a web
-// implementation beside this file.
+// What every Select file shares. The trigger, the content and the item each have a native
+// and a web implementation beside this file.
 
 /** A list longer than this offers search in the sheet without being asked. */
 export const SEARCH_THRESHOLD = 12;
@@ -155,7 +153,6 @@ export function useTurn(open: boolean) {
   return useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 180}deg` }] }));
 }
 
-/** Where the options are drawn: a sheet on a phone, a popover on a tablet or the web. */
 /**
  * The trigger as an agent sees it: a `select` whose `press` opens the list, reporting the
  * current choice where the platform's context knows it (Radix keeps it on the web).
@@ -213,6 +210,7 @@ export function useAgentSelectOption({ value, label, disabled }: SelectItemProps
   });
 }
 
+/** Where the options are drawn: a sheet on a phone, a popover on a tablet or the web. */
 export const SelectPresentationContext = React.createContext<'sheet' | 'popover'>('popover');
 
 export function SelectItemIcon({ className, children }: SelectItemIconProps) {

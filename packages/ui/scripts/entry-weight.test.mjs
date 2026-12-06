@@ -76,6 +76,17 @@ test('the optional entries reach what they are for', () => {
   assert.ok(packagesReachedFrom('expo-router.tsx').has('expo-router'));
 });
 
+// An app importing components one path at a time takes the root from `./provider`; through
+// the `blocks/layout` barrel it would bundle every layout block as well.
+test('the provider entry reaches no other block, and no component but what a toast draws', () => {
+  const extra = [...reach('provider.ts').files]
+    .map((file) => file.slice(SRC.length + 1))
+    .filter((file) => /^(blocks|components)\//.test(file))
+    .filter((file) => !/^blocks\/layout\/whileui-provider\./.test(file))
+    .filter((file) => !/^components\/(toast|text|pressable)\//.test(file));
+  assert.deepEqual(extra, []);
+});
+
 // `docs/architecture.md` > The core entry: the core needs no renderer. Lint holds each file's own
 // imports; this holds what they reach, as Metro resolves it, `.web` files included, and
 // still holds when a line disables the lint rule.

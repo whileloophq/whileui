@@ -36,9 +36,7 @@ type SkeletonVariant = 'pulse' | 'shimmer';
 
 /**
  * One clock per variant for every skeleton on screen, started by the first to mount and
- * stopped by the last to unmount. A loading page holds dozens of skeletons; each running
- * its own endless animation kept the UI thread busy for one pulse, and they drifted out of
- * step.
+ * stopped by the last to unmount, so dozens of skeletons cost one animation and stay in step.
  */
 const CLOCKS: Record<
   SkeletonVariant,
@@ -74,10 +72,8 @@ function useSkeletonClock(variant: SkeletonVariant, animate: boolean) {
 const SkeletonGroupContext = createContext(false);
 
 /**
- * Pulses a whole placeholder as one view, and the skeletons inside it hold still. Each
- * skeleton animating on its own cost the UI thread one style update per skeleton per
- * frame: a loading page of thirty kept an idle iPhone simulator above 60% CPU. Internal,
- * for the skeleton blocks.
+ * Pulses a whole placeholder as one view while the skeletons inside it hold still: one
+ * style update per frame, not one per skeleton. Internal, for the skeleton blocks.
  */
 export function SkeletonGroup({
   className,

@@ -29,10 +29,10 @@ describe('Progress', () => {
     for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) {
       const { unmount } = await render(<Progress value={value} />);
       expect(parts().indicator.style.width).toBe('0%');
-      expect(screen.getByLabelText('Progress').props.accessibilityValue).toEqual({
-        min: 0,
-        max: 100,
-        now: 0,
+      expect(screen.getByLabelText('Progress').props).toMatchObject({
+        'aria-valuemin': 0,
+        'aria-valuemax': 100,
+        'aria-valuenow': 0,
       });
       await unmount();
     }

@@ -24,7 +24,14 @@ export function importTheme(themeFile: string): string {
   return `@import './${themeFile}';`;
 }
 
+export const CSS_DECLARATION = `// Metro resolves CSS imports through Uniwind; TypeScript needs the module to exist.
+declare module '*.css';
+`;
+
 export const ROOT_WIRING = `import { WhileUIProvider } from '${PACKAGE_NAME}';
+import { installAgentBridge } from '${PACKAGE_NAME}/agent';
+
+if (__DEV__) installAgentBridge();
 
   <WhileUIProvider>
     {/* your app */}

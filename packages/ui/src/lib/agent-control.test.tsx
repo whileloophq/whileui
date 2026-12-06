@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, userEvent, waitFor } from '../test/render';
+import { fireEvent, render, screen, userEvent, waitFor } from '../test/render';
 import { runAgent } from '../test/agent';
 import {
   agentQuery,
@@ -738,6 +738,10 @@ describe('the rest of the library', () => {
       { label: '4-digit verification code', action: 'set', args: ['1234'] },
     ]);
     expect(agentQuery('budget')[0]).toMatchObject({ kind: 'number-field', state: { value: 3200 } });
+    // The number it holds, written as text: a no-op, said at once.
+    expect(
+      (await run([{ label: 'Budget', action: 'set', args: ['3200'] }])).results[0]
+    ).toMatchObject({ ok: true, unchanged: true, state: { value: 3200 } });
     expect(onComplete).toHaveBeenCalledWith('1234');
     expect(
       (await run([{ label: '4-digit verification code', action: 'set', args: ['12a'] }])).results[0]
@@ -1114,6 +1118,63 @@ describe('closed places', () => {
     expect(onTab).toHaveBeenLastCalledWith('profile');
     expect(agentQuery('show fees')[0]).toMatchObject({ state: { open: false } });
   });
+
+  it('stops looking and keeps the tab a person chose while it looked', async () => {
+    let tapped = false;
+    const onTab = jest.fn((tab: string) => {
+      if (tab !== 'billing' || tapped) return;
+      tapped = true;
+      // The person taps Team while the look has Billing open.
+      setTimeout(() => void fireEvent.press(screen.getByText('Team')), 0);
+    });
+    await render(<Settings onTab={onTab} />);
+    const outcome = await run([{ label: 'Coupon', action: 'set', args: ['X'] }]);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('the screen changed while the step looked'),
+    });
+    expect(selected()).toBe('team');
+    // Billing by the look, Team by the person, and nothing after.
+    expect(onTab.mock.calls).toEqual([['billing'], ['team']]);
+  });
+
+  it('looks behind 24 places at most, then fails without the 25th', async () => {
+    const pages = Array.from({ length: 26 }, (_, index) => `page-${index}`);
+    await render(
+      <Tabs aria-label="Pages" defaultValue="page-0">
+        <TabsList>
+          {pages.map((page) => (
+            <TabsTrigger key={page} value={page}>
+              {page}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {pages.map((page, index) => (
+          <TabsContent key={page} value={page}>
+            {/* A control in each tab, so each look ends as soon as its tab has mounted. */}
+            <Input aria-label={index === 25 ? 'Last field' : `Field ${index}`} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    );
+
+    // The registry's clock runs at a quarter speed here, so its 3-second budget cannot end
+    // the look before the count does on a loaded machine. This test is about the count.
+    const now = Date.now.bind(Date);
+    const start = now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => start + (now() - start) / 4);
+    let outcome: Awaited<ReturnType<typeof run>>;
+    try {
+      outcome = await run([{ label: 'Last field', action: 'set', args: ['x'] }]);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('Looked behind 24 closed places.'),
+    });
+    expect(agentQuery('pages')[0]!.state.value).toBe('page-0');
+  }, 30_000);
 
   it('names every place when more than one holds the control, and opens none', async () => {
     function Twice() {

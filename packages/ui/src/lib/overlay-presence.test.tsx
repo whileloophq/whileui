@@ -40,6 +40,32 @@ describe('useOverlayPresence', () => {
     expect(result.current.mounted).toBe(false);
   });
 
+  // A busy UI thread finishes the exit late; the panel waits for it, not for the clock.
+  it('stays mounted until the exit animation reports its end, however late', async () => {
+    const reanimated =
+      jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated');
+    const late = jest.spyOn(reanimated, 'withTiming').mockImplementation(((
+      toValue: number,
+      config,
+      callback
+    ) => {
+      if (callback) setTimeout(() => callback(true), (config?.duration ?? 0) + 100);
+      return toValue;
+    }) as typeof reanimated.withTiming);
+    const { result, rerender } = await renderPresence('full', true);
+    await rerender({ open: false });
+
+    await act(async () => {
+      jest.advanceTimersByTime(150);
+    });
+    expect(result.current.mounted).toBe(true);
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(result.current.mounted).toBe(false);
+    late.mockRestore();
+  });
+
   it('unmounts at once when motion is reduced', async () => {
     const { result, rerender } = await renderPresence('reduced', true);
     await rerender({ open: false });

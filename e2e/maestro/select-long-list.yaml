@@ -14,7 +14,7 @@ name: A long Select list stays on screen and scrolls to its last option
 
 - tapOn:
     text: '.*Controls.*'
-# Not centred: centring scrolls with momentum here and left the field under the header.
+# Not centred: centring scrolls with momentum here and leaves the field under the header.
 - scrollUntilVisible:
     element:
       text: 'Choose a country'

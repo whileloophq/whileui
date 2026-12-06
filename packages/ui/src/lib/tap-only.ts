@@ -4,8 +4,8 @@ import type { GestureResponderEvent } from 'react-native';
 /**
  * Press handlers that fire only for a tap, not for a drag that happens to start and
  * end inside the same view. A `Pressable` keeps a press alive while the finger stays
- * within its bounds, so on a full-screen backdrop every swipe was also a tap and
- * dismissed the overlay. Ten points is the platform touch slop.
+ * within its bounds, so on a full-screen backdrop every swipe would also dismiss the
+ * overlay. Ten points is the platform touch slop.
  */
 export function useTapOnly(onTap: () => void, slop = 10) {
   const start = useRef<{ x: number; y: number } | null>(null);

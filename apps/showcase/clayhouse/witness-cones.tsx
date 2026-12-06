@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Text, cn, useMotionPolicy, useThemeColors } from '@thewhileloop/whileui';
 import { WITNESS_CONES } from './data';
-import { mono } from './fonts';
 
 const MAX_BEND_DEG = 78;
 /** A cone starts to soften about 40°C before its rating. */
@@ -54,11 +53,7 @@ function Cone({ label, bendsAt, temp }: { label: string; bendsAt: number; temp: 
         />
         <View className="h-1 w-9 rounded-sm bg-foreground/20" />
       </View>
-      <Text
-        size="xs"
-        className={cn('', down ? 'text-primary' : 'text-muted-foreground')}
-        style={mono}
-      >
+      <Text size="xs" className={cn('font-mono', down ? 'text-primary' : 'text-muted-foreground')}>
         {label}
       </Text>
     </View>

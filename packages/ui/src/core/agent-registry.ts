@@ -92,6 +92,8 @@ export type AgentStepResult =
        * `Settings > Billing`. Absent when its control was on screen.
        */
       opened?: string[];
+      /** The control already held what the step asked for, so nothing ran. */
+      unchanged?: true;
     }
   | {
       ref?: string;
@@ -108,6 +110,13 @@ export interface AgentActResult {
   results: AgentStepResult[];
 }
 
+/**
+ * An action of a control. It returns `'unchanged'` when the control already holds what was
+ * asked, as a slider asked for a value that rounds to where its thumb is: the step then
+ * succeeds and changes nothing. Anything else it returns is ignored.
+ */
+export type AgentAction = (...args: unknown[]) => unknown;
+
 /** What a behavior registers. */
 export interface AgentControl {
   kind: string;
@@ -118,8 +127,11 @@ export interface AgentControl {
   /** What a person must approve before any action runs. Read like `label`. */
   confirm?: string;
   read: () => Record<string, unknown>;
-  /** Each action throws to refuse; its message goes back to the agent. */
-  actions: Record<string, (...args: unknown[]) => void>;
+  /**
+   * Each action throws to refuse; its message goes back to the agent. One that finds the
+   * control already as asked returns `'unchanged'`.
+   */
+  actions: Record<string, AgentAction>;
   /** The overlay layer the control sits in; omitted for the screen itself. */
   layer?: string;
   /** Reachable on every layer, as an announcement is: a toast. */
@@ -422,7 +434,7 @@ export function agentSnapshot(): AgentControlSnapshot[] {
 }
 
 /**
- * The controls whose label, section, or any of whose items' labels, contains `text`,
+ * The controls whose label, section, or one of whose items' labels or ids contains `text`,
  * ignoring case, then the `closed` entry with the closed places whose names contain it.
  * Cheaper for an agent than a full snapshot on a busy screen.
  */
@@ -435,8 +447,19 @@ export function agentQuery(text: string): AgentControlSnapshot[] {
       );
       return places.length > 0 ? [{ ...control, state: { places } }] : [];
     }
-    const said = JSON.stringify([control.section, control.label, control.state.items]);
-    return said.toLowerCase().includes(needle) ? [control] : [];
+    const items = Array.isArray(control.state.items) ? control.state.items : [];
+    const names = [
+      control.section,
+      control.label,
+      ...items.flatMap((item) => [
+        (item as { label?: unknown }).label,
+        (item as { id?: unknown }).id,
+      ]),
+    ];
+    const said = names.some(
+      (name) => typeof name === 'string' && name.toLowerCase().includes(needle)
+    );
+    return said ? [control] : [];
   });
 }
 
@@ -558,7 +581,7 @@ function find(
   const reached = named.filter(([, control]) => reachable(control));
   // One control can register twice, as a disclosure whose trigger is a Button does: the
   // one that takes the action is the one meant.
-  const acting = reached.filter(([, control]) => step.action in control.actions);
+  const acting = reached.filter(([, control]) => actionOf(control, step.action) !== undefined);
   const matches = acting.length === 1 ? acting : reached;
   if (matches.length === 1) return { ref: matches[0][0], control: matches[0][1] };
   if (matches.length === 0) {
@@ -635,10 +658,12 @@ const MOUNT_TIMEOUT_MS = 1500;
 const QUIET_MS = 200;
 /** The most closed places one step opens to look, as find in page stops somewhere. */
 const MAX_LOOKS = 24;
-/** How long one step spends looking, however many of the 24 are left. */
+/** How long one step spends looking, however many of `MAX_LOOKS` are left. */
 const LOOK_BUDGET_MS = 3000;
 /** How deep a step looks: a section inside a tab, and no further. */
 const MAX_DEPTH = 2;
+/** How long an opened place may take to mount anything, as a lazy screen on a cold start may. */
+const PLACE_MOUNT_MS = 300;
 
 type Found = { ref: string; control: AgentControl; opened?: string[] };
 type NotFound = { error: string; missing?: boolean };
@@ -653,9 +678,10 @@ async function findMounted(
   step: AgentStep,
   signal: AbortSignal | undefined
 ): Promise<Found | NotFound> {
-  const deadline = Date.now() + MOUNT_TIMEOUT_MS;
+  let deadline = Date.now() + MOUNT_TIMEOUT_MS;
   let found: Found | NotFound = find(step);
   let looked: number | undefined;
+  let opened: string[] | undefined;
   const label = step.action === 'expect' ? undefined : step.label;
   while ('error' in found && found.missing && Date.now() < deadline && !signal?.aborted) {
     if (looked === undefined && label !== undefined && Date.now() - changedAt >= QUIET_MS) {
@@ -663,14 +689,18 @@ async function findMounted(
       if ('error' in outcome) return outcome;
       looked = outcome.looked;
       if (outcome.opened) {
-        found = find(step);
-        if (!('error' in found)) return { ...found, opened: outcome.opened };
+        opened = outcome.opened;
+        // The place is open again, and what it holds gets the whole wait to mount: the
+        // look may have spent the first.
+        deadline = Date.now() + MOUNT_TIMEOUT_MS;
       }
+      found = find(step);
       continue;
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
     found = find(step);
   }
+  if (!('error' in found) && opened) return { ...found, opened };
   if ('error' in found && found.missing && step.label !== undefined) {
     const places = looked ? ` Looked behind ${looked} closed place${looked === 1 ? '' : 's'}.` : '';
     const near = nearby(step.label);
@@ -683,7 +713,7 @@ async function findMounted(
 
 /** Runs a move as a step would, while `isAgentActing` says so. A refused one is skipped. */
 function perform(control: AgentControl, move: AgentMove): boolean {
-  const run = control.actions[move.action];
+  const run = actionOf(control, move.action);
   if (!run) return false;
   acting = true;
   try {
@@ -722,6 +752,8 @@ async function lookBehind(
 ): Promise<{ looked: number; opened?: string[] } | NotFound> {
   const hits: Look[][] = [];
   let looked = 0;
+  // Set when a place the look opened changed under it: a person moved it, and stays put.
+  let moved = false;
   const until = Date.now() + LOOK_BUDGET_MS;
   const here = () => byName(label).some(([, control]) => reachable(control));
   const sections = new Set(label.toLowerCase().split(IN_SECTION).slice(0, -1));
@@ -742,16 +774,30 @@ async function lookBehind(
     const within = new Set([...seen, ...owners.map(([ref]) => ref)]);
     for (const [ref, owner] of owners) {
       for (const place of owner.places?.closed() ?? []) {
-        if (looked >= MAX_LOOKS || Date.now() >= until || signal?.aborted) return;
+        if (moved || looked >= MAX_LOOKS || Date.now() >= until || signal?.aborted) return;
         const control = controls.get(ref);
         if (!control?.places || control.confirm) break;
         if (only && !only(placeName(control, place))) continue;
         const move = control.places.opening(place.id);
         if (!(await allowed(ref, control, move, signal, true))) continue;
         const before = control.read();
+        const openedAt = Date.now();
         if (!perform(control, move)) continue;
         looked += 1;
-        await settle();
+        await placeMounted(here, openedAt, until);
+        const now = () => JSON.stringify(controls.get(ref)?.read());
+        const open = () =>
+          !controls
+            .get(ref)
+            ?.places?.closed()
+            .some((each) => each.id === place.id);
+        if (!open()) {
+          // Closed again with the state the look found: the control refused to open it.
+          if (now() === JSON.stringify(before)) continue;
+          moved = true;
+          return;
+        }
+        const left = now();
         const look: Look = {
           ref,
           kind: control.kind,
@@ -761,6 +807,11 @@ async function lookBehind(
         };
         if (here()) hits.push([...path, look]);
         else if (path.length + 1 < MAX_DEPTH) await search([...path, look], within, only);
+        // Putting it back would undo what the person chose.
+        if (moved || !open() || now() !== left) {
+          moved = true;
+          return;
+        }
         await putBack(ref, before);
       }
     }
@@ -778,6 +829,11 @@ async function lookBehind(
     }
   }
   if (signal?.aborted) return { error: CANCELLED };
+  if (moved) {
+    return {
+      error: `Stopped looking for "${label}": the screen changed while the step looked behind its closed places. Read it again.`,
+    };
+  }
   if (hits.length > 1) {
     // The innermost place's name holds the outer ones: `Settings > Billing > Billing help > Invoices`.
     const places = hits.map((path) => `"${path[path.length - 1]!.name}"`);
@@ -802,6 +858,27 @@ async function lookBehind(
     await settle();
   }
   return { looked, opened: path.map((look) => look.name) };
+}
+
+/**
+ * Waits for a place just opened to mount what it holds: until the control is there, two
+ * frames after the place's controls stop mounting, or `PLACE_MOUNT_MS` for a place that
+ * mounts nothing. A tab's panel can mount a few frames late, so one frame is too few.
+ */
+async function placeMounted(here: () => boolean, openedAt: number, until: number) {
+  const stop = Math.min(until, openedAt + PLACE_MOUNT_MS);
+  let seen = changedAt;
+  let still = 0;
+  await settle();
+  while (!here() && Date.now() < stop) {
+    if (changedAt !== seen) {
+      seen = changedAt;
+      still = 0;
+    } else if (changedAt >= openedAt && ++still >= 2) {
+      return;
+    }
+    await settle();
+  }
 }
 
 /** A place's owner again: the same one, or the one that remounted when its outer place opened. */
@@ -870,10 +947,28 @@ async function allowed(
 }
 
 /**
- * Actions that set a control's own state. One that leaves the state as it was did nothing
+ * Actions that set a control's own state. Asked for the state the control holds, one
+ * succeeds and changes nothing; one that leaves the state as it was otherwise did nothing
  * a person would see, so the step fails rather than report success.
  */
 const SETTERS = new Set(['set', 'select', 'toggle', 'move', 'go']);
+
+/** The control's own action of that name: never one every object inherits, `constructor`. */
+function actionOf(control: AgentControl, action: string) {
+  return Object.hasOwn(control.actions, action) ? control.actions[action] : undefined;
+}
+
+/**
+ * Whether a setter's arguments name the state the control holds: its value, the `id` of
+ * the option it holds, or, given several, each of its values in turn.
+ */
+function alreadyHeld(state: Record<string, unknown>, args: readonly unknown[]) {
+  const { value } = state;
+  if (args.length !== 1) return Array.isArray(value) && holds(value, args);
+  const [wanted] = args;
+  if (Object.is(wanted, value)) return true;
+  return value !== null && typeof value === 'object' && 'id' in value && value.id === wanted;
+}
 
 /** Whether `actual` holds every value in `expected`; objects match on the keys given. */
 function holds(actual: unknown, expected: unknown): boolean {
@@ -958,7 +1053,6 @@ export async function agentAct(
   const mine = new Promise<void>((resolve) => (done = resolve));
   const ahead = queue;
   queue = ahead.then(() => mine);
-  // Running from the call to its answer, the wait for its turn included.
   setRunning(1);
   try {
     await turnOrAbort(ahead, signal);
@@ -1007,7 +1101,6 @@ async function runSteps(
   signal: AbortSignal | undefined
 ): Promise<AgentActResult> {
   const results: AgentStepResult[] = [];
-  // Each result takes the statuses raised since its step began.
   const record = (result: AgentStepResult) => {
     const statuses = raised;
     raised = undefined;
@@ -1021,6 +1114,8 @@ async function runSteps(
       return { ok: false, results };
     };
     if (signal?.aborted) return failed(CANCELLED);
+    // Over JSON a step may carry anything; a string would be spread into its characters.
+    if (!Array.isArray(args)) return failed('"args" is a list of arguments, such as [3].');
     const found = await findMounted(step, signal);
     if (signal?.aborted) return failed(CANCELLED);
     if ('error' in found) return failed(found.error);
@@ -1047,10 +1142,24 @@ async function runSteps(
       record({ ref, action, ok: true, state: live() ?? {}, ...opened });
       continue;
     }
-    const run = control.actions[action];
+    const run = actionOf(control, action);
     if (!run) {
       const allowed = Object.keys(control.actions).join(', ');
       return failed(`"${action}" is not an action of ${ref}. Allowed: ${allowed}.`);
+    }
+    const held = control.read();
+    // A setter asked for the state the control holds has nothing to do: the step succeeds
+    // at once, without a guard, as a repeated step should. A second press on the tab
+    // showing still acts, on the screen rather than the bar.
+    if (
+      SETTERS.has(action) &&
+      args.length > 0 &&
+      !held.secret &&
+      control.reselect !== true &&
+      alreadyHeld(held, args)
+    ) {
+      record({ ref, action, ok: true, state: held, unchanged: true, ...opened });
+      continue;
     }
     const confirm = control.confirm;
     if (confirm && !guard) {
@@ -1087,21 +1196,27 @@ async function runSteps(
         );
       }
     }
+    // Read again: a guard may have waited on a person while the screen moved on.
     const state = control.read();
     // A secret reads the same before and after, so its state cannot show a change; nor
     // does a second press on the tab showing, which acts on the screen and not the bar.
     const reselected = control.reselect === true && args[0] === state.value;
     const before =
       SETTERS.has(action) && !state.secret && !reselected ? JSON.stringify(state) : undefined;
+    let outcome: unknown;
     try {
       acting = true;
-      run(...args);
+      outcome = run(...args);
     } catch (error) {
       return failed(error instanceof Error ? error.message : String(error));
     } finally {
       acting = false;
     }
     await settle();
+    if (outcome === 'unchanged') {
+      record({ ref, action, ok: true, state: control.read(), unchanged: true, ...opened });
+      continue;
+    }
     if (before !== undefined) {
       // A controlled component whose owner ignores the change looks exactly like this.
       const unchanged = () => {
@@ -1111,7 +1226,7 @@ async function runSteps(
       // Not cut short by a cancel: the action has run, and its answer is still owed.
       if (unchanged() && !(await within(() => !unchanged(), undefined))) {
         return failed(
-          `"${action}" left ${name} as it was (${before}): it was already so, or the app did not take the change.`
+          `"${action}" left ${name} as it was (${before}): the app did not take the change.`
         );
       }
     }

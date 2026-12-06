@@ -6,7 +6,7 @@ import { tv, type VariantProps } from '../../lib/tv';
 import { useResolveFontFamily } from '../../lib/font-context';
 import { useTypography, type TypographyRole } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
-import { AgentTextScope, markAgentTextPart, useAgentText } from '../../lib/agent-control';
+import { markAgentTextPart, scopeAgentText, useAgentText } from '../../lib/agent-control';
 
 const textVariants = tv({
   base: 'text-foreground',
@@ -92,7 +92,7 @@ const Text: ForwardRefComponent<TextInstance, TextProps> = React.forwardRef(
         {...props}
       />
     );
-    return scoped ? <AgentTextScope>{text}</AgentTextScope> : text;
+    return scopeAgentText(text, scoped);
   }
 );
 

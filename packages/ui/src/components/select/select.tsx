@@ -31,11 +31,9 @@ import {
 } from './select-shared';
 
 // One Select contract, two implementations where the platforms differ. The root and value
-// here render the same everywhere. The trigger is a button on native and a combobox on
-// web. The content is a sheet or a popover on native and a Radix listbox on web, and the
-// item follows it. `select-trigger.tsx`, `select-content.tsx` and `select-item.tsx` are
-// the native files, their `.web.tsx` siblings the browser ones. Metro and Vite pick the
-// web file; tsc, Jest and the agent docs read the base.
+// here render the same everywhere; the trigger, content and item have native files and
+// `.web.tsx` siblings. Metro and Vite pick the web file; tsc, Jest and the agent docs read
+// the base.
 
 /**
  * Controlled with nothing chosen. The primitive reads `undefined` as uncontrolled and would
@@ -75,14 +73,12 @@ function SelectValue({ className, placeholder = 'Select...' }: SelectValueProps)
   const valueId = React.useContext(SelectValueIdContext);
   const visual = useVisualTokens();
 
-  // The colour is set on a wrapper and inherited, rather than on the primitive itself.
-  // Its web build wraps a Radix span in a `Slot.Text` that drops React Native props, so
-  // neither `className` nor `style` reached the DOM and the text fell back to the
-  // user-agent default black — 1.2:1 on a dark surface. Rendering the label ourselves
-  // instead would fix the colour and lose the label: on web an uncontrolled root holds the
-  // value as its own label, and only Radix draws the chosen item's text.
-  // Radix renders the selected ItemText as a nested RNW div, which resets white-space.
-  // The descendant utilities keep that generated node on the same truncated line.
+  // The colour is set on a wrapper and inherited: the primitive's web build wraps a Radix
+  // span in a `Slot.Text` that drops React Native props, so neither `className` nor `style`
+  // reaches the DOM. The label cannot be drawn here instead: on web an uncontrolled root
+  // holds only the value, and only Radix draws the chosen item's text. Radix renders that
+  // text as a nested div that resets white-space; the descendant utilities keep it on one
+  // truncated line.
   return (
     <Text
       testID="select-value"

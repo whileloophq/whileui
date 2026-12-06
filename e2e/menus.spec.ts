@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase, waitForAnimations } from './showcase';
 
 /**
- * The WAI-ARIA menu pattern, which none of the three menus followed: opening from the
- * keyboard puts focus on the first item, the arrow keys move between items, choosing one
+ * The WAI-ARIA menu pattern: opening from the keyboard puts focus on the first item, the arrow keys move between items, choosing one
  * runs it and closes the menu, and Escape returns focus to the trigger.
  */
 test.describe('menus', () => {

@@ -5,9 +5,9 @@ are defined in `docs/architecture.md` > Maturity and lifecycle.
 
 **The headline is generated** by `bun run docs:stability` (`scripts/stability-survey.mjs`)
 from the source and the Tier 1 table, and `test:scripts` fails when it is stale. The tier
-tables are maintained by hand, because production call sites live in consuming apps'
-source. Update them in the same change as anything that adds, removes or promotes an
-export, then regenerate.
+tables are kept by hand, since production call sites live in consuming apps' source:
+update them in the same change as anything that adds, removes or promotes an export, then
+regenerate.
 
 ## Headline
 
@@ -19,19 +19,18 @@ export, then regenerate.
 | Shipped in a production application (Tier 1)                   | 31    |
 | Not in Tier 1                                                  | 84    |
 | Component families with a contract suite                       | 52/62 |
-| Block families with a contract suite                           | 40/48 |
+| Block families with a contract suite                           | 41/48 |
 | Chart families with a contract suite                           | 5/5   |
 | Qualifying as `candidate` (Tier 1 with a suite)                | 25    |
 
 <!-- /stability:headline -->
 
-`candidate` requires a production call site and a passing contract suite. `stable`
-requires the full definition of done, which no family meets yet. A family with a suite
-and no production call site stays `experimental`, however thorough the suite.
+No family meets the definition of done for `stable` yet. A family with a suite but no
+production call site stays `experimental`, however thorough the suite.
 
 ## Tier 1: shipped in a production app
 
-These have a production call site. Each is `candidate` once it has a contract suite.
+Each has a production call site and is `candidate` once it has a contract suite.
 
 | Family                    | Area       | Level                    |
 | ------------------------- | ---------- | ------------------------ |
@@ -69,8 +68,8 @@ These have a production call site. Each is `candidate` once it has a contract su
 
 ## Tier 2: shown in the showcase only
 
-Rendered in the showcase apps, not yet in a shipping screen. These stay `experimental`
-until an app ships them.
+Rendered in the showcase apps, not yet in a shipping screen; `experimental` until an app
+ships them.
 
 `Accordion`, `AspectRatio`, `Avatar`, `Checkbox`, `CodeBlock`, `Collapsible`, `Container`,
 `ContextMenu`, `Dialog`, `DropdownMenu`, `HoverCard`, `Label`, `LabeledField`, `Markdown`,
@@ -129,6 +128,11 @@ source; the browser specs run in Chromium and WebKit; the Maestro flows are unde
   date and time pickers draw their triggers with it.
 - **`useHoldToRepeat`.** Jest: `NumericInput`'s steppers repeat while held, add nothing
   on release, and stop at a bound.
+- **`useStepper`.** Jest: bounds, float-safe stepping, hold-to-repeat stopping at a bound,
+  adjustable VoiceOver actions, web arrow, Home and End keys, agent `set` and hidden inner
+  buttons.
+- **`useSteps`.** Jest: index, progress, statuses, `next`/`back` skipping disabled steps,
+  `aria-current="step"`, read-only progress trackers and agent `select`.
 - **`useFocusChain`.** Jest: Next on every field but the last, a field not mounted
   skipped, the last field's submit, a multiline field left alone, and the chain across
   `Input`, `NumericInput`, `AmountInput` and `Textarea`. Native: `focus-chain.yaml` moves
@@ -146,20 +150,21 @@ source; the browser specs run in Chromium and WebKit; the Maestro flows are unde
   provides; `doctor` accepts it as the root. The showcase apps use it.
 - **`FormModalRoute`.** Jest, against a mocked navigator: the question before leaving
   with unsaved input, Discard dispatching the leave, a save leaving without asking.
-- **`AgentHidden`, `AgentSection` and the agent bridge.** `@thewhileloop/whileui/agent`,
-  the registration it adds to every control, `agentConfirm`, `isAgentActing`,
-  `agentSubscribe`, `agentRead` and `agentTools` are experimental. Jest covers each family of control,
-  refusals, secret fields, overlay layers and the overlay as a control, sections, the
-  guard, a control that needs a person, telling an agent's change from a person's,
-  navigating then filling a field in one call, subscriptions, the order of calls,
-  cancelling, looking behind closed tabs, sections and collapsibles (one place, several,
-  none, a refusing guard, a subscriber), and reading a screen's text. Browser: `e2e/agent-bridge.spec.ts` drives the catalog through
-  `window.__agent`, and `e2e/agent-reach.spec.ts` holds every catalog screen to a name for
-  each control that no other control shares, reaches a field behind a closed tab and reads a
-  screen's text. Native: `bun run test:agent-native` drives a
-  phone through the dev server, including a subscription, a cancel, a field behind a closed
-  tab and a read from the computer, and has Maestro confirm the screen (run on iOS); it needs a running debug build, so it is not part of
-  `verify`.
+- **`AgentHidden`, `AgentSection`, `AgentText` and the agent bridge.**
+  `@thewhileloop/whileui/agent`, the registration it adds to every control,
+  `agentConfirm`, `isAgentActing`, `agentSubscribe`, `agentRead` and `agentTools` are
+  experimental. Jest covers each family of control, refusals, secret fields, overlay
+  layers and the overlay as a control, sections, the guard, a control that needs a person,
+  telling an agent's change from a person's, navigating then filling a field in one call,
+  subscriptions, the order of calls, cancelling, looking behind closed tabs, sections and
+  collapsibles (one place, several, none, a refusing guard, a subscriber), and reading a
+  screen's text. Browser: `e2e/agent-bridge.spec.ts` drives the catalog through
+  `window.__agent`, and `e2e/agent-reach.spec.ts` holds every catalog screen to a name
+  for each control that no other control shares, reaches a field behind a closed tab and
+  reads a screen's text. Native: `bun run test:agent-native` drives a phone through the
+  dev server, including a subscription, a cancel, a field behind a closed tab and a read
+  from the computer, and has Maestro confirm the screen (run on iOS); it needs a running
+  debug build, so it is not part of `verify`.
 
 `@thewhileloop/whileui/core` holds what needs no renderer, each export named in
 `src/core/index.ts`. The theme and visual contracts, the presets, `themeFromSeeds`,
@@ -181,18 +186,46 @@ and `packages/ui/scripts/entry-weight.test.mjs` holds the core to importing only
   only. Avoidance is held by `keyboard-dock.yaml`, `sheet-keyboard.yaml` and the other
   keyboard flows; the web dock by `e2e/keyboard-dock.spec.ts`.
 - **Only iOS shows accessibility containment.** An overlay whose backdrop is accessible
-  becomes one accessibility element, and its buttons are unreachable by VoiceOver. React
-  Native Testing Library walks the React tree and the browser keeps descendants in the
-  DOM, so neither can tell the broken state from the fixed one. On Android, `accessible`
-  groups children for TalkBack but leaves every node in the UIAutomator tree, so a flow
-  passes either way. The iOS run of `alert-dialog`, `overlay-reachability`,
-  `drawer-lifecycle` and `nested-overlays` is the gate.
+  becomes one accessibility element, its buttons unreachable by VoiceOver. React Native
+  Testing Library walks the React tree, the browser keeps descendants in the DOM, and
+  Android's UIAutomator tree keeps every node whatever TalkBack groups, so none of them
+  tells the broken state from the fixed one. The iOS run of `alert-dialog`,
+  `overlay-reachability`, `drawer-lifecycle` and `nested-overlays` is the gate.
 - **A simulator with its hardware keyboard connected shows no software keyboard**, so a
   keyboard flow passes with nothing covered. Judge a keyboard result on a screenshot that
   shows the keyboard.
 - **The axe ratchet only bounds violations from above.** A component that renders nothing
   reports fewer violations, not more; `e2e/runtime.spec.ts` fails on any uncaught error on
   any catalog screen.
+
+## Accessibility: implemented and verified
+
+How far each claim has been checked. None of these layers is a screen reader in a
+person's hands.
+
+- **Implemented and held by Jest and React Native Testing Library:** roles, names,
+  states and hints on every control with a contract suite, per platform where they
+  differ (`TAB_GROUP_ROLE`, a navigation landmark on the web only, a `FormLabel` hidden
+  from iOS when it names its field). These suites read the props React Native receives,
+  not what the platform does with them.
+- **Verified in browsers:** `bun run test:web` on Chromium and WebKit holds each catalog
+  screen's accessibility tree as a baseline (`e2e/accessibility-tree.spec.ts`), runs axe
+  as a ratchet, and drives keyboard patterns, focus return and overlays by keyboard.
+  Known axe findings that remain: `label-content-name-mismatch` on a tab whose name adds a
+  count to its visible word, and `nested-interactive` on `Rating`.
+- **Verified on an iOS simulator:** the Maestro flows in `e2e/maestro` pass against a
+  release build on an iPhone 17 Pro simulator (iOS 26.5); `sheet-drag`, `textarea-growth`
+  and `focus-chain` have changed since and passed on a debug build only. The flows read
+  the hierarchy VoiceOver reads, so they prove each control is an element of its own with
+  the expected name; they do not hear VoiceOver's announcements or use its gestures. The
+  agent bridge check (`bun run test:agent-native`) passes on the same simulator with a
+  debug build.
+- **Verified on an Android phone:** the Maestro flows pass against a release build on a
+  Pixel 9 Pro XL (Android 16), `sheet-drag` in its earlier form: its pull from a row has
+  not run on Android. The agent bridge check passes on a Pixel 8 emulator. These flows
+  prove less about grouping on Android than on iOS (see What each layer cannot prove).
+- **Not verified:** a pass with VoiceOver or TalkBack by a person, a physical iPhone,
+  large text, right to left, and switch or voice control.
 
 ## Known gaps
 
@@ -206,9 +239,9 @@ and `packages/ui/scripts/entry-weight.test.mjs` holds the core to importing only
 - **Overlay edge padding on web.** `PopoverContent` defaults its `insets` to the safe
   area plus a margin on native. The `@rn-primitives/popover` web build drops `insets` and
   passes Radix no `collisionPadding`, so a popover near the left edge still sits at 0.
-  Closing it means a `.web.tsx` for `PopoverContent` on `@radix-ui/react-popover`
-  directly, which `docs/architecture.md` > Platform contract allows; it is a cost question.
-  `DropdownMenu`, `ContextMenu`, `Menubar` and `HoverCard` share the limitation.
+  Closing it takes a `.web.tsx` for `PopoverContent` on `@radix-ui/react-popover`
+  directly, which `docs/architecture.md` > Platform contract allows. `DropdownMenu`,
+  `ContextMenu`, `Menubar` and `HoverCard` share the limitation.
 - **`FormModalRoute`'s swipe down and Android back** are not held by a Maestro flow.
 - **`ScrollFade` right to left** is not checked on a device.
 - **A `KeyboardAwareScreen` with a docked bar inside a native sheet** falls short by the
@@ -230,7 +263,7 @@ and `packages/ui/scripts/entry-weight.test.mjs` holds the core to importing only
   `MotionProvider` sits in Tier 2 but lives in `lib/`, so the survey does not count it.
 - **Shipped** means at least one export is imported from `@thewhileloop/whileui` in a
   production application's source. Which applications those are is not recorded here.
-- **Demo** means at least one export is used in an app under `apps/showcase`.
+- **Demo** means at least one export is used in the catalog or an app under `apps/showcase`.
 - **Tests** means a `*.test.*` file beside the family's source in `packages/ui`. The
   sweeps (`blocks/sweep`, `lib/class-sweep`, `lib/font-sweep`) count for the rule they
   check, not as a family's contract suite.

@@ -47,6 +47,13 @@ const ITEM_HEIGHT = 44;
 /** Rows visible in a wheel. Odd, so one row sits centred under the selection band. */
 const VISIBLE_ROWS = 5;
 const WHEEL_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS;
+/** How far each arrow key moves a wheel on the web: Up and Right raise it, as on a slider. */
+const WHEEL_KEYS: Record<string, number> = {
+  ArrowUp: 1,
+  ArrowRight: 1,
+  ArrowDown: -1,
+  ArrowLeft: -1,
+};
 const WHEEL_PADDING = ITEM_HEIGHT * Math.floor(VISIBLE_ROWS / 2);
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -108,9 +115,8 @@ interface WheelProps {
 }
 
 /**
- * One scrolling column. Scrolls snap to a row, a tap selects a row, and the whole
- * column is a single adjustable element for assistive tech and the keyboard — sixty
- * minute rows as sixty tab stops would be nobody's idea of operable.
+ * One scrolling column. Scrolls snap to a row and a tap selects one; the whole column is
+ * a single adjustable element for assistive tech and the keyboard, not sixty tab stops.
  */
 function Wheel({ label, options, selected, onSelect }: WheelProps) {
   const visual = useVisualTokens();
@@ -144,6 +150,15 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
     [onSelect, options, selected]
   );
 
+  // Only iOS names where a drag will snap. Android sends the offset at the lift, so a fling
+  // would select the row there while the wheel still turns; its momentum end settles it.
+  const settleWhereDragSnaps = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (event.nativeEvent.targetContentOffset) settle(event);
+    },
+    [settle]
+  );
+
   const step = useCallback(
     (delta: number) => {
       const next = (index + delta + options.length) % options.length;
@@ -159,26 +174,27 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
-      // Not `accessibilityValue`: React Native Web drops it, and the column read no value.
+      // Not `accessibilityValue`, which React Native Web drops. The web draws the column as
+      // a slider, which must carry a number as well as the words.
+      aria-valuemin={0}
+      aria-valuemax={options.length - 1}
+      aria-valuenow={index}
       aria-valuetext={current}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'increment') step(1);
         if (event.nativeEvent.actionName === 'decrement') step(-1);
       }}
-      // Hardware keyboard on web: the column is one focusable element and the arrows
-      // move it, matching how a native time wheel behaves under VoiceOver.
+      // A keyboard on the web: the column is one focusable slider, and Up or Right raises it
+      // as a slider's keys do and VoiceOver's swipe up does.
       {...(Platform.OS === 'web'
         ? {
             focusable: true,
             onKeyDown: (event: { nativeEvent: { key: string }; preventDefault: () => void }) => {
-              if (event.nativeEvent.key === 'ArrowUp') {
-                event.preventDefault();
-                step(-1);
-              } else if (event.nativeEvent.key === 'ArrowDown') {
-                event.preventDefault();
-                step(1);
-              }
+              const delta = WHEEL_KEYS[event.nativeEvent.key];
+              if (delta === undefined) return;
+              event.preventDefault();
+              step(delta);
             },
           }
         : null)}
@@ -209,7 +225,7 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
         contentOffset={{ x: 0, y: index * ITEM_HEIGHT }}
         {...(Platform.OS === 'web'
           ? { onScroll: settle, scrollEventThrottle: 0 }
-          : { onMomentumScrollEnd: settle, onScrollEndDrag: settle })}
+          : { onMomentumScrollEnd: settle, onScrollEndDrag: settleWhereDragSnaps })}
         // The rows are for the finger; assistive tech uses the column above. A ScrollView
         // does not translate `aria-hidden` (only View and Text do), so the native props
         // hide the rows on Android and iOS and `aria-hidden` hides them on the web.

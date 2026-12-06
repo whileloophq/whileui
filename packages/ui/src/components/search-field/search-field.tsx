@@ -62,7 +62,7 @@ export const SearchField: ForwardRefComponent<TextInputInstance, SearchFieldProp
         autoCapitalize="none"
         autoCorrect={false}
         clearButtonMode="never"
-        // A caller's icon is decoration too; unhidden, its glyph joined the field's name.
+        // A caller's icon is decoration too; unhidden, its glyph would join the field's name.
         prefix={icon ? <View aria-hidden>{icon}</View> : <Magnifier />}
         suffix={
           value ? (

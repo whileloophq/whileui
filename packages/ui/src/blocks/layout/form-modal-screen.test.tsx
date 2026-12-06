@@ -1,5 +1,8 @@
-import { Text } from 'react-native';
+import { createRef, useState } from 'react';
+import { Text, type TextInputInstance } from 'react-native';
 import { act, fireEvent, render, screen } from '../../test/render';
+import { FormField, FormLabel, FormMessage } from '../../components/form-field';
+import { Input } from '../../components/input';
 import { FormModalScreen } from './form-modal-screen';
 
 describe('FormModalScreen', () => {
@@ -38,7 +41,6 @@ describe('FormModalScreen', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 
-  // Save called `void onSave()`: nothing showed it was saving, and a second tap saved twice.
   it('holds Save busy and Cancel disabled while a returned save runs, and saves once', async () => {
     let finish!: () => void;
     const onSave = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
@@ -50,7 +52,7 @@ describe('FormModalScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeBusy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-    // Save's own spinner says it; a strip under the header pushed the form down.
+    // Save's own spinner says it, so the form does not move down.
     expect(screen.queryByText('Saving...')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -74,7 +76,43 @@ describe('FormModalScreen', () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
-  // Cancel on a half-filled expense threw it away without a word.
+  it('focuses the first field with an error once a save settles, so its error is read', async () => {
+    const name = createRef<TextInputInstance>();
+    const email = createRef<TextInputInstance>();
+    function Profile({ check }: { check: () => Promise<void> | void }) {
+      const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+      return (
+        <FormModalScreen
+          title="Profile"
+          onSave={() => {
+            setErrors({ email: 'Enter an address with an @' });
+            return check();
+          }}
+        >
+          <FormField invalid={Boolean(errors.name)}>
+            <FormLabel>Name</FormLabel>
+            <Input ref={name} />
+            <FormMessage>{errors.name}</FormMessage>
+          </FormField>
+          <FormField invalid={Boolean(errors.email)}>
+            <FormLabel>Email</FormLabel>
+            <Input ref={email} />
+            <FormMessage>{errors.email}</FormMessage>
+          </FormField>
+        </FormModalScreen>
+      );
+    }
+
+    for (const check of [() => undefined, () => Promise.reject(new Error('Not saved'))]) {
+      const view = await render(<Profile check={check} />);
+      // Every TextInput shares one mocked `focus`; the call's `this` says which it reached.
+      const focus = jest.spyOn(name.current!, 'focus').mockClear();
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(focus.mock.contexts.map((field) => field === email.current)).toEqual([true]);
+      await view.unmount();
+    }
+  });
+
   it('asks before Cancel discards unsaved input, and keeps it on "Keep editing"', async () => {
     const onClose = jest.fn();
     await render(

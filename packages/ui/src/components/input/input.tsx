@@ -4,7 +4,7 @@ import { View, TextInput, type TextInputInstance, type TextInputProps } from 're
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { SINGLE_LINE_FIELD } from '../../lib/single-line-field';
-import { focusFieldWrapper } from '../../lib/focus-ring';
+import { focusFieldWrapper, focusPlainField } from '../../lib/focus-ring';
 import { useFieldFont } from '../../lib/font-context';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useThemeColors } from '../../lib/theme-colors';
@@ -104,6 +104,9 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
           'flex-row items-center border-border bg-muted',
           inputVariants({ variant: effectiveVariant }),
           focused && !plain && focusFieldWrapper,
+          // A plain field has no border to colour: a ring stands in, which takes no room, so
+          // the figure does not move. A browser takes every focus on a field as keyboard focus.
+          focused && plain && focusPlainField,
           className
         )}
         style={[
@@ -131,7 +134,7 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
           {...fieldAccessibilityProps(field, props)}
           className={cn(
             // `min-w-0`: a browser's input keeps its intrinsic width, wide at a display size,
-            // and pushed the row past the screen. Native already shrinks it.
+            // which would push the row past the screen. Native already shrinks it.
             'min-w-0 flex-1 text-foreground placeholder:text-muted-foreground web:outline-none',
             !plain && webAutofillField,
             font.className
@@ -154,7 +157,8 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
             props.multiline ? undefined : SINGLE_LINE_FIELD,
           ]}
           editable={effectiveEditable}
-          aria-invalid={ariaInvalid ?? field.invalid}
+          // The error variant says so to a screen reader too, inside a FormField or not.
+          aria-invalid={ariaInvalid ?? (field.invalid || effectiveVariant === 'error')}
           placeholderTextColor={placeholderTextColor ?? colors.placeholder}
           {...textCursorColors(colors)}
           onFocus={(event) => {

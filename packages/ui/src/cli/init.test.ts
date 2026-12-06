@@ -49,8 +49,9 @@ describe('init', () => {
         "import '@/global.css';\nexport default function Root() { return null; }",
     });
 
-    const { output, run: install } = run({ brand: '#0f766e' });
+    const { code, output, run: install } = run({ brand: '#0f766e' });
 
+    expect(code).toBe(0);
     expect(install).not.toHaveBeenCalled();
     expect(read('metro.config.js')).toContain("cssEntryFile: './src/global.css'");
     const css = read('src/global.css');
@@ -58,6 +59,7 @@ describe('init', () => {
     expect(css).toContain("@import './theme.css';");
     expect(css.endsWith(ownStyles)).toBe(true);
     expect(read('src/theme.css')).toContain('--color-primary:');
+    expect(read('css.d.ts')).toContain("declare module '*.css'");
     // The stylesheet is found and imported; only the root wiring is left, and named.
     expect(output).toContain("✓ src/global.css includes WhileUI's classes");
     expect(output).toContain('✓ The app imports src/global.css');
@@ -118,7 +120,8 @@ describe('init', () => {
       'package.json': JSON.stringify({ dependencies: { expo: '~58.0.26' } }),
       'metro.config.js': custom,
     });
-    const { output } = run();
+    const { code, output } = run();
+    expect(code).toBe(1);
     expect(read('metro.config.js')).toBe(custom);
     expect(output).toContain('✗ Metro uses withWhileUIMetro');
   });

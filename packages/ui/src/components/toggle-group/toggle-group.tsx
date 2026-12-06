@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+  type RefObject,
+} from 'react';
 import { StyleSheet, type ViewProps } from 'react-native';
 import * as ToggleGroupPrimitive from '@rn-primitives/toggle-group';
 import {
@@ -30,6 +38,10 @@ interface ToggleGroupContextValue {
   value: string[];
   variant?: 'default' | 'outline';
   size?: 'default' | 'sm' | 'lg';
+  /** Chooses one item, in a single group. */
+  select?: (value: string) => void;
+  /** Whether a key that moves between the items is down, in a single group. */
+  movingRef?: RefObject<boolean>;
 }
 
 const ToggleGroupContext = createContext<ToggleGroupContextValue>({
@@ -37,12 +49,14 @@ const ToggleGroupContext = createContext<ToggleGroupContextValue>({
   value: [],
 });
 
+// The keys the primitive moves focus with, in either direction and orientation.
+const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
 const toggleGroupItemVariants = tv({
   base: 'inline-flex items-center justify-center',
   variants: {
     variant: {
-      // A resting fill, so an item reads as a control before anyone presses it; with no
-      // surface, an unselected group was a row of loose letters on the page.
+      // A resting fill, so an item reads as a control before anyone presses it.
       default: 'bg-muted',
       outline: 'border border-input bg-transparent',
     },
@@ -104,7 +118,7 @@ function ToggleGroup({
   });
 
   // Controlled whenever the owner passes a value, `''` included: that is how a single group
-  // says "nothing selected", and treating it as uncontrolled kept the last item pressed.
+  // says "nothing selected".
   const value = useMemo(
     () =>
       controlledValue === undefined
@@ -125,9 +139,13 @@ function ToggleGroup({
     [type, onValueChange]
   );
 
+  // A single group is a radio group, whose arrow keys choose as they move: the item focus
+  // lands on while a move key is down is selected. Focus by Tab or pointer selects nothing.
+  const movingRef = useRef(false);
+  const select = useCallback((id: string) => handleValueChange([id]), [handleValueChange]);
   const contextValue = useMemo(
-    () => ({ type, value, variant, size }),
-    [size, type, value, variant]
+    () => ({ type, value, variant, size, select, movingRef }),
+    [select, size, type, value, variant]
   );
   // `select` in a single group chooses, never clears; `toggle` in a multiple one flips.
   const choices = useAgentChoiceGroup({
@@ -165,7 +183,7 @@ function ToggleGroup({
         role={type === 'single' ? 'radiogroup' : 'group'}
         className={cn('flex flex-row items-center gap-1', className)}
         // Flattened: on web the primitive's Radix root spreads this into an object, and a style
-        // array became numeric keys the browser rejects.
+        // array becomes numeric keys the browser rejects.
         style={StyleSheet.flatten(style)}
         {...props}
       >
@@ -182,8 +200,26 @@ function ToggleGroupItem({
   style: styleProp,
   ...props
 }: ToggleGroupItemProps) {
-  const { type, value, variant, size } = useContext(ToggleGroupContext);
+  const { type, value, variant, size, select, movingRef } = useContext(ToggleGroupContext);
   const pressed = value.includes(itemValue);
+  // Radix selects a radio on focus the same way, while an arrow key is down.
+  const choosesOnMove =
+    type === 'single' && select && movingRef
+      ? {
+          onKeyDown: (event: Parameters<NonNullable<PressableProps['onKeyDown']>>[0]) => {
+            if (MOVE_KEYS.has(event.nativeEvent.key)) movingRef.current = true;
+            props.onKeyDown?.(event);
+          },
+          onKeyUp: (event: Parameters<NonNullable<PressableProps['onKeyUp']>>[0]) => {
+            movingRef.current = false;
+            props.onKeyUp?.(event);
+          },
+          onFocus: (event: Parameters<NonNullable<PressableProps['onFocus']>>[0]) => {
+            if (movingRef.current && !pressed) select(itemValue);
+            props.onFocus?.(event);
+          },
+        }
+      : null;
   useAgentChoice({
     id: itemValue,
     label: agentNameOf({ ...props, children }),
@@ -210,6 +246,7 @@ function ToggleGroupItem({
           // a checked checkbox on native, both from the primitive.
           {...(type === 'single' ? { role: 'radio' as const, 'aria-checked': pressed } : null)}
           {...props}
+          {...choosesOnMove}
         >
           {renderToggleContent(children, { pressed, color })}
         </Pressable>

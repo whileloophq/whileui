@@ -23,6 +23,7 @@ import {
   useAgentChoice,
   useAgentChoiceGroup,
 } from '../../lib/agent-control';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
@@ -302,8 +303,8 @@ function SegmentedControl({
       .filter((box) => box !== null)
       .sort((a, b) => a.x - b.x);
     if (!root || boxes.length !== itemCount || itemCount === 0) {
-      // Nothing to read layout from (a test renderer, or no segments): the rule before
-      // measuring existed, wrapping above three segments.
+      // Nothing to read layout from (a test renderer, or no segments): wrap above three
+      // segments.
       setFit({ key: fitKey, needs: itemCount > 3 ? Number.POSITIVE_INFINITY : 0 });
       return;
     }
@@ -377,7 +378,7 @@ function SegmentedControl({
         className
       )}
       // Flattened: on web the primitive's Radix root spreads this into an object, and a style
-      // array became numeric keys the browser rejects.
+      // array becomes numeric keys the browser rejects.
       style={StyleSheet.flatten([
         withoutClassOverrides(getSegmentedContainerStyle(visual, colors, variant), className),
         styleProp,
@@ -459,7 +460,7 @@ function SegmentedControlItem({
           hitSlop={controlHitSlop(visual, size === 'compact' ? 'sm' : 'default')}
           {...props}
         >
-          {typeof children === 'string' ? (
+          {plainTextChildren(children) !== undefined ? (
             <SegmentedControlItemText>{children}</SegmentedControlItemText>
           ) : (
             children

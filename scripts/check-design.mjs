@@ -1,14 +1,15 @@
 /**
- * Holds the showcase apps to their own design system, by counting rather than by taste.
+ * Holds the code readers copy, the catalog, the showcase apps and the templates, to the design system,
+ * by counting rather than by taste.
  * React Native's own `Text`, `Pressable`, `Modal` and `Image` are ESLint's to catch
  * (`no-restricted-imports` in eslint.config.mjs), which reads imports rather than lines.
  *
  * Each app's colours, type scale and radii live in its theme (`scripts/theme.ts`,
  * `themes/` or `global.css`) and, for values a class cannot reach, one palette or data
- * file. Screens name those values; they never write them. Every rule below is something a
- * review found had crept in screen by screen while each screenshot still looked right: a
- * theme colour copied as hex, a one-off `text-[19px]`, a radius outside the preset, a
- * hand-rolled shadow, an emoji used as an icon.
+ * file. Screens name those values; they never write them. Each rule below catches what
+ * creeps in screen by screen while every screenshot still looks right: a theme colour
+ * copied as hex, a one-off `text-[19px]`, a radius outside the preset, a hand-rolled
+ * shadow, an emoji used as an icon.
  *
  * Breaks that predate a rule are a ratchet, the same shape as the axe allowance in
  * `e2e/accessibility.spec.ts`: each app may hold exactly the number in `ALLOWANCES`. More
@@ -19,9 +20,13 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Every app under `apps/showcase`, read from disk so a new one is checked from its first file. */
+/**
+ * Every app under `apps/showcase`, read from disk so a new one is checked from its first file.
+ * None when the showcase is gone.
+ */
 export function showcaseApps(root) {
   const dir = join(root, 'apps', 'showcase');
+  if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, 'package.json')))
     .map((entry) => entry.name)
@@ -140,10 +145,14 @@ if (isMain) {
   const errors = [];
   let held = 0;
   const apps = showcaseApps(root);
-  for (const app of apps) {
-    const dir = join('apps', 'showcase', app);
-    errors.push(...compare(app, count(root, dir), ALLOWANCES[app]));
-    held += Object.values(ALLOWANCES[app] ?? {}).reduce((a, b) => a + b, 0);
+  const targets = [
+    ['catalog', join('apps', 'catalog')],
+    ...apps.map((app) => [app, join('apps', 'showcase', app)]),
+    ['templates', 'templates'],
+  ];
+  for (const [name, dir] of targets) {
+    errors.push(...compare(name, count(root, dir), ALLOWANCES[name]));
+    held += Object.values(ALLOWANCES[name] ?? {}).reduce((a, b) => a + b, 0);
   }
 
   if (errors.length > 0) {
@@ -151,7 +160,7 @@ if (isMain) {
     process.exit(1);
   }
   console.log(
-    `check:design: ${apps.length} apps checked` +
+    `check:design: the catalog, ${apps.length} showcase apps and the templates checked` +
       (held > 0 ? `; ${held} older breaks allowed, to clear` : '')
   );
 }

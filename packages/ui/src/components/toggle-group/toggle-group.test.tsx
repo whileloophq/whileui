@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { render, screen, userEvent } from '../../test/render';
+import { fireEvent, render, screen, userEvent } from '../../test/render';
 import { ToggleGroup, ToggleGroupItem, ToggleGroupItemText } from './toggle-group';
 
 function Currencies(props: React.ComponentProps<typeof ToggleGroup>) {
@@ -32,6 +32,28 @@ describe('ToggleGroup', () => {
     expect(onValueChange).toHaveBeenCalledWith('EUR');
     expect(screen.getByRole('radio', { name: 'EUR' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'USD' })).not.toBeChecked();
+  });
+
+  // The browser's part, Radix moving focus, is in e2e/keyboard-patterns.spec.ts; this holds
+  // the rule that decides: focus selects only while a move key is down.
+  it('single choice selects the item an arrow key moves to, and not one focused otherwise', async () => {
+    const onValueChange = jest.fn();
+    await render(<Currencies type="single" defaultValue="USD" onValueChange={onValueChange} />);
+    const usd = screen.getByRole('radio', { name: 'USD' });
+    const eur = screen.getByRole('radio', { name: 'EUR' });
+    const jpy = screen.getByRole('radio', { name: 'JPY' });
+
+    await fireEvent(jpy, 'focus');
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    await fireEvent(usd, 'keyDown', { nativeEvent: { key: 'ArrowRight' } });
+    await fireEvent(eur, 'focus');
+    expect(onValueChange).toHaveBeenLastCalledWith('EUR');
+    expect(eur).toBeChecked();
+
+    await fireEvent(eur, 'keyUp', { nativeEvent: { key: 'ArrowRight' } });
+    await fireEvent(jpy, 'focus');
+    expect(onValueChange).toHaveBeenCalledTimes(1);
   });
 
   // On native several choices are checkboxes, each checked or not; on web the primitive

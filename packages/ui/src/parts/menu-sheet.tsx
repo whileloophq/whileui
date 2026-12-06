@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/text';
 import { Pressable, type PressableProps } from '../components/pressable';
+import { plainTextChildren } from '../lib/node-text';
 import { cn } from '../lib/cn';
 import { withoutClassOverrides } from '../lib/class-overrides';
 import { composeEventHandlers } from '../lib/compose-event-handlers';
@@ -22,10 +23,6 @@ import { useVisualTokens } from '../lib/visual-tokens';
 /**
  * The one menu behind DropdownMenu, ContextMenu and Menubar, which differ only in what
  * opens them. It rises as a sheet from the bottom edge on every platform.
- *
- * The three used to be copies of each other, and shared a defect: an item spread the
- * caller's props after its own `onPress`, so any item with an `onPress` — every real
- * one — never closed its menu.
  */
 
 interface MenuSheetContextValue {
@@ -139,7 +136,13 @@ export interface MenuSheetItemProps extends PressableProps {
   className?: string;
 }
 
-export function MenuSheetItem({ className, style, onPress, ...props }: MenuSheetItemProps) {
+export function MenuSheetItem({
+  className,
+  style,
+  onPress,
+  children,
+  ...props
+}: MenuSheetItemProps) {
   const { setOpen } = useMenuSheet();
 
   const visual = useVisualTokens();
@@ -165,7 +168,15 @@ export function MenuSheetItem({ className, style, onPress, ...props }: MenuSheet
       onPress={composeEventHandlers<GestureResponderEvent>(onPress ?? undefined, () =>
         setOpen(false)
       )}
-    />
+    >
+      {typeof children !== 'function' && plainTextChildren(children) !== undefined ? (
+        <Text className="text-foreground" style={typographyStyle(visual, 'label')}>
+          {children}
+        </Text>
+      ) : (
+        children
+      )}
+    </Pressable>
   );
 }
 
@@ -178,7 +189,7 @@ export function MenuSheetLabel({ className, children, ...props }: MenuSheetLabel
   const visual = useVisualTokens();
   return (
     <View className={cn('px-2 py-1.5', className)} {...props}>
-      {typeof children === 'string' ? (
+      {plainTextChildren(children) !== undefined ? (
         <Text
           // A section label is a heading, so rotor navigation can find it.
           accessibilityRole="header"

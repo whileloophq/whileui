@@ -37,9 +37,8 @@ describe('DrawerMenu', () => {
     jest.restoreAllMocks();
   });
 
-  // The rows past the list's first render batch were drawn but never reached the iOS
-  // accessibility tree, so VoiceOver could not reach the later entries. A drawer is
-  // short, so every row renders at once.
+  // Rows past a virtualized list's first render batch never reach the iOS accessibility
+  // tree. A drawer is short, so every row renders at once.
   it('renders every item at once, past the first virtualized batch', async () => {
     const many = [
       {
@@ -55,7 +54,7 @@ describe('DrawerMenu', () => {
     expect(screen.getByRole('button', { name: 'Item k' })).toBeOnTheScreen();
   });
 
-  // The active row was only tinted: a screen reader heard every row the same.
+  // A tint alone does not reach a screen reader.
   it('marks the row of the screen showing as selected, and only that row', async () => {
     const items = [
       { key: 'history', label: 'History' },

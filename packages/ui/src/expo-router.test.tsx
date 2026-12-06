@@ -99,8 +99,8 @@ describe('focusedScreenLayout', () => {
   });
 });
 
-// A person pressing the tab showing returned its stack to the top; an agent's `select` of it
-// was refused as a change that did nothing, since the bar still showed the same tab.
+// Pressing the tab showing returns its stack to the top, so an agent's `select` of it acts
+// too, though the bar still shows the same tab.
 describe('the tab showing, chosen again', () => {
   it('reaches the navigator for an agent, as a press does', async () => {
     const bar = tabBar(1);
@@ -119,21 +119,26 @@ describe('the tab showing, chosen again', () => {
     expect(bar.navigateToTab).not.toHaveBeenCalled();
   });
 
-  it('is still refused as unchanged in a choice that is not navigation', async () => {
+  it('is a no-op in a choice that is not navigation, which runs nothing', async () => {
+    const onValueChange = jest.fn();
     await render(
-      <RadioGroup value="free" onValueChange={() => {}} accessibilityLabel="Plan">
+      <RadioGroup value="free" onValueChange={onValueChange} accessibilityLabel="Plan">
         <RadioGroupItem value="free" label="Free" />
         <RadioGroupItem value="pro" label="Pro" />
       </RadioGroup>
     );
     const outcome = await runAgent([{ label: 'Plan', action: 'select', args: ['free'] }]);
-    expect(outcome.results[0]).toMatchObject({ ok: false });
+    expect(outcome.results[0]).toMatchObject({ ok: true, unchanged: true });
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 });
 
 describe('useTabBarPosition', () => {
   const phone = Dimensions.get('window');
-  afterEach(() => Dimensions.set({ window: phone, screen: phone }));
+  // Inside `act`: the window change re-renders whatever the test left mounted.
+  afterEach(async () => {
+    await act(() => Dimensions.set({ window: phone, screen: phone }));
+  });
 
   function Probe() {
     return <Text>{useTabBarPosition()}</Text>;
@@ -143,7 +148,7 @@ describe('useTabBarPosition', () => {
     await render(<Probe />);
     expect(screen.getByText('bottom')).toBeOnTheScreen();
     const wide = { ...phone, width: 1280, height: 860 };
-    Dimensions.set({ window: wide, screen: wide });
+    await act(() => Dimensions.set({ window: wide, screen: wide }));
     await render(<Probe />);
     expect(screen.getByText('left')).toBeOnTheScreen();
   });
@@ -152,7 +157,7 @@ describe('useTabBarPosition', () => {
 describe('FormModalRoute', () => {
   beforeEach(() => mockDispatch.mockClear());
 
-  // A swipe down, Android back or the browser's back left a half-filled form with no word.
+  // Every way out asks: a swipe down, Android back and the browser's back too.
   it('asks before leaving with unsaved input, and leaves on "Discard"', async () => {
     await render(
       <FormModalRoute title="New group" onClose={jest.fn()} onSave={jest.fn()} dirty>
@@ -168,7 +173,7 @@ describe('FormModalRoute', () => {
     await act(async () => mockPreventRemove.ask({ data: { action: leave } }));
     await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
     expect(mockDispatch).toHaveBeenCalledWith(leave);
-    // Left with the guard off; with it on, the guard caught its own leave and asked again.
+    // Leaves with the guard off, so the guard does not catch its own leave and ask again.
     expect(mockDispatch).toHaveLastReturnedWith(false);
   });
 
@@ -204,7 +209,6 @@ describe('FormModalRoute', () => {
     expect(mockPreventRemove.enabled).toBe(true);
   });
 
-  // The route's own `saving` never reached the screen: Save stayed live and saved twice.
   it('saves once when Save is tapped twice while the first save runs', async () => {
     let finish!: () => void;
     const onSave = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
@@ -245,8 +249,7 @@ describe('FormModalRoute', () => {
     expect(mockPreventRemove.enabled).toBe(false);
   });
 
-  // A toast raised by the save dropped in while the modal was still sliding away: two
-  // things moving at once. It waits for the route to go.
+  // The toast waits for the route to go, so it does not arrive while the modal slides away.
   describe('a toast its save raises', () => {
     afterEach(() => jest.useRealTimers());
 

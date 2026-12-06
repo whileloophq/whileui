@@ -135,7 +135,6 @@ export function CheckoutSummary({
         </View>
       )}
 
-      {/* Discount */}
       {discount && (
         <View className="mt-2 flex-row items-center justify-between">
           <Text className="text-muted-foreground" style={label}>
@@ -158,7 +157,6 @@ export function CheckoutSummary({
         </Text>
       </View>
 
-      {/* Checkout Button */}
       {onCheckout && (
         <Button
           className="mt-4 w-full"

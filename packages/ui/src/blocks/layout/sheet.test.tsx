@@ -156,7 +156,7 @@ describe('Sheet', () => {
     expect([content.props.style].flat(3)).toContainEqual(
       expect.objectContaining({ flexGrow: 0, flexShrink: 1 })
     );
-    // A class beats inline style on device, so `flex-1` must not be there to fight it.
+    // `flex-1` would fight the inline `flexGrow: 0`, so it must not be there.
     expect(content.props.className ?? '').not.toMatch(/\bflex-1\b/);
     await result.unmount();
 
@@ -172,7 +172,8 @@ describe('Sheet', () => {
   });
 });
 
-// Uniwind applies inline style after `className`, so the token padding beat a caller's class.
+// Uniwind applies inline style after `className`, so a token padding set inline would
+// beat a caller's class.
 describe('Sheet parts with a caller class', () => {
   const flat = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
 

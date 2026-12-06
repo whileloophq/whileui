@@ -29,23 +29,21 @@ export function AppShell({
   className,
   ...props
 }: AppShellProps) {
-  // `className` is silently dropped on react-native-safe-area-context's `SafeAreaView`:
-  // it is a native view, and Uniwind only wraps React Native's own components. Styling
-  // the safe area directly meant `AppShell` rendered with no background and no `flex-1`
-  // whenever `safeArea` was true — which is the default — and correctly when it was
-  // false. So the safe area stays bare and every style goes on the child.
-  const shell = (
-    <View className={cn('flex-1 bg-background', className)} {...props}>
+  const content = (
+    <>
       {header}
       <View className="flex-1">{loading ? (skeleton ?? null) : children}</View>
       {footer}
       {bottomNav}
-    </View>
+    </>
   );
 
-  if (!safeArea) return shell;
-
-  return <SafeAreaView style={styles.fill}>{shell}</SafeAreaView>;
+  // Paint the full shell; the bare safe-area view only insets its content.
+  return (
+    <View className={cn('flex-1 bg-background', className)} {...props}>
+      {safeArea ? <SafeAreaView style={styles.fill}>{content}</SafeAreaView> : content}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

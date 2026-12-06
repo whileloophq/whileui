@@ -73,8 +73,7 @@ describe('DatePickerModal', () => {
   });
 
   it('moves between months with named buttons, so a keyboard can use them', async () => {
-    // The calendar library drew its arrows as role-less views: on web Tab reached them
-    // and Enter did nothing.
+    // The library's own arrows are role-less views that Enter does not press on the web.
     const user = userEvent.setup();
     await render(
       <DatePickerModal open value="2026-01-15" onOpenChange={jest.fn()} onValueChange={jest.fn()} />
@@ -103,7 +102,7 @@ describe('DatePickerModal', () => {
     expect(style.borderWidth).toBeDefined();
   });
 
-  // The trigger remounted with the sheet, so on the web focus went back to the body.
+  // A trigger remounted with the sheet would hand focus to the body on the web.
   it('keeps the same trigger on the page while the sheet opens and closes', async () => {
     const picker = (open: boolean) => (
       <DatePickerModal open={open} onOpenChange={jest.fn()} trigger={<Text>Choose</Text>} />

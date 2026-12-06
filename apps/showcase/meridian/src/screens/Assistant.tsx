@@ -169,7 +169,6 @@ function AssistantTurn({ turn, onSee }: { turn: Turn; onSee: (dayKey: string) =>
   );
 }
 
-/** The conversation. */
 export function AssistantScreen() {
   const colors = useThemeColors();
   const router = useRouter();

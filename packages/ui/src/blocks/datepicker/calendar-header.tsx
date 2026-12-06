@@ -23,10 +23,10 @@ function dayNames(firstDay = 0): string[] {
 }
 
 /**
- * The month row above a calendar, built from WhileUI buttons. The calendar library drew
- * its arrows as role-less views inside an "adjustable" header: on web Tab reached them
- * and Enter and Space did nothing. Here they are named buttons with a focus ring, and the
- * month is a polite live region, so moving announces where you are. Month and day names
+ * The month row above a calendar, built from WhileUI buttons. The library's own arrows are
+ * role-less views that Enter and Space do not press on the web; here they are named
+ * buttons with a focus ring, and the month is a polite live region, so moving announces
+ * where you are. Month and day names
  * come from `LocaleConfig`, as the library's own header takes them.
  */
 export function CalendarHeader({ month, addMonth, firstDay }: CalendarHeaderProps) {

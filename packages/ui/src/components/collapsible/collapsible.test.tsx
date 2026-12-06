@@ -36,15 +36,14 @@ describe('Collapsible', () => {
         </CollapsibleContent>
       </Collapsible>
     );
-    // One button: the trigger once wrapped the Button in a second pressable.
+    // One button: the trigger does not wrap the Button in a second pressable.
     expect(screen.getAllByRole('button')).toHaveLength(1);
     const trigger = screen.getByRole('button', { name: 'Show' });
     await fireEvent.press(trigger);
     expect(trigger).toBeExpanded();
   });
 
-  // Closed `forceMount` content only faded to transparent: it still took touches, screen
-  // readers still read it, and its buttons stayed in the Tab order.
+  // Fading alone would leave closed content touchable, read aloud and in the Tab order.
   it('takes closed forceMount content out of touch, screen readers and layout', async () => {
     jest.useFakeTimers();
     try {
@@ -83,5 +82,33 @@ describe('Collapsible', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('Collapsible motion', () => {
+  const reanimated =
+    jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated');
+  let withTiming: jest.SpiedFunction<typeof reanimated.withTiming>;
+  beforeEach(() => {
+    withTiming = jest.spyOn(reanimated, 'withTiming');
+  });
+  afterEach(() => withTiming.mockRestore());
+
+  // The test wrapper turns motion off, so the fade must not run its own 200 ms.
+  it('opens at once with motion off', async () => {
+    await render(
+      <Collapsible>
+        <CollapsibleTrigger>
+          <Text>Details</Text>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <Text>Shipped Tuesday.</Text>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Details' }));
+    const options = withTiming.mock.calls.map(([, config]) => config);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.every((config) => config?.duration === 0)).toBe(true);
   });
 });

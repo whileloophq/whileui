@@ -119,8 +119,9 @@ export interface NumericInputProps
   value?: number | null;
   defaultValue?: number;
   /**
-   * Called with the figure as it is typed, then again with it brought into `min` and `max`
-   * when the field is left or submitted, before `onSubmitEditing` runs.
+   * Called with the figure as it is typed, and again when leaving or submitting the field
+   * brings it into `min` and `max`, before `onSubmitEditing` runs. A figure already in
+   * range is not reported twice.
    */
   onValueChange?: (value: number | null) => void;
   /** The lowest value; a typed figure below it is raised to it on leaving the field. */
@@ -190,11 +191,14 @@ function useNumericInputModel({
 
   // Typing reports every figure as it stands, so "1" on the way to "15" is not pushed up
   // to a minimum of 10. Leaving or submitting the field commits it: the figure is brought
-  // into range and tidied ("24." to "24"), never rounded to the step.
+  // into range and tidied ("24." to "24"), never rounded to the step, and reported again
+  // only if the range moved it.
   const commit = useCallback(() => {
     const parsed = parseNumericText(textValue);
-    if (parsed !== null) applyNumericValue(parsed);
-  }, [applyNumericValue, textValue]);
+    if (parsed === null) return;
+    if (clampValue(parsed, min, max) !== parsed) applyNumericValue(parsed);
+    else setDraft(toInputText(parsed));
+  }, [applyNumericValue, max, min, textValue]);
 
   const handleBlur = useCallback<NonNullable<TextInputProps['onBlur']>>(
     (event) => {
@@ -439,18 +443,19 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
           const name = agentLabel();
           const field = name ? `"${name}"` : 'This field';
           if (!effectiveEditable) throw new Error(`${field} is read-only.`);
+          // Setting null on an empty field never gets here: the bridge sees it is held.
           if (input === null) return model.applyNumericValue(null);
           const next = typeof input === 'number' ? input : Number(input);
           if (!Number.isFinite(next)) throw new Error(`${field} takes a number or null.`);
           if ((min !== undefined && next < min) || (max !== undefined && next > max)) {
             throw new Error(`${field} takes ${min ?? '-∞'} to ${max ?? '∞'}.`);
           }
+          if (next === model.currentValue) return 'unchanged';
           model.applyNumericValue(next);
         },
       },
     });
     const controlHeight = size === 'compact' ? visual.controlHeightSm : visual.controlHeightDefault;
-    // Steppers render as inset soft buttons, centered inside the field shell.
     const stepInset = Math.max(3, Math.round(controlHeight * 0.1));
     const stepSize = controlHeight - stepInset * 2;
     const stepRadius = Math.max(3, Math.min(visual.radiusMd, Math.round(stepSize / 3)));
@@ -483,10 +488,9 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
         </NumericAffix>
         <View
           className="min-w-0 flex-1"
-          // Inline on web as well as the classes. React Native Web applies a View's own
+          // Inline on web as well as the classes: React Native Web applies a View's own
           // defaults as classes too, and the cascade order between its sheet and
-          // Uniwind's is not ours to set; an inline style wins either way. The Select
-          // popover sizes itself inline for the same reason.
+          // Uniwind's is not ours to set; an inline style wins either way.
           style={Platform.OS === 'web' ? { minWidth: 0, flex: 1 } : undefined}
         >
           <TextInput
@@ -519,7 +523,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
             onSubmitEditing={model.handleSubmitEditing}
             keyboardType="decimal-pad"
             editable={effectiveEditable}
-            aria-invalid={ariaInvalid ?? field.invalid}
+            aria-invalid={ariaInvalid ?? (field.invalid || effectiveVariant === 'error')}
             placeholderTextColor={placeholderTextColor ?? colors.placeholder}
             {...textCursorColors(colors)}
             {...props}

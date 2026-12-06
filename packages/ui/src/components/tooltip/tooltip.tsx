@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 import { Text } from '../text';
 import * as TooltipPrimitive from '@rn-primitives/tooltip';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useOverlayPortalTarget } from '../../parts/overlay-host';
@@ -93,7 +94,7 @@ const TooltipContent: ForwardRefComponent<TooltipPrimitive.ContentRef, TooltipCo
             style={resolvedStyle}
             {...props}
           >
-            {typeof children === 'string' ? (
+            {plainTextChildren(children) !== undefined ? (
               <Text className="text-primary-foreground" style={typographyStyle(visual, 'caption')}>
                 {children}
               </Text>

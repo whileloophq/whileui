@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoAxeViolations } from './apps/smoke';
+import { expectNoAxeViolations } from './smoke';
 import { openCategory, openShowcase } from './showcase';
 
 async function openGlazes(page: Page) {

@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { agentQuery } from '../../core/agent-registry';
 import { fireEvent, render, screen } from '../../test/render';
 import { Text } from '../text';
 import { Tabs, TabsContent, TabsList, TabsTrigger, TabsTriggerText } from './tabs';
@@ -37,6 +38,19 @@ describe('Tabs', () => {
     expect(screen.getByText('Source')).toBeOnTheScreen();
   });
 
+  it('names the tablist, not the view around it, with the name the root is given', async () => {
+    await render(
+      <Tabs defaultValue="preview" aria-label="Preview or code" testID="root">
+        <TabsList>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+
+    expect(screen.getByLabelText('Preview or code').props.accessibilityRole).toBe(TAB_GROUP_ROLE);
+    expect(screen.getByTestId('root').props['aria-label']).toBeUndefined();
+  });
+
   // `style` goes after the token style, so a caller can change a trigger's geometry.
   it("lets a caller style override a trigger's token geometry and fill", async () => {
     await render(
@@ -59,11 +73,14 @@ describe('Tabs', () => {
 });
 
 describe('Tabs trigger text', () => {
-  it('draws a string label as text that knows whether its tab is active', async () => {
+  it('draws an interpolated JSX label as text that knows whether its tab is active', async () => {
+    const count = 2;
     await render(
-      <Tabs defaultValue="preview">
+      <Tabs defaultValue="preview" aria-label="Source tabs">
         <TabsList>
-          <TabsTrigger value="preview">Preview</TabsTrigger>
+          <TabsTrigger value="preview">
+            <>Preview ({count})</>
+          </TabsTrigger>
           <TabsTrigger value="code">
             <TabsTriggerText>Code</TabsTriggerText>
           </TabsTrigger>
@@ -71,8 +88,12 @@ describe('Tabs trigger text', () => {
       </Tabs>
     );
 
-    expect(screen.getByRole('tab', { name: 'Preview' })).toBeSelected();
-    const active = String(screen.getByText('Preview').props.className);
+    expect(screen.getByRole('tab', { name: 'Preview (2)' })).toBeSelected();
+    expect(agentQuery('Source tabs')[0]?.state?.items).toMatchObject([
+      { id: 'preview', label: 'Preview (2)' },
+      { id: 'code', label: 'Code' },
+    ]);
+    const active = String(screen.getByText('Preview (2)').props.className);
     const inactive = String(screen.getByText('Code').props.className);
     expect(active).toContain('text-foreground');
     expect(active).not.toContain('text-muted-foreground');
@@ -83,7 +104,9 @@ describe('Tabs trigger text', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Code' }));
     expect(String(screen.getByText('Code').props.className)).not.toContain('text-muted-foreground');
-    expect(String(screen.getByText('Preview').props.className)).toContain('text-muted-foreground');
+    expect(String(screen.getByText('Preview (2)').props.className)).toContain(
+      'text-muted-foreground'
+    );
   });
 });
 

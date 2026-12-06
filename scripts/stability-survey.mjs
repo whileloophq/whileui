@@ -1,7 +1,6 @@
 /**
- * Generates the headline table of docs/stability.md from the source, so it cannot go
- * stale the way the hand count did twice. The table sits between
- * `<!-- stability:headline -->` and `<!-- /stability:headline -->`.
+ * Generates the headline table of docs/stability.md from the source, so it cannot drift.
+ * The table sits between `<!-- stability:headline -->` and `<!-- /stability:headline -->`.
  *
  *   node scripts/stability-survey.mjs --write   regenerate the table
  *   node scripts/stability-survey.mjs           fail if the table differs from the source
@@ -17,8 +16,8 @@
  * with a block's basename; a test with a chart's basename, or a test in charts/ that
  * imports the chart by name (the five share one suite).
  *
- * The Tier 1 table stays hand-maintained, because production call sites are in private
- * consumers. A `candidate` is a Tier 1 family with a suite.
+ * The Tier 1 table stays hand-maintained: its evidence is production use, which the source
+ * cannot show. A `candidate` is a Tier 1 family with a suite.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';

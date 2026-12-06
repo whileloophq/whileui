@@ -3,7 +3,7 @@ import { Text, View, type PressableInstance, type TextProps, type ViewProps } fr
 import { Pressable, type PressableProps } from '../pressable';
 import { agentNameOf } from '../../lib/agent-control';
 import { Spinner } from '../spinner';
-import { AgentTextScope, markAgentTextPart, useAgentText } from '../../lib/agent-control';
+import { markAgentTextPart, scopeAgentText, useAgentText } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { focusRing } from '../../lib/focus-ring';
@@ -79,8 +79,7 @@ function getButtonStyleTokens(
 
 const BUTTON_TEXT_ROLE: Record<string, TypographyRole> = {
   default: 'label',
-  // Label size: a small control is shorter, not harder to read. Caption text (11px in
-  // most presets) made the action look like a footnote.
+  // Label size: a small control is shorter, not harder to read.
   sm: 'label',
   lg: 'body',
   icon: 'label',
@@ -135,8 +134,8 @@ export interface ButtonTextProps extends TextProps {
   className?: string;
 }
 
-// Placement comes from where the icon sits among the button's children — React Native
-// has no `order`, so a `position` prop could only ever have been decorative.
+// Placement comes from where the icon sits among the button's children: React Native's
+// flexbox has no `order`.
 export interface ButtonIconProps extends ViewProps {
   className?: string;
 }
@@ -263,7 +262,7 @@ function ButtonText({
       {...props}
     />
   );
-  return scoped ? <AgentTextScope>{text}</AgentTextScope> : text;
+  return scopeAgentText(text, scoped);
 }
 
 ButtonText.displayName = 'ButtonText';

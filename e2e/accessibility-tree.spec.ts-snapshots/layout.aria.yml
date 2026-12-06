@@ -31,7 +31,8 @@
 - text: A message field docked above the keyboard, with example prompts Write to the studio from a full screen, with the field kept above the keyboard.
 - button "Open keyboard screen"
 - button "Attach": 
-- textbox /e\.g\..*/
+- textbox "Activity note":
+  - /placeholder: /e\.g\..*/
 - button "Send": 
 - heading "Forms and the keyboard" [level=2]
 - text: The focused field stays above the keyboard, in a native sheet too

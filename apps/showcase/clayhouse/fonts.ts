@@ -24,9 +24,9 @@ export const fontMap: FontFamilyMap = {
   'font-semibold': 'Geist_600SemiBold',
   'font-bold': 'InstrumentSerif_400Regular',
   'font-extrabold': 'InstrumentSerif_400Regular',
+  // The instrument labels: kiln readings, cone numbers, stock levels, dates.
+  'font-mono': 'GeistMono_500Medium',
 };
-
-export const mono = { fontFamily: 'GeistMono_500Medium' } as const;
 
 /** The italic cut, for the one or two words on a screen that deserve a voice. */
 export const serifItalic = { fontFamily: 'InstrumentSerif_400Regular_Italic' } as const;

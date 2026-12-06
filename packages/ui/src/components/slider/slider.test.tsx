@@ -89,10 +89,12 @@ describe('Slider', () => {
     ).toMatchObject({ ok: true, state: { value: 15 } });
     expect(onValueCommit).toHaveBeenCalledWith(15);
     expect(thumb('Tip').props['aria-valuenow']).toBe(15);
-    // A value that rounds to where it is says so, rather than that nothing happened.
+    // A value that rounds to where it is changes nothing, as so small a drag would not.
+    onValueCommit.mockClear();
     expect(
       (await runAgent([{ label: 'Tip', action: 'set', args: [16] }])).results[0]
-    ).toMatchObject({ ok: false, error: '"Tip" rounds 16 to steps of 5: 15, as it is now.' });
+    ).toMatchObject({ ok: true, unchanged: true, state: { value: 15 } });
+    expect(onValueCommit).not.toHaveBeenCalled();
   });
 
   describe('with motion on', () => {

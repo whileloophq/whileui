@@ -6,13 +6,9 @@ import, grouped as an app would reach for them.
 ## Components
 
 Each component's props, examples and platform notes are in the
-[reference](reference.md). Adding an export? It goes in a table here; the build reads
-these tables for the docs it ships to agents and fails on a name the package does not
-export.
-
-A name marked **Experimental** may still change in a minor release; everything else
-follows semver. [stability.md](stability.md) gives each family's maturity and the
-evidence behind it.
+[reference](reference.md). A name marked **Experimental** may still change in a minor
+release; everything else follows semver. [stability.md](stability.md) gives each family's
+maturity and the evidence behind it.
 
 ### Primitives
 
@@ -79,6 +75,8 @@ evidence behind it.
 | **useCarousel**        | Experimental paging behavior: a snapping scroll view, the slide in view, slides announced by place, `go`                           |
 | **useRating**          | Experimental star rating behavior: adjustable role, keys, taps on stars, fractional fills read-only                                |
 | **useHoldToRepeat**    | Experimental press that steps once and keeps stepping while held, faster after a second: a stepper's plus and minus                |
+| **useStepper**         | Experimental tactile numeric stepper: clamping, float-safe stepping, hold-to-repeat, adjustable VoiceOver/keyboard and agent `set` |
+| **useSteps**           | Experimental multi-step wizard and progress tracker: index, progress, `next`/`back`/`go`, `aria-current="step"` and agent control  |
 | **useAmountInput**     | Experimental money entry: decimals and keyboard by currency, exact minor units, an agent's `set` held to the same rules            |
 | **useFocusChain**      | Experimental Return-moves-to-next for a form: Next on each field, the submit key on the last, a multiline field skipped            |
 | **AgentHidden**        | Experimental: keeps the controls inside it out of the agent bridge's reach                                                         |
@@ -138,9 +136,9 @@ evidence behind it.
 
 ## Blocks
 
-### Auth (copy from the showcase templates)
+### Auth (copy from the templates)
 
-Copy from [`apps/showcase/catalog/templates/auth/`](../apps/showcase/catalog/templates/auth):
+Copy from [`templates/auth/`](../templates/auth):
 
 | Block                  | File                       | Description                           |
 | ---------------------- | -------------------------- | ------------------------------------- |
@@ -201,9 +199,9 @@ Copy from [`apps/showcase/catalog/templates/auth/`](../apps/showcase/catalog/tem
 | **ChatMessageBubble** | Message bubble (user/assistant, big/small text)                 |
 | **ChatSuggestions**   | One row of suggestion chips that scrolls and fades              |
 
-### Profile and settings (copy from the showcase templates)
+### Profile and settings (copy from the templates)
 
-Copy from [`apps/showcase/catalog/templates/profile/`](../apps/showcase/catalog/templates/profile):
+Copy from [`templates/profile/`](../templates/profile):
 
 | Block               | File                   | Description                         |
 | ------------------- | ---------------------- | ----------------------------------- |

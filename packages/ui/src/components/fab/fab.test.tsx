@@ -35,8 +35,8 @@ describe('FAB', () => {
   });
 
   it('keeps a caller style function working alongside its shadow', async () => {
-    // A Pressable style may be a function of press state. Dropping it into a style
-    // array silently discards it, which is the defect `select.tsx` documents.
+    // A Pressable style may be a function of press state; dropped into a style array, it
+    // is silently lost.
     const style = jest.fn(() => ({ opacity: 1 }));
     await render(
       <FAB label="Add" style={style}>
@@ -63,8 +63,8 @@ describe('FAB placement', () => {
   });
 
   it('lays out inline inside a FABGroup, so the group places it once', async () => {
-    // Floating inside a floating group offset it twice: the main FAB landed up and to
-    // the left of the small one and covered it.
+    // The group lays its FABs out; a FAB that floated too would be offset twice and cover
+    // the one beside it.
     await render(
       <FABGroup safeArea>
         <FAB label="More" size="sm" />

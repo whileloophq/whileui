@@ -32,6 +32,19 @@ it('toggles independent items and ignores disabled items', async () => {
   expect(onValueChange).toHaveBeenCalledTimes(2);
 });
 
+it('returns group props naming the checkbox group and supports direct toggle', async () => {
+  const { result } = await renderHook(() =>
+    useMultiSelection({ items: ITEMS, label: 'Letters', defaultValue: ['a'] })
+  );
+  expect(result.current.getGroupProps()).toEqual({
+    role: 'group',
+    'aria-label': 'Letters',
+  });
+
+  await act(() => result.current.toggle('b'));
+  expect(result.current.selected).toEqual(['a', 'b']);
+});
+
 it('reports changes in controlled mode and reads the current caller value', async () => {
   const onValueChange = jest.fn();
   const { result, rerender } = await renderHook(

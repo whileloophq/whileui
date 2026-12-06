@@ -112,8 +112,8 @@ export interface VisualTokenSpec {
 }
 
 /**
- * App-owned visual tuning contract for WhileUI.
- * These are intentionally exhaustive because the package is primarily for internal app use.
+ * Every visual token WhileUI reads: the package owns the names, fallbacks and bounds; apps
+ * own the values.
  */
 export const VISUAL_TOKEN_SPECS: readonly VisualTokenSpec[] = [
   { key: 'radiusSm', cssVar: '--ui-radius-sm', fallback: 10, kind: 'pixel', group: 'foundation' },

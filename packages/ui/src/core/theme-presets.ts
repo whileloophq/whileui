@@ -8,11 +8,9 @@ import { deriveThemeColors, type ThemeBaseColors } from './theme-derive';
 import { VISUAL_TOKEN_SPECS, type VisualTokens } from './visual-token-contract';
 
 /**
- * Canonical full-package theme presets.
- * A preset pairs a color palette (light + dark) with visual token overrides
- * (shape, density, depth, typography). Switching presets should make the
- * whole package feel like a different product — that is the acceptance test
- * for the token system.
+ * A preset pairs a colour palette, light and dark, with visual token overrides for shape,
+ * density, depth and type. Switching presets should make every component feel like a
+ * different product: that is the test of the token system.
  */
 
 export interface ThemePreset {
@@ -30,17 +28,11 @@ export interface ThemePreset {
 }
 
 /**
- * Build a preset from the 25 base colors, deriving the other 27.
+ * Build a preset from the 25 base colours, deriving the other 27 with `deriveThemeColors`.
+ * Prefer it to a `ThemePreset` literal, whose `light` and `dark` take all 52 keys and invite
+ * a hand-written derivation that drifts from the library's own.
  *
- * Prefer this to writing a `ThemePreset` literal. `visual` has always been
- * `Partial`, but `light` and `dark` are the full 52-key `ThemeColors`, so the
- * literal form asks an author for every active variant, soft variant, overlay,
- * surface, interaction state and shadow — values `deriveThemeColors` already
- * computes from the palette. Nothing in the literal's type points at that helper,
- * and the predictable result is a hand-written derivation that drifts from the
- * library's own. The Atelier preset below is 110 lines for this reason.
- *
- * Override a derived value by spreading the result:
+ * Override a derived value on the result:
  *
  * ```ts
  * const preset = createThemePreset({ name, description, light, dark });
@@ -289,8 +281,8 @@ export function themePresetToCssVariables(preset: ThemePreset): {
 
 /**
  * Tailwind theme variables derived from the visual tokens. The `--ui-*` values are bare
- * numbers for React Native styles, so no utility class could read them: an app's own
- * `rounded-md` was Tailwind's fixed 6px while the preset's controls used another radius.
+ * numbers for React Native styles, which no utility class reads; these give an app's own
+ * `rounded-md` and `h-control` the preset's values rather than Tailwind's defaults.
  */
 function utilityVariables(preset: ThemePreset, scheme: 'light' | 'dark'): Record<string, string> {
   const tokens = scheme === 'dark' ? { ...preset.visual, ...preset.darkVisual } : preset.visual;
@@ -307,6 +299,12 @@ function utilityVariables(preset: ThemePreset, scheme: 'light' | 'dark'): Record
     '--spacing-control': value('controlHeightDefault'),
     '--spacing-control-lg': value('controlHeightLg'),
   };
+}
+
+function renderVars(vars: Record<string, string>, indent: string): string {
+  return Object.entries(vars)
+    .map(([name, value]) => `${indent}${name}: ${value};`)
+    .join('\n');
 }
 
 /**
@@ -337,10 +335,6 @@ export function themePresetsToCss(
     );
   }
 
-  const renderVars = (vars: Record<string, string>, indent: string) =>
-    Object.entries(vars)
-      .map(([name, value]) => `${indent}${name}: ${value};`)
-      .join('\n');
   const variant = (name: string, preset: ThemePreset, scheme: 'light' | 'dark') => {
     const variables = themePresetToCssVariables(preset);
     const colors = variables[scheme];
@@ -367,6 +361,9 @@ export function themePresetsToCss(
     `/* WhileUI presets: ${names.join(', ')}. The default, ${fallback.name}, also fills light and dark. */`,
     `@theme {`,
     renderVars(themePresetToCssVariables(fallback).visual, '  '),
+    // Tailwind makes a utility class only from a variable `@theme` declares, not one set in
+    // the variants alone. Each variant then sets its own value.
+    renderVars(utilityVariables(fallback, 'light'), '  '),
     `}`,
     ``,
     `@layer theme {`,
@@ -381,10 +378,6 @@ export function themePresetsToCss(
 /** Render a preset as ready-to-paste CSS blocks. */
 export function themePresetToCss(preset: ThemePreset): string {
   const { light, dark, visual } = themePresetToCssVariables(preset);
-  const renderVars = (vars: Record<string, string>, indent: string) =>
-    Object.entries(vars)
-      .map(([name, value]) => `${indent}${name}: ${value};`)
-      .join('\n');
   // A utility variable that a dark-only token changes goes in both schemes, as the
   // `--ui-*` ones do: Uniwind refuses themes whose variables differ.
   const lightUtilities = utilityVariables(preset, 'light');

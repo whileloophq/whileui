@@ -135,7 +135,7 @@ export function ListItem({
       {/* A row's control is the row's: an agent tells two rows' `Mute` apart by title. */}
       {action ? <AgentSection label={title}>{action}</AgentSection> : null}
       {/* The chevron promises a tap, so only a pressable item draws one, and it is hidden
-          from screen readers: inside a pressable its glyph joined the spoken label. */}
+          from screen readers: inside a pressable its glyph would join the spoken label. */}
       {!action && !rightIcon && pressable && (
         <Text
           aria-hidden

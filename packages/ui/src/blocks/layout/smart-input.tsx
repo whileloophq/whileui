@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import { View, TextInput, type TextInputInstance, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '../../lib/cn';
+import { useAgentTextField } from '../../lib/agent-control';
 import { focusField, focusFieldWrapper } from '../../lib/focus-ring';
 import { useKeyboardHeight } from '../../lib/keyboard-height';
 import { useThemeColors } from '../../lib/theme-colors';
@@ -84,8 +85,7 @@ function useRotatingPlaceholder({
 
   useEffect(() => {
     const examples = examplesKey ? examplesKey.split(SEPARATOR) : [];
-    // The reduced-motion placeholder is derived below, not animated — there is no timer
-    // to start and nothing for this effect to do.
+    // Under reduced motion the placeholder is derived below, with no timer.
     if (!active || reduceMotion || examples.length === 0) return;
 
     // One timeout at a time, each due when its own step is: a character typed, the pause
@@ -201,15 +201,13 @@ export const SmartInput: ForwardRefComponent<TextInputInstance, SmartInputProps>
     const visual = useVisualTokens();
     const font = useFieldFont(inputClassName);
     const card = variant === 'card';
-    // A card is one surface, so its controls sit an even inset from its edge, and beside a
-    // slot the field keeps only enough padding that a glyph's overhang is not clipped. The
-    // text starts just past the slot's glyph, not a gap, a slot's padding and a field's
-    // padding later.
+    // A card is one surface, so its controls sit an even inset from its edge. Beside a slot
+    // the field keeps only enough padding not to clip a glyph's overhang.
     const inset = card ? visual.controlPaddingYSm : visual.controlPaddingXSm;
     const textInset = visual.controlPaddingYSm / 2;
     const lineHeight = Math.round(visual.fontSizeSm * 1.4);
     const fieldBorder = card ? 0 : visual.borderWidthControl;
-    // Risen with the keyboard, the bar no longer sits over the home indicator.
+    // Above the keyboard, the bar is clear of the home indicator.
     const keyboardUp = useKeyboardHeight() > 0;
     const bottomPadding =
       safeArea && !keyboardUp
@@ -227,6 +225,16 @@ export const SmartInput: ForwardRefComponent<TextInputInstance, SmartInputProps>
       pauseDuration: placeholderPauseDuration,
       clearInterval: placeholderClearInterval,
       onChangeText,
+    });
+    const text = useAgentTextField({
+      label: () => props['aria-label'] ?? props.accessibilityLabel ?? placeholder,
+      value,
+      defaultValue,
+      onChangeText:
+        value !== undefined && !onChangeText ? undefined : placeholderState.onChangeText,
+      editable: editable && !props.readOnly,
+      secret: props.secureTextEntry,
+      maxLength: props.maxLength,
     });
 
     return (
@@ -309,9 +317,9 @@ export const SmartInput: ForwardRefComponent<TextInputInstance, SmartInputProps>
           placeholderTextColor={placeholderTextColor ?? colors.placeholder}
           {...textCursorColors(colors)}
           placeholder={placeholderState.placeholder}
-          value={value}
+          value={text.value}
           defaultValue={defaultValue}
-          onChangeText={placeholderState.onChangeText}
+          onChangeText={text.onChangeText}
           editable={editable}
           onFocus={(event) => {
             setFocused(true);

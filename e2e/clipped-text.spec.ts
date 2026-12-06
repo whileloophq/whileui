@@ -4,8 +4,7 @@ import { CATEGORIES, openCategory, openShowcase, waitForAnimations } from './sho
 
 /**
  * No word is cut by the edge of the box it sits in, in any look, at phone or tablet
- * width. A scrolling row may cut at a side only while it fades there. A category strip
- * that cut "Overlays" to "Over" at a pill's rounded edge, in every look, is why.
+ * width. A scrolling row may cut at a side only while it fades there.
  */
 test('the check finds a cut word, and excuses a cut only at a side the row fades', async ({
   page,

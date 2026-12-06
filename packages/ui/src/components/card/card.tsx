@@ -121,8 +121,7 @@ const CardTitle: ForwardRefComponent<TextInstance, CardTitleProps> = React.forwa
     return (
       <Text
         ref={ref}
-        // A heading, so a screen reader can move between cards by title. Without it,
-        // apps hand-wrote their own card titles to get the role.
+        // A heading, so a screen reader can move between cards by title.
         accessibilityRole="header"
         className={cn('font-semibold text-card-foreground tracking-tight', className)}
         style={[withoutClassOverrides(typographyStyle(visual, 'title'), className), style]}

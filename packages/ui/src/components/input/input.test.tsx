@@ -47,6 +47,11 @@ describe('Input', () => {
     expect(screen.getByPlaceholderText('Email')).toBeDisabled();
   });
 
+  it('says it is invalid when it shows the error variant', async () => {
+    await render(<Input accessibilityLabel="Email" variant="error" />);
+    expect(screen.getByLabelText('Email').props['aria-invalid']).toBe(true);
+  });
+
   it('renders prefix and suffix content', async () => {
     await render(<Input placeholder="Amount" prefix={<Text>$</Text>} suffix={<Text>USD</Text>} />);
     expect(screen.getByText('$')).toBeOnTheScreen();
@@ -62,7 +67,7 @@ describe('Input', () => {
   it('never carries a line height on a single-line field, which iOS would leave behind', async () => {
     await render(<Input accessibilityLabel="Search" style={{ lineHeight: 60, color: 'red' }} />);
     const style = StyleSheet.flatten(screen.getByLabelText('Search').props.style);
-    // A reused native field kept a line height for its placeholder, drawing it half a line low.
+    // A reused native field keeps the line height for its placeholder, half a line low.
     expect(style.lineHeight).toBeUndefined();
     // The caller's style is merged with the token style, not swapped in for it.
     expect(style.color).toBe('red');

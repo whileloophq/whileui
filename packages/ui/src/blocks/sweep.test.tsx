@@ -3,7 +3,7 @@ import { ProductCard } from './commerce/product-card';
 import { PricingCard } from './commerce/pricing-card';
 import { ListItem } from './lists/list-item';
 
-/** Findings from the accessibility sweep: each failed before its fix. */
+/** Accessibility contracts across blocks: roles, names and touch targets. */
 describe('sweep', () => {
   it('a pressable ProductCard is a button; a static one is not', async () => {
     await render(
@@ -103,8 +103,8 @@ describe('BottomNav names each tab itself', () => {
         ]}
       />
     );
-    // iOS built "3, Home" from the children, badge first, and on device the active tab
-    // also exposed its icon glyph as an element of its own.
+    // iOS builds "3, Home" from the children, badge first, and exposes the icon glyph on
+    // its own.
     expect(screen.getByRole('tab', { name: 'Home, 3' }).props.accessibilityLabel).toBe('Home, 3');
     expect(screen.getByRole('tab', { name: 'Inbox' }).props.accessibilityLabel).toBe('Inbox');
   });

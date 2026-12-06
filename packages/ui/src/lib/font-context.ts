@@ -1,17 +1,15 @@
 import { createContext, useContext } from 'react';
 
 /**
- * Map of Tailwind font-weight class names to the actual font family name
- * registered via expo-font / useFonts, plus two optional faces of their own: one for
- * display and heading text, and a monospaced one for code.
- *
- * Consumers provide this via <FontProvider> at the app root.
+ * Maps Tailwind font-weight classes to the family names registered with `useFonts`, plus
+ * two optional faces by role: display and heading text, and monospaced code. Provide it
+ * with `FontProvider` at the app root.
  */
 export interface FontFamilyMap {
   'font-thin'?: string;
   'font-extralight'?: string;
   'font-light'?: string;
-  'font-normal': string; // required – fallback / default
+  'font-normal': string; // The fallback for every weight left unset.
   'font-medium'?: string;
   'font-semibold'?: string;
   'font-bold'?: string;
@@ -35,9 +33,8 @@ const isFaceClass = (cls: string): cls is 'font-display' | 'font-mono' =>
 
 export interface ResolvedFont {
   fontFamily: string;
-  /** Omit fontWeight — with explicit font files (Nunito_700Bold etc.) the family
-   *  name encodes weight. Passing fontWeight on Android triggers synthetic bold
-   *  (setTypeface(_, BOLD)) which distorts B, D, P, R. */
+  // No fontWeight: the family name encodes the weight, and fontWeight on Android adds a
+  // synthetic bold over it that distorts B, D, P and R.
 }
 
 const FontContext = createContext<FontFamilyMap | null>(null);
@@ -48,21 +45,16 @@ const FONT_WEIGHT_RE =
   /\bfont-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)\b/g;
 
 export interface ResolvedFontResult {
-  /** Style object with fontFamily to apply via style prop (no fontWeight). */
+  /** Apply through `style`; it carries no fontWeight. */
   style: ResolvedFont;
-  /** className with font-weight classes stripped so Uniwind can't generate
-   *  a conflicting fontFamily from --font-sans / CSS custom rules. */
+  /** The class without weight classes, so Uniwind cannot draw a family over `style`. */
   className: string;
 }
 
 /**
- * Resolve className to the correct fontFamily and return a cleaned className
- * with font-weight classes removed.
- *
- * On Android, Uniwind's className-generated fontFamily (from --font-sans)
- * overrides the style prop, causing the wrong font file to be used for
- * non-default weights. Stripping the font-weight classes from className
- * ensures the style prop is the sole source of font info.
+ * Resolves a class to its font family and returns the class with the weight classes
+ * removed. On Android, the family Uniwind derives from a class (`--font-sans`) overrides
+ * `style`, so the weight classes are stripped to leave `style` the only source.
  */
 export function useResolveFontFamily(className?: string): ResolvedFontResult | undefined {
   const map = useContext(FontContext);
@@ -101,11 +93,9 @@ export function useResolveFontFamily(className?: string): ResolvedFontResult | u
 
 /**
  * The family a text field types in, from the weight class on the field's own text, or the
- * app's regular weight. Without it a field on iOS and Android typed in the system font
- * beside text in the app's own, because a `TextInput` reads no family from
- * `FontProvider`, and a `font-semibold` on the field drew nothing. Apply `style` and use
- * `className` in place of the field's class: it drops the weight classes, as `Text` does.
- * With no `FontProvider`, the class is returned whole and the platform draws the weight.
+ * app's regular weight: a `TextInput` reads no family from `FontProvider`. Apply `style`
+ * and use `className` in place of the field's class: it drops the weight classes, as
+ * `Text` does. With no `FontProvider`, the class is returned whole.
  */
 export function useFieldFont(className?: string): { style?: ResolvedFont; className?: string } {
   return useResolveFontFamily(className) ?? { className };

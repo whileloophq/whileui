@@ -62,7 +62,7 @@
 - button "What if a client cancels?"
 - text: What's included
 - button "Show"
-- tablist:
+- tablist "Preview or code":
   - tab "Preview" [selected]
   - tab "Code"
 - tabpanel "Preview":

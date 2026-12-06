@@ -39,16 +39,16 @@ export interface UseSingleSelectionProps {
   /**
    * A press on the chosen item is an action of its own, as on a navigation bar, where it
    * returns the tab's stack to the top. An agent's `select` of it then calls
-   * `onValueChange` as the press does, instead of being refused as unchanged.
+   * `onValueChange` as the press does, instead of succeeding at once as a no-op.
    * @default false
    */
   reselect?: boolean;
 }
 
 /**
- * The role of a group of tabs. iOS gives VoiceOver its tab bar, "Groups, tab, 3 of 5", only
- * for `tabbar`; `tablist`, the role the web and Android read, gives it nothing there, so
- * each tab was a bare word.
+ * The role of a group of tabs. VoiceOver announces a tab bar, "Groups, tab, 3 of 5", only
+ * for `tabbar`; under `tablist`, the role the web and Android read, each tab on iOS is a
+ * bare word.
  */
 export const TAB_GROUP_ROLE = Platform.OS === 'ios' ? 'tabbar' : 'tablist';
 

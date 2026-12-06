@@ -38,13 +38,11 @@ const GAP = 12;
 
 /**
  * Scrolls `scrollView` down just far enough that `node` ends `GAP` points above whichever
- * comes first, the keyboard or the scroll view's own bottom edge, and not at all when it
- * already does. The bottom edge matters inside a surface that has lifted itself above the
- * keyboard, such as a sheet, where a footer sits between the list and the keyboard. React
- * Native's `scrollResponderScrollNativeHandleToKeyboard` assumes the scroll view starts at
- * the top of the screen, so under a header it stops short by the header's height; this
- * measures where the scroll view really is. Nothing happens on the web, where the browser
- * reveals the focused field itself.
+ * comes first, the keyboard or the scroll view's own bottom edge (a sheet's footer sits
+ * between the two). React Native's `scrollResponderScrollNativeHandleToKeyboard` assumes
+ * the scroll view starts at the top of the screen and stops short under a header; this
+ * measures where it really is. Nothing happens on the web, where the browser reveals the
+ * focused field itself.
  */
 export function revealAboveKeyboard(scrollView: unknown, node: ViewInstance): void {
   if (Platform.OS === 'web') return;
@@ -94,9 +92,9 @@ interface FocusableNode extends ViewInstance {
 /**
  * For a field that grows as its text does, such as a `Textarea`: returns the
  * `onContentSizeChange` that keeps the field's bottom, where the new line is, above the
- * keyboard. iOS scrolls the caret into view once, when the keyboard opens; a line added
- * after that went under the keyboard. Acts only while the field has focus, inside a
- * scroll view that provides `KeyboardRevealContext`, and calls the caller's handler too.
+ * keyboard: iOS scrolls the caret into view only once, when the keyboard opens. Acts only
+ * while the field has focus, inside a scroll view that provides `KeyboardRevealContext`,
+ * and calls the caller's handler too.
  */
 export function useRevealWhileGrowing<E>(
   field: RefObject<FocusableNode | null>,

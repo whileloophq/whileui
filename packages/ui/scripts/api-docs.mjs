@@ -17,7 +17,6 @@ import { createApiReader, renderTable } from './api-tables.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 /** Every file that can hold a generated table, in the order the agent docs join them. */
-// Read in this order as one document: the README, the component index, then the reference.
 export const DOC_FILES = ['README.md', 'docs/components.md', 'docs/reference.md'].map((file) =>
   join(ROOT, file)
 );

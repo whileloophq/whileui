@@ -96,7 +96,7 @@ const Switch: ForwardRefComponent<PressableInstance, SwitchProps> = React.forwar
             : undefined
         }
         // The pressable is the control, so names, test IDs and layout handlers belong on it.
-        // Spread on the inner view, a caller's `accessibilityLabel` named nothing on web.
+        // Spread on the inner view, a caller's `accessibilityLabel` would name nothing on web.
         {...props}
       >
         {label ? <ControlLabel label={label} description={description} leading={leading} /> : null}

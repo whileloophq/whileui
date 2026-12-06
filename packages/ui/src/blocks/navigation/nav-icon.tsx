@@ -10,8 +10,8 @@ export interface NavIconState {
 
 /**
  * A tab's icon. Pass a function to colour it with the tab: an icon font takes a colour
- * value, not a class, so an element with a fixed colour stayed grey on the active tab —
- * on `FloatingBottomNav` grey on the primary pill. A plain element is drawn as given.
+ * value, not a class, so an element with a fixed colour stays grey on the active tab,
+ * even on `FloatingBottomNav`'s primary pill. A plain element is drawn as given.
  *
  * @example icon: ({ color }) => <Feather name="home" size={22} color={color} />
  */

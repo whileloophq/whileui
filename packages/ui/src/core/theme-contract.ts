@@ -175,10 +175,7 @@ export const WHILEUI_DARK_THEME_COLORS: ThemeColors = {
   placeholder: '#c5bad9',
 };
 
-/**
- * App-owned theme contract for WhileUI.
- * The package owns token names and fallbacks; apps own the actual values.
- */
+/** Every colour token: the package owns the names and fallbacks; apps own the values. */
 export const THEME_TOKEN_SPECS: readonly ThemeTokenSpec[] = [
   {
     key: 'primary',

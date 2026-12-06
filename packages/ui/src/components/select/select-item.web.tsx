@@ -27,7 +27,7 @@ export const SelectItem: ForwardRefComponent<SelectPrimitive.ItemRef, SelectItem
         ref={ref}
         className={cn(
           'active:bg-state-pressed group relative flex w-full flex-row items-center gap-3 pr-10',
-          // A tinted background alone was too faint to find, so focus also draws the ring.
+          // A tinted background alone is too faint to find, so focus also draws the ring.
           'focus:bg-state-hover focus:text-foreground cursor-default',
           focusRingInset,
           className

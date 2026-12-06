@@ -20,9 +20,8 @@ import { FontProvider } from './font-context';
 import { MenuSheetLabel } from '../parts/menu-sheet';
 
 /**
- * Every part that draws its own words, under an app font. These rendered React Native's
- * Text, which reads nothing from FontProvider, so they stayed in the system face while the
- * rest of the screen used the app's — on iOS, Android and the web alike.
+ * Every part that draws its own words takes the app font: React Native's own Text reads
+ * nothing from FontProvider.
  */
 describe('library text takes the app font', () => {
   it('in alerts, avatars, rows, fields, segments, toggle groups and menu labels', async () => {

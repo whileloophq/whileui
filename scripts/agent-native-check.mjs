@@ -87,7 +87,7 @@ try {
   // No toast: the saved name on the card is the confirmation, which Maestro reads below.
   // The bridge sees the save finish as the screen behind coming back within reach. An
   // `expect` is refused while the sheet covers the field, and reads it once it closes; a
-  // `set` to the value the field already holds would fail as a step that changed nothing.
+  // `set` to the value the field already holds would pass at once, proving nothing.
   await until(
     async () =>
       (
@@ -205,6 +205,28 @@ try {
     stdio: 'inherit',
   });
   check(true, 'Maestro sees the Preview tab and the email on screen');
+
+  const chat = await call('act', {
+    timeout: 60000,
+    steps: [
+      { label: 'Menu', action: 'select', args: ['chat'] },
+      { label: 'Ask about dinner', action: 'set', args: ['Make it vegetarian'] },
+      { label: 'Send message', action: 'press' },
+    ],
+  });
+  check(chat.ok, `writes and sends a Chat draft ${JSON.stringify(chat.results.at(-1))}`);
+  await until(async () => {
+    const { sections } = await call('read');
+    return sections.some((section) =>
+      section.lines.some(({ text }) =>
+        text.startsWith('Which recipe? Pick one from your saved list')
+      )
+    );
+  }, 'reads the reply through the bridge');
+  execFileSync('maestro', [...device, 'test', 'e2e/maestro/agent/chat-replied.yaml'], {
+    stdio: 'inherit',
+  });
+  check(true, 'Maestro sees the reply produced by the agent');
 
   await call('act', { steps: [{ label: 'Menu', action: 'select', args: ['primitives'] }] });
 } catch (error) {

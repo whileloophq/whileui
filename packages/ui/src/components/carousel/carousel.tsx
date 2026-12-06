@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import {
+  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -10,6 +11,7 @@ import {
 import { AgentHidden } from '../../lib/agent-control';
 import { useCarousel, type CarouselSlide, type UseCarouselProps } from '../../behavior/carousel';
 import { cn } from '../../lib/cn';
+import { focusRingInset } from '../../lib/focus-ring';
 import { useSingleSelection } from '../../behavior/single-selection';
 import { Pressable } from '../pressable';
 
@@ -76,8 +78,8 @@ const REST_MS = 150;
  * page; those beside it once the scroll view rests on a page, so the next swipe does too;
  * and every slide drawn before, so going back neither redraws nor reloads it. The rest
  * stay empty boxes a page wide, so a long carousel of photos costs only the few it has
- * shown. Drawing a slide mid-swipe changed the scroll view under a snap still landing, and
- * WebKit stopped short of the slide, so nothing is drawn while it is between pages.
+ * shown. Nothing is drawn between pages: changing the scroll view under a snap still
+ * landing makes WebKit stop short of the slide.
  */
 function useDrawnSlides(index: number) {
   const [drawn, setDrawn] = useState(() => new Set([index - 1, index, index + 1]));
@@ -135,6 +137,14 @@ export function Carousel<T extends CarouselSlide>({
     >
       <ScrollView
         {...scroll}
+        {...(Platform.OS === 'web' && slides.length > 1
+          ? ({
+              role: 'group',
+              'aria-label': `${behavior.label} slides`,
+              tabIndex: 0,
+            } as unknown as ViewProps)
+          : null)}
+        className={focusRingInset}
         onScroll={(event) => {
           scroll.onScroll(event);
           drawn.onScroll(event);

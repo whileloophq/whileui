@@ -10,7 +10,7 @@ describe('MetricCard', () => {
       </>
     );
     expect(screen.getByText('$12,450')).toBeOnTheScreen();
-    // A dashboard of cards once read as a list of top-level headings, one per number.
+    // A dashboard of cards must not read as a list of top-level headings, one per number.
     expect(screen.queryAllByRole('header')).toHaveLength(0);
   });
 });

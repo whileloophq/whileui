@@ -1,5 +1,5 @@
-import { useCSSVariable } from 'uniwind';
-import { useUniwind } from 'uniwind';
+import { useContext } from 'react';
+import { useCSSVariable, useUniwind } from 'uniwind';
 import { formatHex, formatRgb, parseColor } from '../core/color';
 import {
   WHILEUI_DARK_THEME_COLORS,
@@ -13,6 +13,7 @@ import {
   type ThemeBaseColors,
 } from '../core/theme-derive';
 import { colorSchemeOf } from '../core/color-scheme';
+import { ThemeTokenContext } from './theme-token-context';
 export type { ThemeColors } from '../core/theme-contract';
 
 import { Platform } from 'react-native';
@@ -34,9 +35,8 @@ function parseThemeColor(value: string | number | undefined): string | undefined
 
 // Each token has two names: `--color-*`, which the stylesheet sets, and `--app-color-*`,
 // a fallback in a form React Native can draw. Android prefers the fallback; the web and
-// iOS use it only where the first value does not parse. Reading both for every token
-// doubled the hook's cost on every render, and on the web each read is a style lookup, so
-// the second name is read only for the tokens whose first value failed.
+// iOS use it only where the first value does not parse, so the second name is read only
+// for those tokens: on the web each read is a style lookup.
 const PREFERS_APP_COLORS = Platform.OS === 'android';
 const FIRST_NAMES = THEME_TOKEN_SPECS.map((spec) =>
   PREFERS_APP_COLORS ? spec.appVar : spec.cssVar
@@ -71,18 +71,25 @@ function firstPass(values: ReadonlyArray<string | number | undefined>, key: stri
 
 export function useThemeColors(): ThemeColors {
   const { theme } = useUniwind();
+  const shared = useContext(ThemeTokenContext);
+  return useReadThemeColors(theme, shared?.theme === theme ? shared.colors : undefined);
+}
+
+export function useReadThemeColors(theme: string, shared?: ThemeColors): ThemeColors {
   const scheme = colorSchemeOf(theme);
-  const firstValues = useCSSVariable(FIRST_NAMES);
+  const firstValues = useCSSVariable(shared ? NO_NAMES : FIRST_NAMES);
   const firstKey = `${scheme}\u0001${firstValues.join('\u0001')}`;
-  const first = firstPass(firstValues, firstKey);
-  const secondValues = useCSSVariable(first.missing);
+  const first = shared ? null : firstPass(firstValues, firstKey);
+  const secondValues = useCSSVariable(first?.missing ?? NO_NAMES);
+  if (shared) return shared;
+  const resolvedFirst = first ?? firstPass(firstValues, firstKey);
   const key = `${firstKey}\u0002${secondValues.join('\u0001')}`;
   const cached = resolvedThemeColors.get(key);
   if (cached) return cached;
 
-  const second = new Map(first.missing.map((name, index) => [name, secondValues[index]]));
+  const second = new Map(resolvedFirst.missing.map((name, index) => [name, secondValues[index]]));
   const tokens = THEME_TOKEN_SPECS.map(
-    (_, index) => first.parsed[index] ?? parseThemeColor(second.get(SECOND_NAMES[index]!))
+    (_, index) => resolvedFirst.parsed[index] ?? parseThemeColor(second.get(SECOND_NAMES[index]!))
   );
   return remember(resolvedThemeColors, key, resolveThemeColors(tokens, scheme));
 }
@@ -100,8 +107,8 @@ function resolveThemeColors(
     if (value) defined[token.key] = value;
   });
 
-  // Tokens the app left out are derived from its own base palette, not taken
-  // from the default one — a missing soft tint must not turn the brand purple.
+  // Tokens the app left out are derived from its own base palette, not the default one,
+  // so a missing soft tint keeps the app's hue.
   const base = {} as Record<string, string>;
   for (const key of THEME_BASE_TOKEN_KEYS) base[key] = defined[key] ?? fallbackPalette[key];
   const derived = deriveThemeColors(base as ThemeBaseColors, scheme);
@@ -123,7 +130,7 @@ export interface IconColors {
 
 const iconColorsByTheme = new WeakMap<ThemeColors, IconColors>();
 
-/** Icon colors derived from theme. For @expo/vector-icons which need hex values. */
+/** Theme colours as hex values, for icon sets such as @expo/vector-icons that need them. */
 export function useIconColors(): IconColors {
   const c = useThemeColors();
   const cached = iconColorsByTheme.get(c);

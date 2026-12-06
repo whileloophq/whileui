@@ -30,26 +30,28 @@ Principles:
 - Share a design system, not renderer abstractions. Mobile mechanics (keyboard avoidance,
   safe areas, gestures, sheets, pull-to-refresh) live in tested native blocks.
 - Opinionated over configurable: the job is faster screens, not every option.
-- Pre-stable, a breaking change ships in the changeset with its call-site fix. There are
-  no compatibility shims or codemods.
+- In an approved major, a superseded export is deleted rather than deprecated, with its
+  call-site fix in the release note. No compatibility shims or codemods.
 
 Non-goals: a plain-DOM or Capacitor implementation; a primitive layer spanning React DOM
 and React Native; owning routing, API state, in-app purchases or authentication; macOS or
 Windows variants without an app that needs them; pixel-perfect imitation of stock iOS or
-Material chrome; more than one Expo SDK at a time; bare React Native.
+Material chrome.
 
 ## Supported stack
 
 One known-good stack, pinned to the current Expo SDK. No N-1 matrix, no bare React
-Native, no Old Architecture. The package and the showcase apps run it; a consuming app
-moves to it before taking the matching release, or pins the last WhileUI that worked.
-Upgrading the SDK is a WhileUI change with its own changeset.
+Native, no Old Architecture. A consuming app moves to it before taking the matching
+release, or pins the last WhileUI that worked. Upgrading the SDK is a major WhileUI
+release.
 
 For anything Expo bundles, the version comes from that SDK's `bundledNativeModules.json`,
 never npm `latest`. Everything else (`uniwind`, `tailwindcss`, tooling) tracks latest
 stable; a version left behind in an SDK bump is the first suspect when Metro breaks. The
-apps pin `uniwind` exactly, so a new release arrives as a deliberate change that runs the
-gates and the device flows (`dependency-pins.test.mjs` fails on a range).
+apps pin `uniwind` and the package pins `@rn-primitives/*` exactly, so a new release
+arrives as a deliberate change that runs the gates and the device flows
+(`packages/ui/scripts/dependency-pins.test.mjs` for the package and the catalog,
+`apps/showcase/checks/uniwind-pins.test.mjs` for the showcase apps, fail on a range).
 
 | Layer        | Pinned                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------- |
@@ -59,8 +61,8 @@ gates and the device flows (`dependency-pins.test.mjs` fails on a range).
 | Web renderer | `react-native-web@^0.21.4`                                                                               |
 | Motion       | `react-native-reanimated@4.7.1` + `react-native-worklets@0.13.0`                                         |
 | Gesture      | `react-native-gesture-handler@~3.3.0`                                                                    |
-| Styling      | `uniwind@1.14.0` in the apps, pinned exactly; `>=1.14.0` as the peer + `tailwindcss@^4`                  |
-| Behaviour    | `@rn-primitives/*` as dependencies, pinned exactly; `dependency-pins.test.mjs` fails on a range          |
+| Styling      | `uniwind@1.14.0` in the apps; `>=1.14.0` as the peer + `tailwindcss@^4`                                  |
+| Behaviour    | `@rn-primitives/*` as dependencies                                                                       |
 | Test runtime | `jest-expo@~58.0.x` + Jest 30 + React Native Testing Library                                             |
 | Toolchain    | Node ≥22.13.0, `bun@1.3.9`, TypeScript 6.0.3                                                             |
 | Browsers     | Chromium and WebKit in every `verify`; Firefox on release                                                |
@@ -76,9 +78,13 @@ One exported name, one prop contract, one set of state semantics and one accessi
 intent on iOS, Android and the web. Internals may differ; callers never choose a renderer.
 
 Expo is the way in: Metro bundles iOS, Android and web. A plain Vite app reaches React
-Native Web through the `vite` subpath, kept working by the `fixtures/vite-smoke` build in
-`verify`. A web-only product takes the `core` subpath for its theme and a web component
-library for its controls.
+Native Web through the `vite` subpath, with Tailwind's and Uniwind's Vite plugins. The
+helper does for Vite what Metro does for Expo: the `.web` file of a pair first, in a build
+and in the dev server's prebundle; Reanimated's worklet Babel plugin over WhileUI's files
+and the app's; and React Native's and Expo's build-time globals. `e2e/vite-smoke.spec.ts`
+holds a build and the dev server to the same page, its styling and its motion, in
+Chromium and WebKit. A web-only product takes the `core` subpath for its theme and a web
+component library for its controls.
 
 React Native Web does not reproduce every native mechanism: `KeyboardAvoidingView`,
 `BackHandler` and `Keyboard` are mocks and `RefreshControl` is unsupported. A platform file
@@ -95,18 +101,15 @@ caps a shared file at three `Platform` branches. A prop that acts on one platfor
 such as `SelectContent`'s `position` or `Pressable`'s `focusIndicator`, says so in its doc
 comment and is inert elsewhere.
 
-**Native baseline.** Gesture-driven motion runs on Gesture Handler and Reanimated worklets
-on the UI thread. Hardware back dismisses the topmost dismissible overlay. Keyboard, safe
-area, orientation, font scaling and screen-reader behaviour are explicit contracts.
-Performance is accepted in release builds on both platforms.
+**Native baseline.** Hardware back dismisses the topmost dismissible overlay. Keyboard,
+safe area, orientation, font scaling and screen-reader behaviour are explicit contracts.
+Motion and performance are in Interaction and motion.
 
 **Web baseline.** Every stable interactive component owes keyboard reachability and one
 shared `focusRing` on `:focus-visible` (`e2e/keyboard.spec.ts`); `Escape` dismissing the
 topmost overlay with focus returning to its trigger; layout across the whole width range
 (`e2e/responsive.spec.ts` at 320 and 390px, and wide content that does not stretch edge to
 edge); browser globals confined to web adapters; SSR safety where free.
-
-**Desktop** ships as the responsive web build or a PWA.
 
 ## Accessibility and input
 
@@ -161,16 +164,13 @@ second copy. It adds no renderer, port or second package.
 - **Outside the core:** the class helpers (`cn`, `tv`, `class-overrides`, `focus-ring`)
   and the hooks. A hook is split only where pure logic exists, which today is `amount`.
   The modules that draw nothing, these helpers and most behaviour hooks among them, reach
-  only React and the class libraries, and `entry-weight.test.mjs` holds the ones it lists
-  to that, so a second renderer could take them as they are. They are not exported for one
-  until a spike shows which it needs.
+  only React and the class libraries (`entry-weight.test.mjs` holds the ones it lists),
+  so a second renderer could take them as they are. They are not exported for one until a
+  spike shows which it needs.
 - **`./agent`** is the bridge inside a React Native app. A renderer that is not React
   Native uses the registry from `./core` and installs its own bridge.
-- **Source folders:** `components/` and `blocks/` hold what draws; `behavior/` holds the
-  behaviour hooks the root entry exports (`useRovingFocus`, `useSingleSelection`,
-  `useSlider` and the rest); `parts/` holds drawn pieces the components share (glyphs,
-  the overlay host and backdrop, the sheet drag); `lib/` holds the class helpers, theme
-  hooks and React Native glue. `lib`, `behavior` and `parts` have no entry of their own.
+- **Source folders** are mapped in `AGENTS.md`. `lib`, `behavior` and `parts` have no
+  entry of their own.
 - **Where it runs:** anywhere JavaScript runs once bundled, and under Bun as built. Not in
   plain Node, because the build emits extensionless relative imports; that is reopened
   when something using WhileUI runs in plain Node. The agent registry falls back to a
@@ -188,7 +188,7 @@ second copy. It adds no renderer, port or second package.
    `theme.generated.css`, which carries a header saying so and is never hand-edited.
 3. An app's own `@theme` scale, font mapping and custom variants stay hand-written in its
    `global.css`.
-4. Regenerating leaves no diff. No gate checks this yet.
+4. Regenerating leaves no diff: `bun run check:themes`, in `verify`, fails when it would.
 5. Runtime token reads go through typed helpers, never raw CSS variables: Uniwind returns
    `16` on native and `"16px"` on web for the same variable.
 
@@ -203,9 +203,8 @@ Every export has one level, recorded in `docs/stability.md`.
 | `stable`       | The definition of done is met, and a shipped production flow uses it.                         |
 | `deprecated`   | After the first stable release only: superseded, with a named replacement and migration note. |
 
-Until a family is stable, a superseded export is deleted, not deprecated, with the
-call-site fix in the changeset. Any consuming app can prove a component, and an app may
-use candidates deliberately while proving them.
+Any consuming app can prove a component, and may use candidates deliberately while
+proving them.
 
 ## Definition of done
 
@@ -227,19 +226,26 @@ use candidates deliberately while proving them.
 
 Each layer proves something the one below cannot.
 
-| Layer                | Tool                                                   | Proves                                                                    | Cannot prove                                                    |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Static               | Prettier, TypeScript, ESLint (type-aware rules)        | Shape, types, dropped promises, deprecated APIs                           | Runtime behaviour                                               |
-| Component contract   | `jest-expo` + RNTL                                     | State, callbacks, accessibility props, refs, cleanup, regressions         | Real keyboards, back dispatch, portal layering, focus, gestures |
-| Public type contract | Compile-only consumer fixtures                         | The published API still typechecks for a caller                           | Runtime behaviour                                               |
-| Distribution         | `npm pack` → Expo and Vite fixtures, `publint`, `attw` | Export map, files, peers, conditional resolution, Uniwind class detection | Product behaviour                                               |
-| Native integration   | Maestro on built iOS and Android apps                  | OS keyboard, Android back, gesture arbitration, overlay order, focus      | Browser semantics                                               |
-| Browser integration  | Playwright (Chromium, WebKit) with axe                 | Keyboard order, `Escape`, focus return, responsive layout, accessibility  | Native behaviour                                                |
-| Product              | A consuming app's acceptance flow                      | Composition under real data and navigation                                | Device diversity at scale                                       |
-| Production           | Telemetry on startup, interaction, errors              | What happens on users' devices                                            | —                                                               |
+| Layer                | Tool                                                        | Proves                                                                         | Cannot prove                                                    |
+| -------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Static               | Prettier, TypeScript, ESLint (type-aware rules)             | Shape, types, dropped promises, deprecated APIs                                | Runtime behaviour                                               |
+| Component contract   | `jest-expo` + RNTL                                          | State, callbacks, accessibility props, refs, cleanup, regressions              | Real keyboards, back dispatch, portal layering, focus, gestures |
+| Public type contract | Compile-only consumer fixtures                              | The published API still typechecks for a caller                                | Runtime behaviour                                               |
+| Distribution         | `npm pack` inspected by `verify:package`, `publint`, `attw` | Export map, files, declared imports, type resolution, Tailwind class detection | Product behaviour                                               |
+| Native integration   | Maestro on built iOS and Android apps                       | OS keyboard, Android back, gesture arbitration, overlay order, focus           | Browser semantics                                               |
+| Browser integration  | Playwright (Chromium, WebKit) with axe                      | Keyboard order, `Escape`, focus return, responsive layout, accessibility       | Native behaviour                                                |
+| Product              | A consuming app's acceptance flow                           | Composition under real data and navigation                                     | Device diversity at scale                                       |
+| Production           | Telemetry on startup, interaction, errors                   | What happens on users' devices                                                 | —                                                               |
 
 A static report is a signal, not proof that gesture work stayed off the JS thread. "Runs
 on the UI thread" is native-only: on the web, worklets are ordinary functions.
+
+The repository applies the optional Uniwind web patch (`packages/ui/patches`) to every
+workspace app, so the catalog's browser evidence runs on patched Uniwind. An app gets the
+stock 1.14.0 unless it opts in. `bun run test:web:stock` (`apps/catalog/stock-uniwind`)
+exports the catalog with stock Uniwind and holds every screen's accessibility tree to the
+same baselines, after checking that the bundle carries none of the patch;
+`fixtures/vite-smoke` installs its own, unpatched. The rest of the browser suite runs on the patch only.
 
 ## Distribution
 
@@ -248,23 +254,28 @@ Peer ranges track the stack (`expo >=58`, `react-native >=0.88`, `react >=19.3`,
 
 - `bun run verify:package` packs the tarball and inspects it away from any `node_modules`,
   with `publint` and `@arethetypeswrong/cli` on top.
-- `src/` is not published, so neither are source maps; Tailwind scans `dist`, and the
-  packed check proves it still finds the classes.
+- `src/` is not published, so neither are source maps. Tailwind scans `dist`, and the
+  packed check proves it finds WhileUI's classes in the published artifact; the
+  monorepo's `@source` is not evidence.
 - The export map stays small and explicit. `./components/<name>` and `./blocks/<name>`
   are supported deep imports, so an app can take one component without the root entry;
-  any other path into `dist` is unsupported. `browser`
-  precedes the `react-native` condition so React Native Web resolves correctly.
-- React, React Native, React Native Web, Reanimated, Worklets, Gesture Handler and RN
-  Primitives are peers. A subpath that imports an optional library declares it an optional
-  peer (`./charts` and `react-native-svg`). A capability handed over through an adapter
-  (`registerFrostedBlurView`, `registerEdgeFadeMask`) is never imported, so it is no peer.
-- The packed-package fixture must prove WhileUI's classes are detected from the published
-  artifact; the monorepo's `@source` is not evidence.
+  any other path into `dist` is unsupported. Each JavaScript entry but `./metro`, which
+  is CommonJS for Metro's config, has only `types` and `import` conditions: the bundler
+  picks a platform's file by extension, `.web.js` before `.js`, as Metro does and the Vite
+  helper sets.
+- What the app owns is a peer: React, React Native, Expo, Reanimated, Worklets, Gesture
+  Handler, Safe Area Context, Screens, Expo Image, Tailwind and Uniwind. A subpath that
+  imports an optional library declares it an optional peer: `./charts` and
+  `react-native-svg`, `./markdown` and `markdown-it`, `./datepicker` and
+  `react-native-calendars`, `./expo-router` and `expo-router`. The RN Primitives packages
+  are dependencies, since an app never imports them. A capability handed over through an
+  adapter (`registerFrostedBlurView`, `registerEdgeFadeMask`) is never imported, so it is
+  no peer.
 
 ## Interaction and motion
 
-- Native gesture motion uses Gesture Handler and Reanimated worklets; the web uses the
-  simplest React Native Web or CSS mechanism for the same intent.
+- Native gesture motion runs on Gesture Handler and Reanimated worklets on the UI thread;
+  the web uses the simplest React Native Web or CSS mechanism for the same intent.
 - One shared press-feedback primitive.
 - The motion provider carries policy only: reduced motion, motion off under test,
   duration and spring tokens.
@@ -301,8 +312,8 @@ autofill while keeping one `value`/`onChange` contract.
    shared interaction primitives.
 5. Verify at the layer that can see the failure.
 6. Update the consuming app in the same change.
-7. Update the reference, the showcase, `docs/stability.md` and the changeset, then run
-   `bun run verify` and the applicable review cards.
+7. Update the reference, the showcase and `docs/stability.md`, then run `bun run verify`
+   and the applicable review cards.
 
 ## Decisions not being revisited
 

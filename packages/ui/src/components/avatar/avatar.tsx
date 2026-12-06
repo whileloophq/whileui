@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { View, Image, type ViewInstance, type ViewProps, type ImageProps } from 'react-native';
 import { Text } from '../text';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
@@ -83,7 +84,7 @@ function AvatarImage({
     <Image
       {...props}
       // Absolute, so the fallback after it lies over it while it loads or after it fails;
-      // in the flow, both filled the clipped circle and the fallback sat below it, unseen.
+      // in the flow the fallback would sit below it, unseen.
       className={cn('absolute inset-0 aspect-square h-full w-full rounded-full', className)}
       onLoadStart={() => {
         setImageStatus('loading');
@@ -120,7 +121,7 @@ function AvatarFallback({ className, children, ...props }: AvatarFallbackProps) 
       )}
       {...props}
     >
-      {typeof children === 'string' ? (
+      {plainTextChildren(children) !== undefined ? (
         <Text
           className="font-medium text-muted-foreground"
           style={typographyStyle(visual, 'label')}

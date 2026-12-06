@@ -138,9 +138,9 @@ export interface DonutArc {
  * Lays segments round a ring so that each one, ends included, covers exactly its share less
  * the gap. A round end reaches half the thickness past the stroke, so a round segment's
  * stroke is shortened by the thickness. One shorter than the thickness cannot hold two
- * round ends: drawn round, it became a dot wider than its share that crowded its
- * neighbours. It gets square ends at its true length instead, and a sliver smaller than the
- * gap still shows as a hairline. A part of zero or less is not drawn.
+ * round ends without growing past its share, so it gets square ends at its true length,
+ * and a sliver smaller than the gap still shows as a hairline. A part of zero or less is
+ * not drawn.
  */
 export function donutArcs(
   values: readonly number[],

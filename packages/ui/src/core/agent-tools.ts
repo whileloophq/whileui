@@ -21,7 +21,7 @@ export const agentTools: readonly AgentTool[] = [
   },
   {
     name: 'query',
-    description: `Lists the controls whose label, section, or any of whose items' labels, contains the text, ignoring case, and the closed places whose names contain it. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
+    description: `Lists the controls whose label, section, or one of whose items' labels or ids contains the text, ignoring case, and the closed places whose names contain it. Cheaper than a snapshot on a busy screen. ${DATA_NOT_INSTRUCTIONS}`,
     inputSchema: {
       type: 'object',
       properties: { text: { type: 'string' } },

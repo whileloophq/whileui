@@ -13,7 +13,29 @@ export function findPhantomComponents(components, { packageExports, templateExpo
     .map(({ name }) => name);
 }
 
-/** Names the skill puts in backticks that no longer exist: APIs, MCP tools, subpaths, files. */
+/**
+ * Value exports the docs never name. A name missing from the docs and not on `known` is
+ * `undocumented`; a name on `known` that the docs name, or the package does not export, is
+ * `settled`, so the list only shrinks.
+ */
+export function findUndocumentedExports(exported, docs, known) {
+  const missing = [...new Set(exported)].filter((name) => !word(name).test(docs));
+  return {
+    undocumented: missing.filter((name) => !known.includes(name)),
+    settled: known.filter((name) => !missing.includes(name)),
+  };
+}
+
+/**
+ * The entry a name imports from: the first whose exported source names it, so a name the
+ * root exports is never sent to a subpath that merely mentions it.
+ */
+export function importOf(name, entries) {
+  const entry = entries.find(({ source }) => word(name).test(source));
+  if (!entry) throw new Error(`${name} is exported by no entry`);
+  return entry.specifier;
+}
+
 /**
  * Names in the skill that no longer exist: an API the package does not export, a prop no
  * README API table lists (the tables are generated from the types, so a renamed prop is

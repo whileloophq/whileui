@@ -11,17 +11,16 @@ export interface KeyboardAwareScreenProps extends KeyboardAvoidingViewProps {
 }
 
 /**
- * Screen root for layouts with controls docked to the bottom edge. It gives the
- * whole layout one keyboard policy so inputs do not add their own avoidance and
- * accidentally apply the keyboard offset twice.
+ * Screen root for layouts with controls docked to the bottom edge. It gives the whole
+ * layout one keyboard policy, so inputs do not add their own avoidance and count the
+ * keyboard twice.
  *
- * It shortens itself by the keyboard (`height`), so `DockedInput`, which is pinned to the
- * bottom edge, rises with it. With `padding` the screen measured the keyboard correctly
- * on iOS, but an absolutely positioned child ignores its parent's padding, and the dock
- * stayed under the keyboard. Android used to rely on the window shrinking for the
- * keyboard, which an edge-to-edge app no longer gets. Where the window does still
- * shrink, the measured overlap is zero, so the two never add up. Inside a `Sheet` or
- * `Dialog`, which lift themselves above the keyboard, it does nothing.
+ * It shortens itself by the keyboard (`height`), so `DockedInput`, pinned to the bottom
+ * edge, rises with it; under `padding` the dock stays under the keyboard, because an
+ * absolutely positioned child ignores its parent's padding. An edge-to-edge Android window
+ * does not shrink for the keyboard; where a window still does, the measured overlap is
+ * zero, so the two never add up. Inside a `Sheet` or `Dialog`, which lift themselves
+ * above the keyboard, it does nothing.
  */
 export function KeyboardAwareScreen({
   behavior = 'height',

@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { openCategory, openShowcase } from './showcase';
 
 // A browser's input keeps an intrinsic width from its character count, so a field set at a
-// display size, such as an amount, grew past its row and scrolled the screen sideways in a
-// consuming app. The field must shrink to the row whatever its text size.
+// display size, such as an amount, can grow past its row and scroll the screen sideways.
+// The field must shrink to the row whatever its text size.
 test('a field at a display size stays inside its row', async ({ page }) => {
   await openShowcase(page);
   await openCategory(page, 'Forms');

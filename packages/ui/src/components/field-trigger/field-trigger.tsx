@@ -9,7 +9,7 @@ import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { controlHitSlop, fieldRecipe, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { useFormFieldState } from '../form-field/form-field';
+import { fieldDescriptionProps, useFormFieldState } from '../form-field/form-field';
 import { Pressable, type PressableProps } from '../pressable';
 import { useTurn } from '../select/select-shared';
 import { Text } from '../text';
@@ -62,6 +62,7 @@ const FieldTrigger: ForwardRefComponent<ViewInstance, FieldTriggerProps> = React
         ]}
         disabled={effectiveDisabled}
         hitSlop={controlHitSlop(visual, 'default')}
+        {...fieldDescriptionProps(field)}
         {...props}
       >
         {icon}

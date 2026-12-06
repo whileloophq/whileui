@@ -2,23 +2,9 @@ import { expect, test, type Locator } from '@playwright/test';
 import { CATEGORIES, openCategory, openShowcase } from './showcase';
 
 /**
- * A component can throw during render and leave the rest of the page looking fine. The
- * `Select` did exactly that for an unknown length of time: every style array it passed
- * was spread into `{ 0: …, 1: … }` by the web primitive's Slot, the numeric keys hit the
- * DOM as indexed style properties, and it threw. The component rendered nothing at all.
- *
- * Thirty-two browser tests passed throughout, because none of them touched a Select and
- * the axe ratchet only asserts an upper bound — a component that vanishes reports fewer
- * violations, not more.
- *
- * So: no uncaught error on any screen, and the one component that was broken has to
- * actually be there.
- */
-/**
- * The first paint, timed. With expo-font 58.0.8 a web font load never settled in WebKit, so
- * an app that waits for its fonts, as the catalog does, stayed blank for the loader's 12 s
- * timeout, or for good if it waits for success only. Every other spec waits 30 s for its
- * first control and would have passed the slow case.
+ * The first paint, timed. An app that waits for its fonts, as the catalog does, stays blank
+ * while a web font load hangs (expo-font 58.0.8 in WebKit). Every other spec waits 30 s for
+ * its first control, so only this one catches a slow first paint.
  */
 test('paints its first screen within five seconds', async ({ page }) => {
   const start = Date.now();
@@ -29,6 +15,11 @@ test('paints its first screen within five seconds', async ({ page }) => {
   expect(Date.now() - start).toBeLessThan(5_000);
 });
 
+/**
+ * A component can throw during render and leave the rest of the page looking fine, and the
+ * axe ratchet only bounds violations from above, so a vanished component passes it. Every
+ * screen must render without an uncaught error, and the Select as a real control.
+ */
 test.describe('runtime integrity', () => {
   for (const category of CATEGORIES) {
     test(`${category} renders without an uncaught error`, async ({ page }) => {
@@ -49,18 +40,12 @@ test.describe('runtime integrity', () => {
     const trigger = page.getByRole('combobox', { name: /Choose a language/ }).first();
     await expect(trigger).toBeVisible();
 
-    // It collapsed to 24px with no padding when its styles were being dropped. The
-    // platform minimum for a touch control is 44.
+    // With its styles dropped it collapses to 24 px; a touch control needs 44.
     const box = await trigger.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 });
 
-/**
- * The Select had no interaction coverage at all, which is how it stayed broken on web
- * while 32 browser tests passed. Opening it and choosing something is the cheapest
- * assertion that would have caught both the render failure and a see-through panel.
- */
 /**
  * A locator's box once the layout has stopped moving. A viewport change re-lays the page
  * (two columns to one), so a box read straight after it can catch the trigger mid-change.
@@ -105,9 +90,8 @@ test.describe('Select', () => {
     await expect(page.getByRole('combobox', { name: /Español/ }).first()).toBeVisible();
   });
 
-  // The primitive forced `role="button"` on a trigger Radix gives combobox attributes,
-  // and axe failed every Select on `aria-allowed-attr`. As a combobox it names itself
-  // from its FormLabel and its text, and the listbox takes the trigger's name.
+  // Radix gives the trigger combobox attributes, which fail axe's `aria-allowed-attr` on a
+  // button. It names itself from its FormLabel and text; the listbox takes its name.
   test('is a named combobox, and its listbox works from the keyboard', async ({ page }) => {
     // Radix hides everything outside an open list from assistive technology, the trigger
     // included, so the locator has to reach hidden elements to read its state.
@@ -143,8 +127,8 @@ test.describe('Select', () => {
     ).toBeFocused();
   });
 
-  // The web primitive reports a choice as `{ value, label: value }`; the owner stored
-  // `fr` as the label, and an agent reading the trigger was told `fr`, not `Français`.
+  // The web primitive reports a choice as `{ value, label: value }`; the trigger shows
+  // and reports the option's label, not its value.
   test('reports a choice by its label, to its owner and to an agent', async ({ page }) => {
     await page
       .getByRole('combobox', { name: /Choose a language/ })
@@ -174,9 +158,8 @@ test.describe('Select', () => {
       .click();
     await expect(page.getByRole('option').first()).toBeVisible();
 
-    // `--color-popover` once carried alpha, so page content read straight through an
-    // open dropdown. A floating surface has to be opaque; glass belongs to the
-    // explicitly frosted variants, which supply a blur behind themselves.
+    // A floating surface is opaque, or page content reads through an open dropdown. Glass
+    // belongs to the frosted variants, which blur what is behind them.
     const alpha = await page
       .getByRole('listbox')
       .first()
@@ -185,8 +168,7 @@ test.describe('Select', () => {
         while (node) {
           const bg = getComputedStyle(node).backgroundColor;
           if (bg !== 'rgba(0, 0, 0, 0)') {
-            // `rgb(r, g, b)` is opaque; `rgba(r, g, b, a)` carries its alpha last. The
-            // previous pattern read the blue channel of an opaque colour as its alpha.
+            // `rgb(r, g, b)` is opaque; `rgba(r, g, b, a)` carries its alpha fourth.
             const channels = /^rgba?\(([^)]+)\)$/
               .exec(bg)?.[1]
               .split(/[\s,/]+/)
@@ -292,14 +274,9 @@ test.describe('Select', () => {
 });
 
 /**
- * axe cannot check contrast on this app — it reports "background color could not be
- * determined due to a background image" for most of the page, because the showcase
- * paints a backdrop. So the one case that actually failed gets a direct assertion.
- *
- * The Select placeholder rendered in the user-agent default black on a dark surface:
- * measured at 1.2:1, unreadable. Neither `className` nor `style` reached it, because the
- * web build of the primitive's `Value` wraps a Radix span in a `Slot.Text` that drops
- * React Native props. We render the text ourselves now.
+ * axe cannot check contrast here: the showcase's backdrop makes it report "background color
+ * could not be determined" for most of the page. The placeholder gets a direct check because
+ * the primitive's web `Value` drops React Native props, so WhileUI renders that text itself.
  */
 test('Select placeholder meets AA contrast', async ({ page }) => {
   await openShowcase(page);

@@ -252,4 +252,16 @@ describe('NumericInput', () => {
     expect(latest).toBe(12);
     expect(screen.getByDisplayValue('12')).toBeOnTheScreen();
   });
+
+  it('reports a figure in range once, not again when the field is submitted and left', async () => {
+    const onValueChange = jest.fn();
+    const user = userEvent.setup();
+    await render(
+      <NumericInput accessibilityLabel="Guests" min={1} max={12} onValueChange={onValueChange} />
+    );
+
+    await user.type(screen.getByLabelText('Guests'), '4', { submitEditing: true });
+
+    expect(onValueChange.mock.calls).toEqual([[4]]);
+  });
 });

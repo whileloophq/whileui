@@ -1,6 +1,6 @@
 // The core: what needs no renderer, so a build script, a test or another renderer can use
-// it with nothing else loaded. It imports only itself (`docs/renderer-boundary.md`). Each
-// export is named, so a helper added to a core module is not public until it is listed.
+// it with nothing else loaded. It imports only itself (`docs/architecture.md`). Each export
+// is named, so a helper added to a core module is not public until it is listed.
 export {
   THEME_TOKEN_GROUPS,
   THEME_TOKEN_SPECS,
@@ -67,6 +67,7 @@ export {
   reportAgentStatus,
   setAgentGuard,
   subscribeAgentRunning,
+  type AgentAction,
   type AgentActOptions,
   type AgentActResult,
   type AgentChange,

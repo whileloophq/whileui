@@ -1,17 +1,14 @@
 /**
  * A caller's `className` wins over the values a component sets inline from its tokens.
  *
- * Components set radius, height, padding, fill and type size as inline style computed
- * from the theme's tokens, and Uniwind applies inline style after `className`. So a
- * caller's `rounded-full`, `h-20`, `bg-lime` or `text-[17px]` lost to the token with no
- * error: a design's pill chips came out as the theme's rounded rectangles. This drops each
- * token property the caller's own classes already set, so the class applies.
+ * Components set radius, height, padding, fill and type size as inline style from the
+ * theme's tokens, and Uniwind applies inline style after `className`, so a caller's
+ * `rounded-full` or `h-20` would lose silently. This drops each token property the
+ * caller's own classes set, reading class names, not resolved styles.
  *
  * Only unprefixed classes count. A `web:` or `active:` class applies on one platform or
  * in one state, and dropping the token for it would leave the other cases with nothing;
  * those overrides go through `style`, which always comes last.
- *
- * It reads class names, not styles: there is no runtime class resolution here.
  */
 
 type Style = Record<string, unknown>;
@@ -162,4 +159,16 @@ export function withoutClassOverrides<T extends object | null | undefined>(
   }
   if (found.sides.size > 0) dropPadding(kept, found);
   return kept as T;
+}
+
+const OUTLINE_BORDER = new RegExp(`^border${WIDTH_SIZE}`);
+const ZERO_BORDER = /^border-(?:0|\[0+(?:\.0+)?(?:px|rem)?\])$/;
+
+/** Whether `className` sets a non-zero full border (not a single edge like `border-b`). */
+export function hasOutlineBorderClass(className: string | undefined): boolean {
+  if (!className) return false;
+  return className.split(/\s+/).some((raw) => {
+    const cls = raw.replace(/^!/, '');
+    return !cls.includes(':') && OUTLINE_BORDER.test(cls) && !ZERO_BORDER.test(cls);
+  });
 }

@@ -4,7 +4,7 @@
 
 The docs describe the library and the showcases prove it. `docs/components.md` indexes
 every export, `docs/reference.md` holds every API section and props table, and
-`apps/showcase/catalog` demonstrates each one. A change that touches a component, block or
+`apps/catalog` demonstrates each one. A change that touches a component, block or
 export without touching them is incomplete (`packages/ui/AGENTS.md` > Adding, changing or
 removing an export).
 
@@ -20,7 +20,7 @@ removing an export).
 
 - New or changed component or block: a row in `docs/components.md`, a section in
   `docs/reference.md` with its generated props table, and a demo in
-  `apps/showcase/catalog`?
+  `apps/catalog`?
 - Changed prop: is its doc comment and `@default` updated, and was `bun run docs:api` run?
 - Removed or renamed: gone from `docs/components.md`, `docs/reference.md`, the README, the
   showcase and `index.ts`, with no orphan reference?
@@ -60,7 +60,7 @@ removing an export).
 - `README.md` is the front door: install, setup and the first screen.
   `docs/components.md` holds the component and block tables, which the agent docs build
   reads. `docs/reference.md` holds the API sections.
-- `apps/showcase/catalog/App.tsx` is the executable component catalog for native and
+- `apps/catalog/App.tsx` is the executable component catalog for native and
   React Native Web.
 - `docs/architecture.md` is scope and contracts,
   `AGENTS.md` is day-to-day rules. A diff that outdates one of them must change it.

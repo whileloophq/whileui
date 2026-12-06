@@ -1,4 +1,4 @@
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { render, screen } from '../../test/render';
 import { Alert, AlertDescription, AlertTitle } from './alert';
 
@@ -40,6 +40,26 @@ describe('Alert', () => {
     expect(alert.props.className).toContain('border-warning-soft-border');
     expect(alert.props.className).not.toContain('border-b');
     expect(alert.props.className).not.toContain('bg-warning-soft');
+  });
+
+  it('uses boxed spacing and radius only for a full outline', async () => {
+    await render(
+      <>
+        <Alert testID="box" className="border bg-info-soft" />
+        <Alert testID="divider" className="border-b" />
+        <Alert testID="square" className="border rounded-none px-0" />
+        <Alert testID="inline-box" style={{ borderWidth: 1 }} />
+      </>
+    );
+    const style = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+
+    expect(style('box').padding).toBeGreaterThan(0);
+    expect(style('box').borderRadius).toBeGreaterThan(0);
+    expect(style('divider').padding).toBeUndefined();
+    expect(style('divider').borderRadius).toBeUndefined();
+    expect(style('square').padding).toBeUndefined();
+    expect(style('square').borderRadius).toBeUndefined();
+    expect(style('inline-box').borderRadius).toBeGreaterThan(0);
   });
 
   describe('on iOS, which has no live regions', () => {

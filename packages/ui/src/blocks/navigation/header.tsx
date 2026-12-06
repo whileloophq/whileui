@@ -126,7 +126,7 @@ export function HeaderBackButton({
 
   return (
     // The name is set before `props` so a caller can override it. Without it VoiceOver
-    // read the chevron glyph.
+    // reads the chevron glyph.
     <Pressable
       accessibilityLabel={label ?? 'Back'}
       hitSlop={8}

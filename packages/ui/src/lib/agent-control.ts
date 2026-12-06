@@ -22,6 +22,7 @@ import {
   noteAgentChange,
   registerAgentControl,
   registerAgentText,
+  type AgentAction,
   type AgentPlaces,
 } from '../core/agent-registry';
 import { textOfNode } from './node-text';
@@ -48,14 +49,15 @@ export interface AgentControlOptions {
   /**
    * What an agent may do, by name. Prefer the state wanted (`set(60)`) over a flip, so a
    * repeated step changes nothing. Throw to refuse; the message goes back to the agent,
-   * so say what the control takes.
+   * so say what the control takes. Return `'unchanged'` when the control already holds
+   * what was asked in another form, as `'5'` for a field holding 5: the step succeeds.
    */
-  actions: Record<string, (...args: unknown[]) => void>;
+  actions: Record<string, AgentAction>;
   /** Reachable on every layer, as an announcement is. @default false */
   ambient?: boolean;
   /**
-   * Choosing the value already chosen is an action, not a no-op to refuse: a second
-   * press on a navigation tab returns its stack to the top. @default false
+   * Choosing the value already chosen is an action, not a no-op: a second press on a
+   * navigation tab returns its stack to the top. @default false
    */
   reselect?: boolean;
   /**
@@ -144,9 +146,9 @@ export function AgentSection({ label, children }: AgentSectionProps) {
  * Makes a behavior's control readable and operable by agents through
  * `@thewhileloop/whileui/agent`, while mounted. It reads the latest render, keeps to the
  * overlay layer a person can reach, honours `AgentHidden` and the bridge's guard, and lets
- * a step find the control by `label`. Without the bridge installed the registration is
- * one map entry nothing reads; pass `null` to register nothing. Every WhileUI control and
- * behavior hook is built on it.
+ * a step find the control by `label`. It registers nothing until the bridge is installed
+ * or `enableAgentControls()` runs; pass `null` to register nothing at all. Every WhileUI
+ * control and behavior hook is built on it.
  */
 export function useAgentControl(option: AgentControlOptions | null): void {
   const layer = useContext(AgentLayerContext);
@@ -166,7 +168,9 @@ export function useAgentControl(option: AgentControlOptions | null): void {
   const opens = control?.places !== undefined;
   const names = control ? Object.keys(control.actions).join(' ') : '';
 
-  useEffect(() => {
+  // In the commit that mounts or removes the control: a passive effect can run after a step
+  // settles, so its answer would still list a sheet the step dismissed.
+  useLayoutEffect(() => {
     if (!kind) return undefined;
     const current = () => {
       if (!latest.current) throw new Error('This control is no longer available.');
@@ -291,8 +295,19 @@ function hasElements(node: React.ReactNode): boolean {
 }
 
 /** Around a text's children, so a text inside it leaves its words to the outer one. */
-export const AgentTextScope = ({ children }: { children: React.ReactNode }) =>
-  createElement(InsideAgentText.Provider, { value: true }, children);
+function AgentTextScope({ active, children }: { active: boolean; children?: React.ReactNode }) {
+  const inside = useContext(InsideAgentText);
+  return createElement(InsideAgentText.Provider, { value: inside || active }, children);
+}
+
+/**
+ * `text` inside a scope that quiets the texts within it when `scoped`, as `useAgentText`
+ * asks. While agent controls are on, the scope is always there, so the element above
+ * `text` keeps its type as its children change, and the text is never remounted.
+ */
+export function scopeAgentText(text: React.ReactElement, scoped: boolean): React.ReactElement {
+  return agentControlsEnabled() ? createElement(AgentTextScope, { active: scoped }, text) : text;
+}
 
 export interface AgentTextProps {
   /** The words a person sees in `children`, as one line. Nothing is read when unset. */
@@ -318,23 +333,6 @@ function quoted(label: (() => string | undefined) | undefined, fallback: string)
   return name ? `"${name}"` : fallback;
 }
 
-/** The words inside a control, as a screen reader would join them; icons add nothing. */
-function agentTextOf(node: React.ReactNode): string | undefined {
-  const parts: string[] = [];
-  const visit = (child: React.ReactNode) => {
-    if (typeof child === 'string' || typeof child === 'number') {
-      parts.push(String(child));
-    } else if (Array.isArray(child)) {
-      child.forEach(visit);
-    } else if (isValidElement<{ children?: React.ReactNode; 'aria-hidden'?: boolean }>(child)) {
-      if (!child.props['aria-hidden']) visit(child.props.children);
-    }
-  };
-  visit(node);
-  const text = parts.join(' ').replace(/\s+/g, ' ').trim();
-  return text || undefined;
-}
-
 /** A control's name as a screen reader takes it: the caller's, then its words. */
 export function agentNameOf(props: {
   'aria-label'?: string;
@@ -342,9 +340,11 @@ export function agentNameOf(props: {
   children?: unknown;
 }): string | undefined {
   const children = typeof props.children === 'function' ? undefined : props.children;
-  return (
-    props['aria-label'] ?? props.accessibilityLabel ?? agentTextOf(children as React.ReactNode)
-  );
+  const text = () =>
+    textOfNode(children as React.ReactNode)
+      .replace(/\s+/g, ' ')
+      .trim();
+  return props['aria-label'] ?? props.accessibilityLabel ?? (text() || undefined);
 }
 
 // What an agent's press hands the handler in place of a touch. Handlers that read the

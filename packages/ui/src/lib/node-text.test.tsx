@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { textOfNode } from './node-text';
+import { plainTextChildren, textOfNode } from './node-text';
 
 describe('textOfNode', () => {
   const node = (
@@ -24,8 +24,8 @@ describe('textOfNode', () => {
     );
   });
 
-  // JSX splits `Delete {n} photos?` into three children. Joined with a space, the native
-  // alert and the overlay's name read "Delete  3  photos?".
+  // JSX splits `Delete {n} photos?` into three children; a space between them would read
+  // "Delete  3  photos?".
   it('joins a run of text and numbers with nothing, as React Native draws it', () => {
     const count = 3;
     expect(textOfNode(<Text>Delete {count} photos?</Text>)).toBe('Delete 3 photos?');
@@ -46,5 +46,22 @@ describe('textOfNode', () => {
         '. '
       )
     ).toBe('Delete 3 photos?. They leave every album.');
+  });
+});
+
+describe('plainTextChildren', () => {
+  it('flattens strings, numbers, fragments and skipped booleans', () => {
+    const count = 2;
+    expect(plainTextChildren(<>Preview ({count})</>)).toBe('Preview (2)');
+    expect(plainTextChildren([false, 'Draft', null])).toBe('Draft');
+    expect(plainTextChildren(0)).toBe('0');
+    expect(plainTextChildren('')).toBe('');
+  });
+
+  it('returns undefined for empty non-text or custom elements', () => {
+    expect(plainTextChildren(null)).toBeUndefined();
+    expect(plainTextChildren(false)).toBeUndefined();
+    expect(plainTextChildren([null, false])).toBeUndefined();
+    expect(plainTextChildren([<Text key="i">Icon</Text>, 'Save'])).toBeUndefined();
   });
 });

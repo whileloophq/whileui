@@ -5,7 +5,10 @@ export { focusRing, focusRingInset } from './lib/focus-ring';
 export { rovingTabIndex, useRovingFocus, type RovingFocus } from './behavior/roving-focus';
 export {
   useMultiSelection,
+  type MultiSelection,
+  type MultiSelectionGroupProps,
   type MultiSelectionItem,
+  type MultiSelectionItemProps,
   type UseMultiSelectionProps,
 } from './behavior/multi-selection';
 export {
@@ -40,6 +43,22 @@ export {
   type HoldToRepeatProps,
   type UseHoldToRepeatProps,
 } from './behavior/hold-to-repeat';
+export {
+  useStepper,
+  type Stepper as StepperBehavior,
+  type StepperButtonProps,
+  type StepperGroupProps,
+  type UseStepperProps,
+} from './behavior/stepper';
+export {
+  useSteps,
+  type StepControlProps,
+  type StepItem,
+  type Steps as StepsBehavior,
+  type StepsGroupProps,
+  type StepStatus,
+  type UseStepsProps,
+} from './behavior/steps';
 export {
   useCarousel,
   type Carousel as CarouselBehavior,
@@ -345,6 +364,7 @@ export {
   type AccordionProps,
   type AccordionItemProps,
   type AccordionTriggerProps,
+  type AccordionTriggerState,
   type AccordionContentProps,
 } from './components/accordion';
 

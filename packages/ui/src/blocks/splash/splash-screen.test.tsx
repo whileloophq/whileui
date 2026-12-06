@@ -45,3 +45,24 @@ describe('SplashScreen', () => {
     expect(finished).not.toHaveBeenCalled();
   });
 });
+
+describe('SplashScreen motion', () => {
+  const reanimated =
+    jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated');
+  let withTiming: jest.SpiedFunction<typeof reanimated.withTiming>;
+  let withRepeat: jest.SpiedFunction<typeof reanimated.withRepeat>;
+  beforeEach(() => {
+    withTiming = jest.spyOn(reanimated, 'withTiming');
+    withRepeat = jest.spyOn(reanimated, 'withRepeat');
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  // The test wrapper turns motion off.
+  it('appears at once, with still loading dots, when motion is off', async () => {
+    await render(<SplashScreen appName="Kiln" variant="slide" showLoading />);
+    const options = withTiming.mock.calls.map(([, config]) => config);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.every((config) => config?.duration === 0)).toBe(true);
+    expect(withRepeat).not.toHaveBeenCalled();
+  });
+});

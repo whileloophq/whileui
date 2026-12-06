@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import {
   AccessibilityInfo,
   Platform,
+  StyleSheet,
   View,
   type ViewInstance,
   type ViewProps,
@@ -11,10 +12,10 @@ import {
 import { Text } from '../text';
 import { cn } from '../../lib/cn';
 import { textOfNode } from '../../lib/node-text';
-import { withoutClassOverrides } from '../../lib/class-overrides';
+import { hasOutlineBorderClass, withoutClassOverrides } from '../../lib/class-overrides';
 import { tv, type VariantProps } from '../../lib/tv';
 import { useVisualTokens } from '../../lib/visual-tokens';
-import { surfacePadding, typographyStyle } from '../../lib/recipes';
+import { surfacePadding, surfaceRadius, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 
 const alertVariants = tv({
@@ -51,13 +52,19 @@ export interface AlertProps extends ViewProps, VariantProps<typeof alertVariants
 const Alert: ForwardRefComponent<ViewInstance, AlertProps> = React.forwardRef(
   ({ className, variant, style, announce = false, icon, children, ...props }, ref) => {
     const visual = useVisualTokens();
+    const classes = cn(alertVariants({ variant }), icon && 'flex-row items-start gap-3', className);
+    const borderWidth = StyleSheet.flatten(style)?.borderWidth;
+    const boxed = borderWidth !== undefined ? borderWidth > 0 : hasOutlineBorderClass(classes);
+    const padding = surfacePadding(visual, 'sm');
+    const tokenStyle = boxed
+      ? { padding, borderRadius: surfaceRadius(visual, 'lg') }
+      : { paddingVertical: padding };
 
     useEffect(() => {
       if (!announce || Platform.OS !== 'ios') return;
       // The title and description read as two sentences.
       const message = textOfNode(children, '. ');
       if (message) AccessibilityInfo.announceForAccessibility(message);
-      // Once, when the alert appears; a re-render must not repeat it.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- once per alert, by design
     }, []);
 
@@ -68,11 +75,8 @@ const Alert: ForwardRefComponent<ViewInstance, AlertProps> = React.forwardRef(
         // before the spread so a decorative note can opt out.
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        className={cn(alertVariants({ variant }), icon && 'flex-row items-start gap-3', className)}
-        style={[
-          withoutClassOverrides({ paddingVertical: surfacePadding(visual, 'sm') }, className),
-          style,
-        ]}
+        className={classes}
+        style={[withoutClassOverrides(tokenStyle, className), style]}
         {...props}
       >
         {icon ? (

@@ -4,11 +4,14 @@ import React, {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type RefObject,
 } from 'react';
 import {
+  AccessibilityInfo,
   Platform,
   View,
   type TextInputInstance,
@@ -71,6 +74,10 @@ export interface FormFieldState {
    * labelled-by, takes it as its name; agents read it as the field's label.
    */
   labelText?: string;
+  /** The ids of the `FormMessage` and `FormHint` shown, for the field's `aria-describedby`. */
+  describedBy?: string;
+  /** Their text, message first: the field's hint on iOS and Android, which have no described-by. */
+  description?: string;
 }
 
 const FormFieldContext = createContext<FormFieldState>({
@@ -96,13 +103,47 @@ interface LabelTarget {
   named: boolean;
 }
 
+/** A hint or message shown under the field: its id, and its text when it is plain text. */
+interface FieldNote {
+  id: string;
+  text?: string;
+}
+
 interface FormLabelLink {
   writeText: (text: string | undefined) => void;
   attach: (target: LabelTarget) => () => void;
+  /** The `FormHint` or `FormMessage` shown, or `undefined` when there is none. */
+  writeNote: (kind: 'hint' | 'message', note: FieldNote | undefined) => void;
 }
 
 const FormLabelLinkContext = createContext<FormLabelLink | undefined>(undefined);
 const FormLabelTargetContext = createContext<LabelTarget | undefined>(undefined);
+
+/** A FormField as a form around it sees it: whether it has an error, and how to focus it. */
+interface FieldEntry {
+  invalid: boolean;
+  /** Set while the field has an editable text control beside its `FormLabel`. */
+  focus?: () => void;
+}
+
+/** The FormFields inside a form, in the order they mounted. */
+export type FormFields = Set<{ current: FieldEntry }>;
+
+/** Provided by a form that moves focus to its first field with an error. Not public. */
+export const FormFieldsContext = createContext<FormFields | undefined>(undefined);
+
+/**
+ * Focuses the first field with an error that can take focus. A screen reader then reads its
+ * label and its message; one focus, where several announcements would cut each other off.
+ */
+export function focusFirstInvalid(fields: FormFields): void {
+  for (const field of fields) {
+    if (field.current.invalid && field.current.focus) {
+      field.current.focus();
+      return;
+    }
+  }
+}
 
 /**
  * Ties a text field to its FormLabel. Pressing the label focuses the field, as a label
@@ -157,7 +198,20 @@ export function fieldAccessibilityProps(field: FormFieldState, props: CallerNami
     'aria-labelledby': named ? undefined : field.labelId,
     accessibilityLabel: !named && Platform.OS === 'ios' ? field.labelText : undefined,
     'aria-required': field.required || undefined,
+    ...fieldDescriptionProps(field),
   };
+}
+
+/**
+ * Accessibility props that describe a control by its FormField's `FormMessage` and
+ * `FormHint`, so a screen reader reads an error with the field it belongs to. The web
+ * links them by id; iOS and Android, which have no described-by, read their text as the
+ * control's hint. Spread before the caller's props.
+ */
+export function fieldDescriptionProps(field: FormFieldState) {
+  return Platform.OS === 'web'
+    ? { 'aria-describedby': field.describedBy }
+    : { accessibilityHint: field.description };
 }
 
 export interface FormFieldProps extends ViewProps, VariantProps<typeof formFieldVariants> {
@@ -174,6 +228,10 @@ export interface FormControlProps extends ViewProps {}
 
 export interface FormHintProps extends TextProps {}
 
+/**
+ * The field's error. It is announced as it appears or changes: on the web it is an alert;
+ * VoiceOver and TalkBack say its plain text when it appears after the FormField mounts.
+ */
 export interface FormMessageProps extends TextProps {}
 
 const FormField: ForwardRefComponent<ViewInstance, FormFieldProps> = React.forwardRef(
@@ -185,24 +243,74 @@ const FormField: ForwardRefComponent<ViewInstance, FormFieldProps> = React.forwa
       disabled = false,
       required = false,
       style,
+      children,
       ...props
     },
     ref
   ) => {
     const interaction = useInteractionTokens();
     const labelId = useId();
-    // Both change when the label's text or the field's state does, never as someone types.
+    // Each changes when the label, hint or message or the field's state does, never as
+    // someone types.
     const [labelText, setLabelText] = useState<string | undefined>(undefined);
     const [target, setTarget] = useState<LabelTarget | undefined>(undefined);
-    const contextValue = useMemo(
-      () => ({ density, invalid, disabled, required, labelId, labelText }),
-      [density, disabled, invalid, labelId, labelText, required]
-    );
+    const [hint, setHint] = useState<FieldNote | undefined>(undefined);
+    const [message, setMessage] = useState<FieldNote | undefined>(undefined);
+    // iOS and Android are told of a message that appears or changes; the web reads the
+    // message itself, an alert. One present when the field mounts is part of the screen.
+    const mounted = useRef(false);
+    const lastSaid = useRef<string | undefined>(undefined);
+    const contextValue = useMemo(() => {
+      const notes = [message, hint].filter((note) => note !== undefined);
+      const texts = notes.map((note) => note.text).filter(Boolean);
+      return {
+        density,
+        invalid,
+        disabled,
+        required,
+        labelId,
+        labelText,
+        describedBy: notes.map((note) => note.id).join(' ') || undefined,
+        description: texts.join('. ') || undefined,
+      };
+    }, [density, disabled, hint, invalid, labelId, labelText, message, required]);
     const attach = useCallback((next: LabelTarget) => {
       setTarget(next);
       return () => setTarget((current) => (current === next ? undefined : current));
     }, []);
-    const link = useMemo<FormLabelLink>(() => ({ writeText: setLabelText, attach }), [attach]);
+    const writeNote = useCallback((kind: 'hint' | 'message', note: FieldNote | undefined) => {
+      (kind === 'hint' ? setHint : setMessage)(note);
+      if (kind === 'hint') return;
+      const text = note?.text;
+      if (Platform.OS !== 'web' && mounted.current && text && text !== lastSaid.current) {
+        AccessibilityInfo.announceForAccessibility(text);
+      }
+      lastSaid.current = text;
+    }, []);
+    useEffect(() => {
+      // Runs after the effects of the notes inside it, so their first writes are not news.
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+      };
+    }, []);
+
+    const fields = useContext(FormFieldsContext);
+    const entry = useRef<FieldEntry>({ invalid });
+    useLayoutEffect(() => {
+      entry.current = { invalid, focus: target?.editable ? target.focus : undefined };
+    });
+    useEffect(() => {
+      if (!fields) return;
+      fields.add(entry);
+      return () => {
+        fields.delete(entry);
+      };
+    }, [fields]);
+    const link = useMemo<FormLabelLink>(
+      () => ({ writeText: setLabelText, attach, writeNote }),
+      [attach, writeNote]
+    );
     return (
       <FormFieldContext.Provider value={contextValue}>
         <FormLabelLinkContext.Provider value={link}>
@@ -213,7 +321,9 @@ const FormField: ForwardRefComponent<ViewInstance, FormFieldProps> = React.forwa
               {...props}
               // The caller's style joins the disabled dimming instead of replacing it.
               style={[disabled ? { opacity: interaction.disabledOpacitySoft } : null, style]}
-            />
+            >
+              {children}
+            </View>
           </FormLabelTargetContext.Provider>
         </FormLabelLinkContext.Provider>
       </FormFieldContext.Provider>
@@ -305,18 +415,35 @@ const FormControl: ForwardRefComponent<ViewInstance, FormControlProps> = React.f
 
 FormControl.displayName = 'FormControl';
 
+/** Tells the FormField a hint or message is shown, with its text, and returns its id. */
+function useFieldNote(kind: 'hint' | 'message', children: React.ReactNode, shown: boolean) {
+  const link = useContext(FormLabelLinkContext);
+  const id = useId();
+  const text = plainText(children);
+  useEffect(() => {
+    if (!link || !shown) return;
+    link.writeNote(kind, { id, text });
+    return () => link.writeNote(kind, undefined);
+  }, [link, kind, id, text, shown]);
+  return id;
+}
+
 const FormHint: ForwardRefComponent<TextInstance, FormHintProps> = React.forwardRef(
-  ({ className, style, ...props }, ref) => {
+  ({ className, style, children, ...props }, ref) => {
     const { invalid } = useContext(FormFieldContext);
     const visual = useVisualTokens();
+    const id = useFieldNote('hint', children, true);
 
     return (
       <Text
         ref={ref}
-        className={cn('text-muted-foreground', invalid && 'text-destructive-muted', className)}
+        nativeID={id}
+        className={cn('text-muted-foreground', invalid && 'text-destructive', className)}
         style={[withoutClassOverrides(typographyStyle(visual, 'caption'), className), style]}
         {...props}
-      />
+      >
+        {children}
+      </Text>
     );
   }
 );
@@ -326,14 +453,18 @@ FormHint.displayName = 'FormHint';
 const FormMessage: ForwardRefComponent<TextInstance, FormMessageProps> = React.forwardRef(
   ({ className, children, style, ...props }, ref) => {
     const visual = useVisualTokens();
+    const shown = children !== undefined && children !== null && children !== false;
+    const id = useFieldNote('message', children, shown);
 
-    if (children === undefined || children === null || children === false) {
-      return null;
-    }
+    if (!shown) return null;
 
     return (
       <Text
         ref={ref}
+        nativeID={id}
+        // The field it describes reads it when focused. On the web an alert, which a browser
+        // announces as it appears or changes; on iOS and Android its FormField announces it.
+        role={Platform.OS === 'web' ? 'alert' : undefined}
         className={cn('font-medium text-destructive', className)}
         style={[withoutClassOverrides(typographyStyle(visual, 'caption'), className), style]}
         {...props}

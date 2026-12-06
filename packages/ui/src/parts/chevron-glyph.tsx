@@ -11,9 +11,8 @@ const ROTATION: Record<ChevronDirection, string> = {
 };
 
 /**
- * A chevron drawn from two borders of a rotated square, centred in its box. A "‹" or "›"
- * character is small in most fonts and sits off-centre, so a back button looked like a
- * stray mark with empty space beside it.
+ * A chevron drawn from two borders of a rotated square, centred in its box: a "‹" or "›"
+ * character is small in most fonts and sits off-centre.
  */
 export function ChevronGlyph({
   direction,

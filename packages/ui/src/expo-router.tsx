@@ -83,13 +83,13 @@ export function useTabBarPosition(breakpoint: number = NAV_RAIL_BREAKPOINT): 'le
   return useNavLayout(breakpoint) === 'rail' ? 'left' : 'bottom';
 }
 
-/** The navigation that tried to leave, held while the person decides. */
 /**
  * How long a saved route that has not unmounted keeps holding toasts: it stayed open, as
  * a save-and-continue form does, and nothing else will release them.
  */
 const SAVED_HOLD_MS = 1000;
 
+/** The navigation that tried to leave, held while the person decides. */
 type LeaveAction = Parameters<
   NonNullable<Parameters<typeof usePreventRemove>[1]>
 >[0]['data']['action'];
@@ -133,7 +133,7 @@ export function FormModalRoute({
   if (saved && !dirty) setSaved(false);
   const [leaving, setLeaving] = useState<LeaveAction | null>(null);
   // Discarded: the guard turns off first, then the held leave goes out. Sent while the
-  // guard was on, the leave was caught again and the question came straight back.
+  // guard is on, the leave would be caught again and the question come straight back.
   const [discarded, setDiscarded] = useState<LeaveAction | null>(null);
   usePreventRemove(dirty && !saving && !saved && discarded === null, ({ data }) =>
     setLeaving(data.action)

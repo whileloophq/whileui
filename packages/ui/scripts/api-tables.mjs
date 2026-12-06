@@ -14,10 +14,22 @@ import ts from 'typescript';
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(PKG, 'src');
 
+// The root entry and every optional subpath with components or functions to document.
+const ENTRIES = [
+  'index.ts',
+  'charts.ts',
+  'datepicker.ts',
+  'markdown.ts',
+  'code.ts',
+  'expo-router.tsx',
+  'agent.ts',
+  'core/index.ts',
+  'vite.ts',
+];
+
 export function createApiReader() {
-  // The root entry and the optional subpaths whose components the reference documents.
   const program = ts.createProgram(
-    ['index.ts', 'charts.ts', 'datepicker.ts', 'expo-router.tsx'].map((entry) => join(SRC, entry)),
+    ENTRIES.map((entry) => join(SRC, entry)),
     {
       jsx: ts.JsxEmit.ReactJSX,
       strict: true,
@@ -170,7 +182,22 @@ export function createApiReader() {
     return { rows, inherits, base, file: relative(PKG, node.getSourceFile().fileName) };
   }
 
-  return { propsOf, interfaceNames: () => [...interfaces.keys()] };
+  /** Every name an entry exports as a value, which a consumer can import and call. */
+  function valueExports() {
+    return ENTRIES.flatMap((entry) => {
+      const module = checker.getSymbolAtLocation(program.getSourceFile(join(SRC, entry)));
+      return checker
+        .getExportsOfModule(module)
+        .filter((symbol) => {
+          const target =
+            symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+          return target.flags & ts.SymbolFlags.Value;
+        })
+        .map((symbol) => symbol.name);
+    });
+  }
+
+  return { propsOf, valueExports, interfaceNames: () => [...interfaces.keys()] };
 }
 
 const cell = (text) => text.replace(/\|/g, '\\|');

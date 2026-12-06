@@ -4,12 +4,11 @@
  * A shared component file may branch on the web a few times — a mocked native API, a
  * keyboard behaviour, one DOM call — but past that it is two implementations interleaved,
  * and the right shape is a platform pair: the base file for native and a `.web.tsx` beside
- * it for the browser. Select grew to thirteen branches before it was split; this fails the
- * next file at four, and holds every pair to the two rules a pair needs to stay honest.
+ * it for the browser. This fails a file at four branches, and holds every pair to the two
+ * rules a pair needs to stay honest.
  *
  * Styling differences do not count: Uniwind's `web:` selector is the sanctioned tool for
- * those and docs/architecture.md says so. Only `Platform.OS` compared to 'web' and `Platform.select`
- * are behaviour.
+ * those. Only `Platform.OS` compared to 'web' and `Platform.select` are behaviour.
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname, basename, relative } from 'node:path';

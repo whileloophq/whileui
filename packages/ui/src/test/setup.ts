@@ -1,3 +1,4 @@
+import { format } from 'node:util';
 import '@testing-library/react-native/dist/matchers/extend-expect';
 import { enableAgentControls } from '../core/agent-registry';
 
@@ -12,8 +13,7 @@ jest.mock('react-native-reanimated', () => {
   return {
     ...mock,
     // The library mock makes a new shared value on every render; the real hook keeps one
-    // for the component's life. An effect that lists a shared value then re-ran on every
-    // render in tests only, which hid a timer that restarted for another reason.
+    // for the component's life, so an effect that lists one does not re-run on every render.
     useSharedValue: <T>(init: T) => useState(() => mock.useSharedValue(init))[0],
     // The library mock returns the bare initial value, which a module-level clock cannot
     // write to; the real `makeMutable` returns a shared value.
@@ -48,7 +48,26 @@ jest.mock('uniwind', () => ({
   ),
 }));
 
-// Animations that outlive a test leak into the next one. Fail loudly instead.
+// A warning React or a library prints is a defect the test did not look for: an update
+// outside act(), a list without keys, a prop a component does not take. It fails the test
+// that raised it. A test that means to raise one spies on the console itself, which
+// replaces this spy; a suite's own spy, made once for all its tests, is left alone.
+let warned: string[] = [];
+let spies: jest.SpyInstance[] = [];
+beforeEach(() => {
+  warned = [];
+  spies = (['error', 'warn'] as const)
+    .filter((kind) => !jest.isMockFunction(console[kind]))
+    .map((kind) =>
+      jest.spyOn(console, kind).mockImplementation((...args: unknown[]) => {
+        warned.push(`console.${kind}: ${format(...args)}`.slice(0, 600));
+      })
+    );
+});
+
 afterEach(() => {
   jest.clearAllMocks();
+  // Only the spies made above, never a suite's own.
+  for (const spy of spies) spy.mockRestore();
+  if (warned.length > 0) throw new Error(`The test printed:\n${warned.join('\n')}`);
 });

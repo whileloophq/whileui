@@ -20,27 +20,30 @@
 - text: Tab bars, headers and the page header a screen leads with.
 - heading "Tab bar" [level=2]
 - text: An app's main places, and its one main action between them
-- tablist "Studio sections":
-  - tab "Home, 3" [selected]
-  - tab "Explore"
-  - tab /Inbox, \d+/
-  - tab "Profile"
-- button "New post": 
+- navigation "Studio sections":
+  - tablist "Studio sections":
+    - tab "Home, 3" [selected]
+    - tab "Explore"
+    - tab /Inbox, \d+/
+    - tab "Profile"
+  - button "New post": 
 - heading "Side rail" [level=2]
 - text: The same places down the left edge, once the window is wide enough
-- button "New post"
-- tablist "Studio sections":
-  - tab "Home, 3" [selected]
-  - tab "Explore"
-  - tab /Inbox, \d+/
-  - tab "Profile"
+- navigation "Studio sections":
+  - button "New post"
+  - tablist "Studio sections":
+    - tab "Home, 3" [selected]
+    - tab "Explore"
+    - tab /Inbox, \d+/
+    - tab "Profile"
 - heading "Floating tab bar" [level=2]
 - text: The same places on a pill that floats over content
-- tablist "Studio sections":
-  - tab "Home" [selected]
-  - tab "Explore"
-  - tab "Inbox"
-  - tab "Profile"
+- navigation "Studio sections":
+  - tablist "Studio sections":
+    - tab "Home" [selected]
+    - tab "Explore"
+    - tab "Inbox"
+    - tab "Profile"
 - heading "Header" [level=2]
 - text: A title bar with back and actions
 - button "Back"

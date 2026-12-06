@@ -3,12 +3,11 @@
 const { withUniwindConfig } = require('uniwind/metro');
 
 /**
- * Packages that must resolve the real `react-native`. Uniwind's native resolver
- * rewrites every `from 'react-native'` to its component wrapper. The wrapper re-exports
- * the components and most of the API, but not all of it, and a missing export arrives
- * as `undefined` with no build error. `expo-asset` imports `AssetRegistry`, which the
- * wrapper lacks, and without it every `@expo/vector-icons` glyph is silently absent on
- * iOS and Android.
+ * Packages that must resolve the real `react-native`. Uniwind's native resolver rewrites
+ * every `from 'react-native'` to its component wrapper, where an export it lacks arrives as
+ * `undefined` with no build error: without `AssetRegistry`, `expo-asset` leaves every
+ * `@expo/vector-icons` glyph blank on iOS and Android. `metro-uniwind-gap.test.ts` says
+ * when the exemption can go.
  */
 const NEEDS_REAL_REACT_NATIVE = ['expo-asset', 'expo-font', '@expo/vector-icons'];
 

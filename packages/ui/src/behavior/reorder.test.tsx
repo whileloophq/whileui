@@ -4,9 +4,8 @@ import { fireEvent, render, screen } from '../test/render';
 import { useReorder, useReorderRow, type ReorderList } from './reorder';
 
 // On native a write from the JS thread reaches the UI thread later, so a read on the JS
-// thread right after it still sees the old value. Jest's Reanimated writes at once, which
-// hid a race the simulator found: every row recorded its height from a stale copy, only the
-// last row's survived, and any drag went to the end of the list.
+// thread right after it still sees the old value. Jest's Reanimated writes at once; this mock
+// delays writes as a device does, so rows that each write from a stale copy lose all but one.
 const pending: (() => void)[] = [];
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');

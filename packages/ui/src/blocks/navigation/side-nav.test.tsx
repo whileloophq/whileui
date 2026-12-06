@@ -2,7 +2,7 @@ import { Dimensions } from 'react-native';
 import { agentQuery } from '../../core/agent-registry';
 import { useNavLayout } from '../../lib/nav-layout';
 import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
-import { fireEvent, render, screen, within } from '../../test/render';
+import { act, fireEvent, render, screen, within } from '../../test/render';
 import { Text } from '../../components/text';
 import { BottomNav } from './bottom-nav';
 import { SideNav } from './side-nav';
@@ -63,8 +63,6 @@ describe('SideNav', () => {
 });
 
 describe('navigation badges', () => {
-  // The drawer once showed a raw count and a "0"; every navigation now caps, hides zero,
-  // and names the item with its count.
   it('caps the count at 99+ in the name, and shows nothing at 0', async () => {
     await render(
       <SideNav
@@ -85,7 +83,10 @@ describe('navigation badges', () => {
 
 describe('useNavLayout', () => {
   const phone = Dimensions.get('window');
-  afterEach(() => Dimensions.set({ window: phone, screen: phone }));
+  // Inside `act`: the window change re-renders whatever the test left mounted.
+  afterEach(async () => {
+    await act(() => Dimensions.set({ window: phone, screen: phone }));
+  });
 
   function Probe() {
     return <Text>{useNavLayout()}</Text>;
@@ -95,7 +96,7 @@ describe('useNavLayout', () => {
     await render(<Probe />);
     expect(screen.getByText('bar')).toBeOnTheScreen();
     const wide = { ...phone, width: 1280, height: 860 };
-    Dimensions.set({ window: wide, screen: wide });
+    await act(() => Dimensions.set({ window: wide, screen: wide }));
     await render(<Probe />);
     expect(screen.getByText('rail')).toBeOnTheScreen();
   });

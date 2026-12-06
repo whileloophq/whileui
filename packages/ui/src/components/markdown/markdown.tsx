@@ -75,7 +75,7 @@ function Markdown({
   const nodes = useMemo(() => toTree(parser.parse(children, {})), [children]);
 
   // React Native's nested Text inherits, but WhileUI's Text sets its own colour and weight,
-  // so a span of it inside a heading fell back to the body's. Each marked span is drawn
+  // so a span of it inside a heading would fall back to the body's. Each marked span is drawn
   // whole instead: the block's variant and `textStyle`, with every mark around it.
   const renderInline = (
     node: TokenNode,

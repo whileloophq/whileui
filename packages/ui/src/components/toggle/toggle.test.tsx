@@ -19,8 +19,7 @@ describe('Toggle classes', () => {
     expect(StyleSheet.flatten(screen.getByText('Bold').props.style).fontSize).toBeUndefined();
   });
 
-  // A toggle that is only an icon, sized with `h-11 w-11`, kept the label padding inside
-  // that width and clipped its icon.
+  // Label padding inside an icon toggle's width, such as `h-11 w-11`, would clip the icon.
   it('is square and unpadded at the icon size', async () => {
     await render(
       <Toggle size="icon" accessibilityLabel="Dark theme" pressed onPressedChange={() => {}}>
@@ -43,7 +42,7 @@ describe('Toggle font', () => {
         }}
       >
         <Toggle pressed={false} onPressedChange={() => {}}>
-          <ToggleText>Bold</ToggleText>
+          {() => ['Bo', 'ld']}
         </Toggle>
       </FontProvider>
     );

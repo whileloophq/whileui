@@ -1,10 +1,12 @@
-import { useCSSVariable } from 'uniwind';
+import { useContext } from 'react';
+import { useCSSVariable, useUniwind } from 'uniwind';
 import {
   VISUAL_TOKEN_SPECS,
   VISUAL_TOKEN_VARIABLES,
   type VisualTokenSpec,
   type VisualTokens,
 } from '../core/visual-token-contract';
+import { ThemeTokenContext } from './theme-token-context';
 export type { VisualTokens } from '../core/visual-token-contract';
 
 function parseNumber(value: string | number | undefined, fallback: number): number {
@@ -50,14 +52,21 @@ function resolveVisualToken(
   return parseRatio(value, spec.fallback, spec.min ?? 0, spec.max ?? 1);
 }
 
-// Resolved once per distinct CSS snapshot and shared, for the same reason as
-// `useThemeColors`: 83 parses per component per render add up on a list screen, and a
-// stable object lets callers memoise on it.
+// Resolved once per distinct CSS snapshot and shared, as `useThemeColors` is: every
+// component parses the tokens on every render, and a stable object lets callers memoise.
 const resolvedVisualTokens = new Map<string, VisualTokens>();
 const RESOLVED_VISUAL_LIMIT = 8;
+const NO_NAMES: string[] = [];
 
 export function useVisualTokens(): VisualTokens {
-  const values = useCSSVariable(VISUAL_TOKEN_VARIABLES);
+  const { theme } = useUniwind();
+  const shared = useContext(ThemeTokenContext);
+  return useReadVisualTokens(shared?.theme === theme ? shared.visual : undefined);
+}
+
+export function useReadVisualTokens(shared?: VisualTokens): VisualTokens {
+  const values = useCSSVariable(shared ? NO_NAMES : VISUAL_TOKEN_VARIABLES);
+  if (shared) return shared;
   const key = values.join('\u0001');
   const cached = resolvedVisualTokens.get(key);
   if (cached) return cached;

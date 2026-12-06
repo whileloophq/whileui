@@ -3,16 +3,9 @@ import { cn } from '../../lib/cn';
 import { tv, type VariantProps } from '../../lib/tv';
 
 /**
- * A centred content column with a maximum width.
- *
- * Phone-first layouts stretch to whatever the viewport is, which is correct at
- * 390px and wrong at 1600px — line lengths become unreadable and related controls
- * drift apart. This caps the content and centres it.
- *
- * There is no platform branch and none is needed: every size here is wider than any
- * phone, so on iOS and Android the cap never engages and this renders as a plain
- * full-width `View`. The same component is a no-op on native and the whole fix on
- * desktop.
+ * A centred content column with a maximum width, so lines stay readable and related
+ * controls stay together on a wide screen. Every size is wider than any phone, so on iOS
+ * and Android the cap never engages and this renders as a plain full-width `View`.
  */
 const containerVariants = tv({
   base: 'w-full self-center',

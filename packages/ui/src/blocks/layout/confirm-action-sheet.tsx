@@ -174,7 +174,7 @@ export function ConfirmActionSheet({
                 <Button
                   key={action.key}
                   // Destructive is the solid fill: the theme contract checks its text against
-                  // it, and has no pair for red text on the soft red, which failed AA.
+                  // it, and has no pair for red text on the soft red, which falls below AA.
                   variant={isCancel ? 'outline' : isDestructive ? 'destructive' : 'secondary'}
                   className={cn(isCancel && 'border-border bg-muted')}
                   onPress={() => handleActionPress(action)}

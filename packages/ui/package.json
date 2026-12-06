@@ -16,6 +16,9 @@
     "uniwind"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -31,6 +34,10 @@
     "./blocks/*": {
       "types": "./dist/blocks/*/index.d.ts",
       "import": "./dist/blocks/*/index.js"
+    },
+    "./provider": {
+      "types": "./dist/provider.d.ts",
+      "import": "./dist/provider.js"
     },
     "./vite": {
       "types": "./dist/vite.d.ts",
@@ -67,6 +74,10 @@
     "./agent": {
       "types": "./dist/agent.d.ts",
       "import": "./dist/agent.js"
+    },
+    "./agent/client": {
+      "types": "./dist/core/agent-client.d.ts",
+      "default": "./dist/core/agent-client.js"
     },
     "./whileui.css": "./dist/whileui.css",
     "./agent/catalog.json": "./dist/agent/catalog.json",
@@ -150,6 +161,7 @@
     "culori": "^4.0.2",
     "expo-image": "~58.0.18",
     "expo-router": "~58.0.32",
+    "fast-check": "^4.11.0",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.15",
     "markdown-it": "^14.1.0",

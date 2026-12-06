@@ -43,8 +43,8 @@ import {
 } from './select-shared';
 
 // The native options. `select-content.web.tsx` is the browser one; the parity test holds
-// the two to one signature. A phone gets a sheet from the bottom edge, where a list
-// anchored to the trigger crowds the screen and grew past it; a tablet gets a popover.
+// the two to one signature. A phone gets a sheet from the bottom edge, since a list
+// anchored to the trigger crowds a small screen; a tablet gets a popover.
 
 // iOS needs FullWindowOverlay to render above everything
 const FullWindowOverlay = Platform.OS === 'ios' ? RNFullWindowOverlay : React.Fragment;
@@ -144,9 +144,7 @@ function SelectSheet({
   }));
 
   // The sheet rises above the keyboard while its search field has focus, and stops below
-  // the status bar, so the field stays on screen and the list gives up height instead. A
-  // `KeyboardAvoidingView` padded the column by the keyboard and pushed a long list's search
-  // field off the top of the screen.
+  // the status bar, so the field stays on screen and the list gives up height instead.
   const lift = useKeyboardLift({ enabled: mounted });
   const bottomPadding = Math.max(insets.bottom, 16);
   const ceiling = screenHeight * 0.72;
@@ -289,8 +287,8 @@ const SelectPopover: ForwardRefComponent<SelectPrimitive.ContentRef, SelectConte
       // without every caller reading the safe area itself.
       const defaultInsets = useOverlayInsets(visual);
       const resolvedInsets = { ...defaultInsets, ...insets };
-      // A list longer than the screen ran under the status bar with nothing to scroll, so
-      // the options get a scroll owner bounded by the insets.
+      // The options scroll within the insets, so a list longer than the screen stays clear
+      // of the status bar.
       const { height: windowHeight } = useWindowDimensions();
       const maxHeight = windowHeight - resolvedInsets.top - resolvedInsets.bottom;
 

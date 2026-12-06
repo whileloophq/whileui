@@ -55,7 +55,10 @@ export function ProgressRing({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+      // The aria props, which React Native Web keeps; it drops `accessibilityValue`.
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped * 100)}
       className={cn('items-center justify-center', className)}
       style={[{ width: size, height: size }, style]}
       {...props}

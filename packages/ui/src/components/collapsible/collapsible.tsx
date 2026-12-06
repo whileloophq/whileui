@@ -10,6 +10,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { AgentSection, agentNameOf } from '../../lib/agent-control';
 import { useDisclosure } from '../../behavior/disclosure';
 import { cn } from '../../lib/cn';
+import { useMotionPolicy } from '../../lib/motion-policy';
 import { composeEventHandlers, type AsChildElement } from '../../lib/compose-event-handlers';
 import { Pressable, type PressableProps } from '../pressable';
 
@@ -25,10 +26,9 @@ const CollapsibleContext = createContext<CollapsibleContextValue>({
   disabled: false,
 });
 
-// The trigger's words, which name the disclosure for agents; a ref, so naming it
-// re-renders nothing. Not part of `useCollapsible`.
-// The trigger's name, set once it renders: the disclosure is called by it, and the
-// content is the section a step names after it.
+// The trigger's words, set once it renders: they name the disclosure for agents, and the
+// content is the section a step names after it. Held outside state, so naming it re-renders
+// nothing.
 interface TriggerName {
   get: () => string | undefined;
   set: (name: string | undefined) => void;
@@ -123,8 +123,8 @@ function CollapsibleTrigger({
     toggle();
   };
 
-  // `asChild` gives the child the press and the state; wrapping it in another Pressable,
-  // as this once did, put one control inside another.
+  // `asChild` gives the child the press and the state; wrapping it in another Pressable
+  // would put one control inside another.
   if (asChild && React.isValidElement(children)) {
     const child = children as AsChildElement;
     return React.cloneElement(child, {
@@ -161,6 +161,7 @@ function CollapsibleContent({
 }: CollapsibleContentProps) {
   const { isOpen } = useContext(CollapsibleContext);
   const triggerName = useContext(CollapsibleNameContext);
+  const motion = useMotionPolicy();
   const opacity = useSharedValue(isOpen ? 1 : 0);
   // Mounted but closed content leaves the layout once its fade ends, and comes back in the
   // render that opens it, so the fade in has something to show.
@@ -181,13 +182,17 @@ function CollapsibleContent({
     };
     opacity.value = withTiming(
       isOpen ? 1 : 0,
-      { duration: 200, easing: Easing.inOut(Easing.ease) },
+      {
+        duration: motion.durations.normal,
+        easing: Easing.inOut(Easing.ease),
+        reduceMotion: motion.reanimatedReduceMotion,
+      },
       (finished) => {
         'worklet';
         if (finished && !isOpen) scheduleOnRN(collapseIfLatest);
       }
     );
-  }, [isOpen, opacity]);
+  }, [isOpen, opacity, motion.durations.normal, motion.reanimatedReduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,

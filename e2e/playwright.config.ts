@@ -10,16 +10,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 8083;
 
-/** The Vite fixture's preview port; `e2e/vite-smoke.spec.ts` uses the same one. */
+/** The Vite fixture's preview and dev server ports; `e2e/vite-smoke.spec.ts` uses the same. */
 const VITE_SMOKE_PORT = 8097;
-
-/** Each made-up app's export port; its smoke spec in `e2e/apps` uses the same one. */
-const APPS = [
-  { dir: 'clayhouse', port: 8085 },
-  { dir: 'offgrid', port: 8091 },
-  { dir: 'ledgerline', port: 8093 },
-  { dir: 'meridian', port: 8095 },
-];
+const VITE_DEV_PORT = 8098;
 
 export default defineConfig({
   testDir: '.',
@@ -46,33 +39,33 @@ export default defineConfig({
     {
       // Export first so the run cannot silently pass against a stale `dist/`.
       command: 'bun run build:web && bun run serve:web',
-      cwd: '../apps/showcase/catalog',
+      cwd: '../apps/catalog',
       // The catalog installs the agent bridge in development and when this is set, so
       // `e2e/agent-bridge.spec.ts` can drive the export through `window.__agent`.
       env: { EXPO_PUBLIC_AGENT_BRIDGE: '1' },
       url: `http://localhost:${PORT}`,
-      // Never reuse. The command above exports first precisely so a run cannot pass
-      // against a stale bundle — reusing a server someone left running defeats that, and
-      // it already produced one false failure against an old `dist`.
+      // Never reuse: a server left running serves a stale bundle, which exporting first
+      // exists to prevent.
       reuseExistingServer: false,
       timeout: 180_000,
       stdout: 'ignore',
       stderr: 'pipe',
     },
-    // The made-up apps, each exported and served on its own port for `e2e/apps`.
-    ...APPS.map(({ dir, port }) => ({
-      command: 'bun run build:web && bun run serve:web',
-      cwd: `../apps/showcase/${dir}`,
-      url: `http://localhost:${port}`,
-      reuseExistingServer: false,
-      timeout: 180_000,
-      stdout: 'ignore' as const,
-      stderr: 'pipe' as const,
-    })),
     {
       command: `bun install && bun run build && bunx vite preview --port ${VITE_SMOKE_PORT} --strictPort`,
       cwd: '../fixtures/vite-smoke',
       url: `http://localhost:${VITE_SMOKE_PORT}`,
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    // After the one above, which installs. `--force` prebundles afresh: the fixture's copy of
+    // WhileUI changes with each build, and its lockfile, which Vite's cache keys on, does not.
+    {
+      command: `bunx vite --port ${VITE_DEV_PORT} --strictPort --force`,
+      cwd: '../fixtures/vite-smoke',
+      url: `http://localhost:${VITE_DEV_PORT}`,
       reuseExistingServer: false,
       timeout: 180_000,
       stdout: 'ignore',

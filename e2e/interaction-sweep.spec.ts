@@ -6,14 +6,28 @@ import { CATEGORIES, openCategory, openShowcase, waitForAnimations } from './sho
  * Every interactive element on every catalog screen, checked for what a person needs to
  * use it: a role (or Enter does nothing on web), a name, no interactive ancestor (a
  * control inside a control is two to a screen reader), a 24px target (WCAG 2.5.8 AA) and
- * a visible focus indicator (WCAG 2.4.7 AA).
- *
- * Per-component tests checked one screen at a time, and a ring that never showed on the
- * Forms screen went unnoticed because the focus walk only visited Controls. This visits
- * them all and lists every miss at once.
+ * a visible focus indicator (WCAG 2.4.7 AA). Every miss is listed at once.
  */
 
 test.describe.configure({ mode: 'parallel' });
+
+test('the focus walk finds a text field that looks the same focused as at rest', async ({
+  page,
+}) => {
+  await page.setContent(`
+    <style>
+      input { outline: none; border: 1px solid rgb(200, 200, 200); }
+      .own:focus { border-color: rgb(0, 0, 255); }
+      .wrap { border: 1px solid rgb(200, 200, 200); }
+      .wrap:focus-within { border-color: rgb(0, 0, 255); transition: border-color 120ms; }
+    </style>
+    <input aria-label="Own border" class="own">
+    <div class="wrap"><input aria-label="Wrapper border"></div>
+    <input aria-label="Nothing changes">
+  `);
+  await page.evaluate(() => document.body.focus());
+  expect(await focusWalk(page)).toEqual(['"Nothing changes": no focus indicator']);
+});
 
 for (const category of CATEGORIES) {
   test(`${category}: every control has a role, a name, a target and a focus ring`, async ({
@@ -30,10 +44,7 @@ for (const category of CATEGORIES) {
   });
 }
 
-/**
- * Every overlay in the catalog, opened and swept the same way. The screen sweep never
- * opened one, and menus, dialogs and sheets went without focus rings for releases.
- */
+/** Every overlay in the catalog, opened and swept the same way as the screens. */
 const OVERLAYS: {
   category: string;
   trigger: string;
@@ -97,9 +108,8 @@ const OVERLAYS: {
 
 /**
  * Every overlay is named, or a screen reader announces it as just "dialog" or "listbox"
- * (`docs/guidelines/overlays.md`). These were unnamed when the check landed. A ratchet: a
- * new unnamed overlay fails, and one that gains a name fails until it leaves the list.
- * Empty since the Popover dialog and the Select listbox took their trigger's name.
+ * (`docs/guidelines/overlays.md`). A ratchet: a new unnamed overlay fails, and one that
+ * gains a name fails until it leaves the list.
  */
 const UNNAMED: string[] = [];
 

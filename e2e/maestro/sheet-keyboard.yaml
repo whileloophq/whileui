@@ -1,12 +1,12 @@
 appId: dev.whileloop.showcase
 name: A sheet's field and footer stay above the keyboard
 ---
-# A sheet's panel rises with the keyboard, footer included. Before the fix the panel stayed
-# at the bottom of the screen and only its content scrolled, so a half-height sheet with a
-# field ended up wholly behind the keyboard. Each footer button below is tapped with the
-# keyboard up: a button under the keyboard takes no tap (the key above it does), so the
-# toast that the press raises is the proof, not `assertVisible`, which passes for a covered
-# element. Run with the simulator's software keyboard on.
+# A sheet's panel rises with the keyboard, footer included; if only its content scrolled,
+# a half-height sheet with a field would sit wholly behind the keyboard. Each footer
+# button below is tapped with the keyboard up: a button under the keyboard takes no tap
+# (the key above it does), so the toast the press raises is the proof, not
+# `assertVisible`, which passes for a covered element. Run with the simulator's software
+# keyboard on.
 - stopApp
 - launchApp
 - extendedWaitUntil:

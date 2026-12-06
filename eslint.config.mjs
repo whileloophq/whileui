@@ -73,6 +73,8 @@ export default tseslint.config(
       '**/.experiments/**',
       '**/.turbo/**',
       '**/*.generated.*',
+      // Uniwind's Vite plugin writes it on every run.
+      '**/uniwind-types.d.ts',
     ],
   },
 
@@ -209,9 +211,9 @@ export default tseslint.config(
     },
   },
 
-  // The showcase apps are consumers: the same primitives rule as the library.
+  // The showcase apps and the templates are consumers: the same primitives rule as the library.
   {
-    files: ['apps/showcase/**/*.{ts,tsx}'],
+    files: ['apps/catalog/**/*.{ts,tsx}', 'apps/showcase/**/*.{ts,tsx}', 'templates/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-imports': primitivesExcept(),

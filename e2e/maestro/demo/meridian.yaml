@@ -7,7 +7,7 @@ name: README clip — the assistant fills a booking, and the person holds it
 # The assistant presses O Pátio and sets the sheet through the agent bridge with no touch
 # on screen; holding the table is left to the person, so the only touch there is theirs.
 - stopApp
-# The argument has the app draw each touch (apps/showcase/modules/touch-overlay).
+# The argument has the app draw each touch (apps/modules/touch-overlay).
 - launchApp:
     arguments:
       ShowTouches: 'YES'

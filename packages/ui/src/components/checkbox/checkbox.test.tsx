@@ -67,8 +67,8 @@ describe("a class on Checkbox's box", () => {
   });
 });
 
-// A person's row in a split holds their avatar, which a string label could not: apps hid
-// a checkbox inside their own pressable to draw it, a checkbox inside a control.
+// A row that leads with an avatar stays one checkbox, rather than a checkbox wrapped in
+// another pressable.
 describe('Checkbox with something before its label', () => {
   it('stays one checkbox named by its label, and the whole row toggles it', async () => {
     const onCheckedChange = jest.fn();
@@ -107,8 +107,7 @@ describe('Checkbox with something before its label and a name of its own', () =>
 });
 
 describe("Checkbox's touch slop", () => {
-  // The whole row is the pressable, but its slop was sized for the 18pt box, on every
-  // side, so in a list each row's slop reached into the rows beside it.
+  // Slop sized for the box on every side would reach into the rows beside it in a list.
   it('works out its slop from the row, above and below only', async () => {
     const onLayout = jest.fn();
     await render(<Checkbox label="Email me" description="Weekly, at most" onLayout={onLayout} />);

@@ -1,5 +1,5 @@
 import { THEME_TOKEN_SPECS } from '../core/theme-contract';
-import { diagnose, type CheckId } from './doctor';
+import { diagnose, meetsMinimum, type CheckId } from './doctor';
 import type { AppSnapshot } from './project';
 import { BASE_IMPORTS, importTheme, metroConfig } from './templates';
 import { themeCss } from './theme';
@@ -111,6 +111,51 @@ describe('doctor', () => {
       .filter((line) => !line.includes(`${first!.cssVar}:`) && !line.includes(`${second!.cssVar}:`))
       .join('\n');
     expect(statusOf(app, 'theme')?.detail).toMatch(/^2 missing, such as/);
+  });
+
+  // A theme file written before an upgrade lacks the tokens added since: the app runs, and
+  // Uniwind warns about each at start.
+  it('warns about the visual tokens a theme written before an upgrade leaves out', () => {
+    const app = readyApp();
+    app.files['theme.css'] = themeCss()
+      .css.split('\n')
+      .filter((line) => !/--ui-(track-radius|light-angle):/.test(line))
+      .join('\n');
+    expect(statusOf(app, 'visual-tokens')).toMatchObject({
+      status: 'warn',
+      detail: expect.stringMatching(/^2 missing, such as --ui-\S+, --ui-\S+\. Each keeps/),
+    });
+    expect(statusOf(app, 'theme')?.status).toBe('pass');
+  });
+
+  // Bun installs a peer below its range without a word.
+  it('names a peer installed below the version WhileUI needs', () => {
+    const app = { ...readyApp(), installed: { uniwind: '1.12.2', expo: '58.0.26' } };
+    const checks = diagnose(app, REQUIRED, { uniwind: '>=1.14.0', expo: '>=58.0.0' });
+    expect(checks.find((check) => check.id === 'versions')).toMatchObject({
+      status: 'fail',
+      detail:
+        'Older than WhileUI needs: uniwind 1.12.2 (needs >=1.14.0). Upgrade each to at least that version.',
+    });
+    app.installed.uniwind = '1.14.0';
+    expect(
+      diagnose(app, REQUIRED, { uniwind: '>=1.14.0' }).find((check) => check.id === 'versions')
+        ?.status
+    ).toBe('pass');
+  });
+
+  it('leaves versions alone when nothing is installed to read', () => {
+    expect(statusOf(readyApp(), 'versions')).toBeUndefined();
+  });
+
+  it('compares a version with a minimum by number, not as text', () => {
+    expect(meetsMinimum('1.9.0', '>=1.14.0')).toBe(false);
+    expect(meetsMinimum('1.14.0', '>=1.14.0')).toBe(true);
+    expect(meetsMinimum('1.14.1-beta.2', '>=1.14.0')).toBe(true);
+    expect(meetsMinimum('2.0', '>=1.14.0')).toBe(true);
+    expect(meetsMinimum('0.13.0', '>=0.13.0')).toBe(true);
+    // A range in another form is not judged.
+    expect(meetsMinimum('1.0.0', '^2.0.0')).toBe(true);
   });
 
   it('notices an app that never imports its stylesheet or renders PortalHost', () => {

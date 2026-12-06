@@ -62,7 +62,6 @@ describe('PullToRefreshScrollView', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
-  // The doc told every caller to catch; one that did not left an unhandled rejection.
   it('catches a refresh that fails, from a pull or the accessibility action', async () => {
     const onRefresh = jest.fn(() => Promise.reject(new Error('Offline')));
     await render(
@@ -77,8 +76,8 @@ describe('PullToRefreshScrollView', () => {
     expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 
-  // It forced true and overrode the scroll view's own default inside a sheet, so iOS
-  // counted the keyboard twice: once in the inset and once in the sheet's lift.
+  // Forced on inside a sheet, iOS would count the keyboard twice: once in the inset and
+  // once in the sheet's lift.
   it('leaves keyboard avoidance to a sheet or dialog that lifts itself', async () => {
     await render(
       <KeyboardAvoiderContext.Provider value={{ register: () => () => {} }}>

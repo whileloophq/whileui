@@ -28,7 +28,7 @@ export interface ProgressProps extends ViewProps, VariantProps<typeof progressVa
 
 const Progress: ForwardRefComponent<ViewInstance, ProgressProps> = React.forwardRef(
   ({ className, value = 0, size, indicatorClassName, style, ...props }, ref) => {
-    // A value still loading can arrive as NaN, which drew a full bar announced as NaN.
+    // A value still loading can arrive as NaN; it draws and announces as 0.
     const clampedValue = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
     const { trackRadius } = useVisualTokens();
 
@@ -38,10 +38,12 @@ const Progress: ForwardRefComponent<ViewInstance, ProgressProps> = React.forward
         className={cn(progressVariants({ size }), className)}
         style={[withoutClassOverrides({ borderRadius: trackRadius }, className), style]}
         accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: 100, now: clampedValue }}
-        // A progress bar announcing "60 percent" of nothing is not useful, and a
-        // progressbar with no name fails WCAG 4.1.2. Callers should say what is
-        // progressing; this is the floor, not the answer.
+        // The aria props, not `accessibilityValue`: React Native Web drops that object.
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={clampedValue}
+        // A progressbar with no name fails WCAG 4.1.2. This is the floor; callers should
+        // say what is progressing.
         accessibilityLabel="Progress"
         {...props}
       >

@@ -15,8 +15,7 @@ import {
 const family = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).fontFamily;
 
 describe('Dialog', () => {
-  // These parts rendered React Native's own Text, which reads nothing from FontProvider, so
-  // under an app font the dialog's words fell back to the system face on every platform.
+  // React Native's own Text reads nothing from FontProvider, so these parts must not use it.
   it('sets its title and description in the app font', async () => {
     await render(
       <FontProvider
@@ -40,8 +39,8 @@ describe('Dialog', () => {
     expect(family('Three guests')).toBe('Brand_400Regular');
   });
 
-  // A dialog with no name is announced as just "dialog". The web Modal is the element
-  // assistive technology lands on, and nothing tied it to the title inside it.
+  // A dialog with no name is announced as just "dialog". On the web the Modal is the
+  // element assistive technology lands on, so it points at the title inside it.
   it('is named by its title', async () => {
     await render(
       <Dialog open onOpenChange={() => {}}>
@@ -72,8 +71,7 @@ describe('Dialog', () => {
     expect(node).toBeNull();
   });
 
-  // Dialog's panel had drifted from AlertDialog's: VoiceOver could leave it for the screen
-  // behind, and its token radius and padding beat a caller's classes.
+  // Dialog's panel holds to AlertDialog's.
   it("keeps VoiceOver inside its panel and lets a caller's class beat the theme", async () => {
     await render(
       <Dialog open onOpenChange={() => {}}>

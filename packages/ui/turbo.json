@@ -11,7 +11,7 @@
         "$TURBO_ROOT$/docs/reference.md",
         "$TURBO_ROOT$/skills/**",
         "$TURBO_ROOT$/packages/mcp/src/server.ts",
-        "$TURBO_ROOT$/apps/showcase/catalog/templates/**",
+        "$TURBO_ROOT$/templates/**",
         "$TURBO_ROOT$/tsconfig.base.json"
       ],
       "outputs": ["dist/**", "LICENSE"]

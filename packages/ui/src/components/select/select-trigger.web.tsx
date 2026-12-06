@@ -13,7 +13,7 @@ import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
 import { controlHitSlop, fieldRecipe } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
-import { useFormFieldState } from '../form-field/form-field';
+import { fieldDescriptionProps, useFormFieldState } from '../form-field/form-field';
 import {
   SelectValueIdContext,
   useAgentSelectTrigger,
@@ -26,15 +26,14 @@ import {
 // one; the parity test holds the two to one signature.
 //
 // The primitive's web trigger renders its own Pressable with `role="button"` and drops
-// any `role` it is given, while Radix puts the combobox attributes on it
-// (`aria-autocomplete`, `aria-controls`, `aria-expanded`), which a button may not carry:
-// axe failed every Select on `aria-allowed-attr`. With `asChild` the element is ours, and
-// a child's props win over the Slot's, so the role is ours too.
+// any `role` it is given, while Radix puts combobox attributes on it that a button may not
+// carry (axe `aria-allowed-attr`). With `asChild` the element is ours, and a child's props
+// win over the Slot's, so the role is ours too.
 //
 // A combobox takes no name from its content, so it points `aria-labelledby` at the
-// FormField's label, when there is one, and at the value's text: the name a button got
-// from its text ("Choose a language"). Not at itself: a combobox inside a name
-// contributes its value, and axe computed none. The listbox is named the same way.
+// FormField's label, when there is one, and at the value's text. Not at itself: a combobox
+// inside a name contributes its value, which leaves it unnamed. The listbox is named the
+// same way.
 
 export const SelectTrigger: ForwardRefComponent<SelectTriggerRef, SelectTriggerProps> =
   React.forwardRef(
@@ -102,6 +101,7 @@ export const SelectTrigger: ForwardRefComponent<SelectTriggerRef, SelectTriggerP
             disabledFeedback="none"
             aria-invalid={ariaInvalid ?? field.invalid}
             hitSlop={controlHitSlop(visual, 'default')}
+            {...fieldDescriptionProps(field)}
             {...props}
           >
             <>{children}</>

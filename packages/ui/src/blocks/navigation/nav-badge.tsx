@@ -11,7 +11,7 @@ export function badgeText(count: number): string {
 
 /**
  * An item's name with its count, so the badge is heard: "Inbox, 12". Set on the item
- * rather than built from its children, which iOS read badge first ("12, Inbox").
+ * rather than built from its children, which iOS reads badge first ("12, Inbox").
  */
 export function navItemName(label: string, badge?: number): string {
   return badge ? `${label}, ${badgeText(badge)}` : label;

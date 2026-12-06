@@ -41,8 +41,7 @@ interface BlurViewProps {
 }
 
 type BlurViewComponent = React.ComponentType<BlurViewProps>;
-// Consumers register their own BlurView — expo-blur's, or something else entirely — and
-// its props are theirs, not ours.
+// The app registers its own BlurView, and its props are the app's.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- props are contravariant, so only `any` accepts every component a caller could hand us
 type RegisteredBlurViewComponent = React.ComponentType<any>;
 
@@ -60,7 +59,7 @@ export function registerFrostedBlurView(
 
 /**
  * The BlurView the app registered, or null. The library never loads a blur library on its
- * own: a require by a computed name worked under Jest but not Metro, which threw on device.
+ * own: Metro cannot resolve a require by a computed name, and throws on device.
  */
 function getBlurViewComponent(): BlurViewComponent | null {
   return registeredBlurViewComponent as BlurViewComponent | null;
@@ -139,8 +138,8 @@ const EDGES = [
  * above, only the top is lit.
  *
  * The layer is square and reaches out over the border: every frosted surface clips its
- * children, so the clip gives it the surface's corners. A rounded layer of its own drew a
- * second curve beside the border's.
+ * children, so the clip gives it the surface's corners. A rounded layer of its own would
+ * draw a second curve beside the border's.
  */
 function Highlight({
   color,
@@ -210,8 +209,7 @@ function FrostedOverlay({
   const blurFill = getInsetAbsoluteFillStyle();
   const tintFill = StyleSheet.absoluteFill as ViewStyle;
   // The tint is a layer of its own, which the surface's clip shapes. On the web's blur
-  // layer it took the outer corner inside the border and left a sliver of the page at
-  // each corner.
+  // layer it would take the outer corner inside the border and show the page at each corner.
   const tint = <View pointerEvents="none" style={[tintFill, { backgroundColor: tintColor }]} />;
   const highlight =
     highlightHeight > 0 ? (

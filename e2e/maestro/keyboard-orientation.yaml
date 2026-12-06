@@ -1,6 +1,6 @@
 appId: dev.whileloop.showcase
 name: Docked field stays reachable in landscape
-# Back to portrait even when a step fails; a flow left in landscape broke every flow
+# Back to portrait even when a step fails; a flow left in landscape breaks every flow
 # after it.
 onFlowComplete:
   - setOrientation: PORTRAIT

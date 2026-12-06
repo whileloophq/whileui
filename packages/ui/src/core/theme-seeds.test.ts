@@ -1,3 +1,5 @@
+import fc from 'fast-check';
+import { contrastRatio, parseColor } from './color';
 import { THEME_TOKEN_SPECS, type ThemeColors } from './theme-contract';
 import { WHILEUI_PRESET_SOFT } from './theme-presets';
 import { checkThemeContrast, themeFromSeeds, type ThemeSeeds } from './theme-seeds';
@@ -26,6 +28,68 @@ describe('themeFromSeeds', () => {
       );
       expect(failing).toEqual([]);
     }
+  });
+
+  const ratio = (a: string, b: string) => contrastRatio(parseColor(a)!, parseColor(b)!);
+  const color = fc
+    .tuple(fc.nat(255), fc.nat(255), fc.nat(255))
+    .map((rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+  // Hard seeds, run first every time: a vivid purple page, half light by OKLCH but dark to
+  // the eye; a dark green page, where a whole lightness step takes muted text past its text;
+  // and a cyan page under text at the floor, where vivid green muted text, clipped to the
+  // gamut, reads louder than the text.
+  const FOUND: [string, string, string][] = [
+    ['#9800b0', '#a400e0', '#000000'],
+    ['#001300', '#009084', '#000000'],
+    ['#00b7fe', '#174319', '#000000'],
+  ];
+
+  it('makes every colour it derives to read readable, whenever black or white would be', () => {
+    const reachable = (on: string, min: number) =>
+      Math.max(ratio('#000000', on), ratio('#ffffff', on)) >= min;
+    fc.assert(
+      fc.property(color, color, color, (background, foreground, primary) => {
+        const theme = themeFromSeeds({
+          name: 'any',
+          description: '',
+          light: { background, foreground, primary },
+        });
+        for (const mode of ['light', 'dark'] as const) {
+          const t = theme[mode];
+          const made: [string, string, number][] = [
+            [t.mutedForeground, t.muted, 4.5],
+            [t.destructive, t.background, 4.5],
+            [t.success, t.background, 4.5],
+            [t.warning, t.background, 4.5],
+            [t.info, t.background, 4.5],
+            [t.ring, t.background, 3],
+          ];
+          const unread = made.filter(([fg, bg, min]) => reachable(bg, min) && ratio(fg, bg) < min);
+          expect(unread).toEqual([]);
+        }
+      }),
+      { numRuns: 500, examples: FOUND }
+    );
+  });
+
+  // A move toward contrast goes only as far as it must, never past the page's own text.
+  it('keeps muted text quieter than the text, wherever the text reads', () => {
+    fc.assert(
+      fc.property(color, color, color, (background, foreground, primary) => {
+        const theme = themeFromSeeds({
+          name: 'any',
+          description: '',
+          light: { background, foreground, primary },
+        });
+        for (const mode of ['light', 'dark'] as const) {
+          const t = theme[mode];
+          const text = ratio(t.foreground, t.muted);
+          const muted = ratio(t.mutedForeground, t.muted);
+          expect(text < 4.5 || muted <= text).toBe(true);
+        }
+      }),
+      { numRuns: 500, examples: FOUND }
+    );
   });
 
   it('derives a focus ring that shows on the page, even from a brand that does not', () => {
@@ -57,6 +121,18 @@ describe('themeFromSeeds', () => {
 });
 
 describe('checkThemeContrast', () => {
+  it('checks every soft badge label in both modes of a generated brand', () => {
+    const theme = themeFromSeeds({ name: 'amber', description: '', light: BRANDS.amber });
+    let generatedChecks = 0;
+    for (const colors of [theme.light, theme.dark]) {
+      const checks = checkThemeContrast(colors).filter(({ pair }) => pair.endsWith('Soft'));
+      expect(checks).toHaveLength(6);
+      expect(checks.every(({ pass }) => pass)).toBe(true);
+      generatedChecks += checks.length;
+    }
+    expect(generatedChecks).toBe(12);
+  });
+
   it('flags text that cannot be read', () => {
     const theme = { ...WHILEUI_PRESET_SOFT.light, foreground: '#fefefe', background: '#ffffff' };
     expect(checkThemeContrast(theme)).toContainEqual(

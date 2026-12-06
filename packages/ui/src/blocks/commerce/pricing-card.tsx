@@ -144,8 +144,8 @@ export function PricingCard({
 
       <View className="mb-6 gap-3">
         {features.map((feature) => (
-          // The mark is an image named "Included" or "Not included": its bare symbol was read
-          // by name, and the strikethrough is visual only. On iOS the row reads as one
+          // The mark is an image named "Included" or "Not included": a bare symbol is read
+          // by its name, and the strikethrough is visual only. On iOS the row reads as one
           // element; web drops `aria-label` on a role-less view, so the image carries it.
           <View
             key={feature.label}

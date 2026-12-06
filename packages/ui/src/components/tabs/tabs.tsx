@@ -8,6 +8,7 @@ import {
   useAgentChoice,
   useAgentChoiceGroup,
 } from '../../lib/agent-control';
+import { plainTextChildren } from '../../lib/node-text';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { tv } from '../../lib/tv';
@@ -21,6 +22,8 @@ import { TAB_GROUP_ROLE } from '../../behavior/single-selection';
 interface TabsContextValue {
   value: string;
   onValueChange: (value: string) => void;
+  /** The root's name, which the tablist carries. */
+  label?: string;
 }
 
 const TabsContext = createContext<TabsContextValue>({
@@ -77,11 +80,16 @@ function getTabsTriggerStyle(
 }
 
 export interface TabsProps extends ViewProps {
+  /** Names the tab list for assistive technology and agent actions. */
+  'aria-label'?: string;
   /** The tab shown first, before any choice. */
   defaultValue: string;
   /** The tab shown, when you hold the choice yourself. */
   value?: string;
-  /** Called with a tab's `value` when it is chosen. */
+  /**
+   * Called with a tab's `value` when it is chosen. An agent looking for a control behind a
+   * closed tab chooses that tab, and the one that was open again afterwards.
+   */
   onValueChange?: (value: string) => void;
   /** Additional classes. */
   className?: string;
@@ -93,7 +101,7 @@ export interface TabsListProps extends ViewProps {
 
 export interface TabsTriggerProps extends PressableProps {
   value: string;
-  /** A string is drawn as `TabsTriggerText`; anything else is drawn as given. */
+  /** Text labels are drawn as `TabsTriggerText`; elements are drawn as given. */
   children?: ReactNode;
   className?: string;
 }
@@ -111,8 +119,13 @@ function Tabs({
   onValueChange,
   className,
   children,
+  'aria-label': ariaLabel,
+  accessibilityLabel,
   ...props
 }: TabsProps) {
+  // The name goes to the tablist: on the root, a view with no role, the web names nothing
+  // and Android reads it as one more description.
+  const label = ariaLabel ?? accessibilityLabel;
   const [internalValue, setInternalValue] = useState(defaultValue);
   const value = controlledValue ?? internalValue;
 
@@ -127,12 +140,12 @@ function Tabs({
     [onValueChange, value]
   );
   const contextValue = useMemo(
-    () => ({ value, onValueChange: handleValueChange }),
-    [handleValueChange, value]
+    () => ({ value, onValueChange: handleValueChange, label }),
+    [handleValueChange, label, value]
   );
   const choices = useAgentChoiceGroup({
     kind: 'tabs',
-    label: () => props['aria-label'] ?? props.accessibilityLabel,
+    label: () => label,
     value,
     choose: handleValueChange,
     opensInPlace: true,
@@ -157,8 +170,10 @@ function Tabs({
 function TabsList({ className, style, ...props }: TabsListProps) {
   const visual = useVisualTokens();
   const colors = useThemeColors();
+  const { label } = useContext(TabsContext);
   return (
     <TabsPrimitive.List
+      aria-label={label}
       // The primitive sets `role="tablist"`, which wins over `accessibilityRole`: on iOS it
       // is cleared so the tab bar role reaches VoiceOver.
       {...(TAB_GROUP_ROLE === 'tabbar'
@@ -166,7 +181,7 @@ function TabsList({ className, style, ...props }: TabsListProps) {
         : null)}
       className={cn('flex flex-row items-center justify-center', className)}
       // Flattened: on web the primitive's Radix root spreads this into an object, and a style
-      // array became numeric keys the browser rejects.
+      // array becomes numeric keys the browser rejects.
       style={StyleSheet.flatten([
         withoutClassOverrides(getTabsListStyle(visual, colors), className),
         style,
@@ -219,7 +234,11 @@ function TabsTrigger({
           hitSlop={controlHitSlop(visual, 'default')}
           {...props}
         >
-          {typeof children === 'string' ? <TabsTriggerText>{children}</TabsTriggerText> : children}
+          {plainTextChildren(children) !== undefined ? (
+            <TabsTriggerText>{children}</TabsTriggerText>
+          ) : (
+            children
+          )}
         </Pressable>
       </TabsPrimitive.Trigger>
     </TabsTriggerContext.Provider>

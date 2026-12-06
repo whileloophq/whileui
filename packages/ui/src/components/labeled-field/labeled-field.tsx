@@ -9,6 +9,7 @@ import {
   type FormFieldProps,
 } from '../form-field';
 import { cn } from '../../lib/cn';
+import { focusFieldWithin } from '../../lib/focus-ring';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
 import { useVisualTokens } from '../../lib/visual-tokens';
@@ -60,6 +61,8 @@ function LabeledField({
           className={cn(
             'flex-row items-center gap-2 border border-border bg-muted',
             isInvalid && 'border-destructive',
+            // The box is the field's border, and the control inside draws none of its own.
+            focusFieldWithin,
             disabled && '',
             controlWrapperClassName
           )}

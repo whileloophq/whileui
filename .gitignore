@@ -83,5 +83,5 @@ playwright-report/
 apps/**/ios/
 apps/**/android/
 # Local Expo modules keep their native source in ios/ and android/; it is written by hand.
-!apps/showcase/modules/**/ios/
-!apps/showcase/modules/**/android/
+!apps/modules/**/ios/
+!apps/modules/**/android/
