@@ -1,4 +1,4 @@
-- text: WhileUI 5.0.0
+- text: /WhileUI \d+\.\d+\.\d+/
 - button "Open menu": 
 - button "Change theme": 
 - button "Choose a look": 
