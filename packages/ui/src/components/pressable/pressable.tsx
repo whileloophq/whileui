@@ -128,10 +128,21 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
   ) => {
     const interaction = useInteractionTokens();
     const motion = useMotionPolicy();
+    const isWeb = Platform.OS === 'web';
+    // On web, wrappers like Expo Router's `<Link asChild>` attach their navigation handler
+    // via `onClick` (and may overwrite `onPress` with a caller's prop).
+    const webOnClick = isWeb
+      ? (props as { onClick?: (event: GestureResponderEvent) => void }).onClick
+      : undefined;
     const interactive = Boolean(
-      props.onPress || props.onLongPress || props.onPressIn || props.onPressOut
+      props.onPress || webOnClick || props.onLongPress || props.onPressIn || props.onPressOut
     );
+    // Keep `unavailable` bound to `disabled || loading` so soft-disabled (`aria-disabled`)
+    // controls keep their focus/visual semantics for people while still blocking agent presses.
     const unavailable = disabled || loading;
+    const agentDisabled = Boolean(
+      disabled || props['aria-disabled'] || props.accessibilityState?.disabled
+    );
     const restingOpacity = unavailable ? disabledOpacity(disabledFeedback, interaction) : 1;
     const activeOpacity = pressedOpacity(feedback, interaction);
     const resolveStyle = (state: PressableStateCallbackType) => {
@@ -144,7 +155,7 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
       const feedbackStyle =
         feedbackOpacity === undefined ? null : ({ opacity: feedbackOpacity } as ViewStyle);
 
-      if (Platform.OS !== 'web') return [callerStyle, feedbackStyle];
+      if (!isWeb) return [callerStyle, feedbackStyle];
 
       const transition = motion.animationsEnabled
         ? ({
@@ -165,16 +176,22 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
       props.accessibilityElementsHidden === true ||
       props.importantForAccessibility === 'no-hide-descendants';
     // Every press in the library and its apps lands here, so this is where agents reach it.
+    // On web, prefer `onClick` for link wrappers (e.g. Expo Router `<Link asChild>`, which
+    // passes `href` and puts its combined handler on `onClick`) or when there is no `onPress`;
+    // for non-link Radix/RN-primitives wrappers like `PopoverClose asChild`, `props.onPress`
+    // holds the composed child + close handler while `onClick` only closes.
+    const agentOnPress =
+      webOnClick && (!props.onPress || 'href' in props) ? webOnClick : props.onPress;
     useAgentButton({
       kind: resolvedRole === 'link' || resolvedRole === 'menuitem' ? resolvedRole : 'button',
       label: () => agentNameOf(props),
-      onPress: stateful || hiddenFromAccessibility ? undefined : props.onPress,
-      disabled,
+      onPress: stateful || hiddenFromAccessibility ? undefined : agentOnPress,
+      disabled: agentDisabled,
       busy: loading,
       confirm: agentConfirm,
     });
     const spaceActivates =
-      Platform.OS === 'web' && interactive && !unavailable && SPACE_ROLES.has(resolvedRole ?? '');
+      isWeb && interactive && !unavailable && SPACE_ROLES.has(resolvedRole ?? '');
     // Keydown only stops the page scrolling; the press lands on keyup, as on a native
     // button, so holding Space does not repeat it.
     const handleKeyDown: PressableProps['onKeyDown'] = (event) => {
@@ -194,7 +211,7 @@ const Pressable: ForwardRefComponent<PressableInstance, PressableProps> = React.
         className={cn(interactive && [FOCUS_CLASSES[focusIndicator], WEB_MIN_TARGET], className)}
         accessibilityRole={accessibilityRole ?? (role || !interactive ? undefined : 'button')}
         role={role}
-        tabIndex={tabIndex ?? (Platform.OS === 'web' && !interactive ? -1 : undefined)}
+        tabIndex={tabIndex ?? (isWeb && !interactive ? -1 : undefined)}
         disabled={unavailable}
         aria-busy={loading || undefined}
         style={resolveStyle}

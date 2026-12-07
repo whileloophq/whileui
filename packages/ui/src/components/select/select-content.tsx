@@ -13,6 +13,7 @@ import * as SelectPrimitive from '@rn-primitives/select';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 import { Text } from '../text';
 import { SearchField } from '../search-field';
+import { AgentLayer } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
@@ -266,7 +267,7 @@ const SelectPopover: ForwardRefComponent<SelectPrimitive.ContentRef, SelectConte
         searchable: _searchable,
         searchPlaceholder: _searchPlaceholder,
         emptyText: _emptyText,
-        label: _label,
+        label,
         ...props
       },
       ref
@@ -296,41 +297,43 @@ const SelectPopover: ForwardRefComponent<SelectPrimitive.ContentRef, SelectConte
         <SelectPrimitive.Portal {...portalTarget}>
           <FullWindowOverlay>
             <SelectPrimitive.Overlay style={StyleSheet.absoluteFill}>
-              <SelectPrimitive.Content
-                ref={ref}
-                insets={resolvedInsets}
-                style={
-                  StyleSheet.flatten([
-                    withoutClassOverrides(
-                      {
-                        borderRadius: surfaceRadius(visual, 'lg'),
-                        borderWidth: visual.borderWidthHairline,
-                      },
-                      className
-                    ),
-                    shadowStyle(visual, colors, 'md'),
-                    frostedSurface.surfaceStyle,
-                    styleProp,
-                  ]) as NonNullable<SelectContentProps['style']>
-                }
-                className={cn(
-                  'border-border relative z-50 overflow-hidden p-1',
-                  frosted ? 'bg-transparent' : 'bg-popover',
-                  className
-                )}
-                {...props}
-              >
-                {frostedSurface.overlay}
-                <SelectPrimitive.Viewport className="p-1">
-                  <ScrollView
-                    style={{ maxHeight }}
-                    bounces={false}
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {children}
-                  </ScrollView>
-                </SelectPrimitive.Viewport>
-              </SelectPrimitive.Content>
+              <AgentLayer open={open} label={label} onDismiss={() => onOpenChange(false)}>
+                <SelectPrimitive.Content
+                  ref={ref}
+                  insets={resolvedInsets}
+                  style={
+                    StyleSheet.flatten([
+                      withoutClassOverrides(
+                        {
+                          borderRadius: surfaceRadius(visual, 'lg'),
+                          borderWidth: visual.borderWidthHairline,
+                        },
+                        className
+                      ),
+                      shadowStyle(visual, colors, 'md'),
+                      frostedSurface.surfaceStyle,
+                      styleProp,
+                    ]) as NonNullable<SelectContentProps['style']>
+                  }
+                  className={cn(
+                    'border-border relative z-50 overflow-hidden p-1',
+                    frosted ? 'bg-transparent' : 'bg-popover',
+                    className
+                  )}
+                  {...props}
+                >
+                  {frostedSurface.overlay}
+                  <SelectPrimitive.Viewport className="p-1">
+                    <ScrollView
+                      style={{ maxHeight }}
+                      bounces={false}
+                      keyboardShouldPersistTaps="handled"
+                    >
+                      {children}
+                    </ScrollView>
+                  </SelectPrimitive.Viewport>
+                </SelectPrimitive.Content>
+              </AgentLayer>
             </SelectPrimitive.Overlay>
           </FullWindowOverlay>
         </SelectPrimitive.Portal>

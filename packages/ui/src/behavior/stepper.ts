@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { useAgentControl } from '../lib/agent-control';
+import { parseAgentNumber, useAgentControl } from '../lib/agent-control';
 import { useHoldToRepeat, type HoldToRepeatProps } from './hold-to-repeat';
 
 function decimalPlaces(value: number) {
@@ -161,7 +161,7 @@ export function useStepper({
       ? {}
       : {
           set: (input) => {
-            const next = Number(input);
+            const next = parseAgentNumber(input);
             if (!Number.isFinite(next)) {
               throw new Error(`"${label}" takes a number.`);
             }

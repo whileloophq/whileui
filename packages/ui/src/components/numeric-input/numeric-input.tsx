@@ -21,7 +21,7 @@ import { useVisualTokens } from '../../lib/visual-tokens';
 import { textCursorColors, touchHitSlop, typographyStyle } from '../../lib/recipes';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { webAutofillField } from '../../lib/web-autofill';
-import { useAgentControl } from '../../lib/agent-control';
+import { parseAgentNumber, useAgentControl } from '../../lib/agent-control';
 import {
   fieldAccessibilityProps,
   isCallerNamed,
@@ -408,7 +408,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
     const visual = useVisualTokens();
     const field = useFormFieldState();
     const font = useFieldFont(inputClassName);
-    const effectiveEditable = editable ?? !field.disabled;
+    const effectiveEditable = (editable ?? !field.disabled) && !props.readOnly;
     const effectiveVariant = variant ?? (field.invalid ? 'error' : 'default');
     // The border is on the wrapper and the focus on the field inside it.
     const [focused, setFocused] = useState(false);
@@ -445,7 +445,7 @@ const NumericInput: ForwardRefComponent<TextInputInstance, NumericInputProps> = 
           if (!effectiveEditable) throw new Error(`${field} is read-only.`);
           // Setting null on an empty field never gets here: the bridge sees it is held.
           if (input === null) return model.applyNumericValue(null);
-          const next = typeof input === 'number' ? input : Number(input);
+          const next = parseAgentNumber(input);
           if (!Number.isFinite(next)) throw new Error(`${field} takes a number or null.`);
           if ((min !== undefined && next < min) || (max !== undefined && next > max)) {
             throw new Error(`${field} takes ${min ?? '-∞'} to ${max ?? '∞'}.`);

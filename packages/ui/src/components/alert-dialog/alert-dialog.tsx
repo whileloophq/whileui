@@ -16,6 +16,7 @@ import {
   type PressableStateCallbackType,
 } from 'react-native';
 import { Text } from '../text';
+import { AgentHidden, AgentLayer } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { plainTextChildren, textOfNode } from '../../lib/node-text';
 import { withoutClassOverrides } from '../../lib/class-overrides';
@@ -277,20 +278,7 @@ function AlertDialogContent({
 
   if (useNativeAlert) {
     return (
-      <View
-        pointerEvents="none"
-        style={nativeHiddenStyle}
-        collapsable={false}
-        importantForAccessibility="no-hide-descendants"
-      >
-        {children}
-      </View>
-    );
-  }
-
-  if (useOverlay) {
-    if (!open) {
-      return (
+      <AgentHidden>
         <View
           pointerEvents="none"
           style={nativeHiddenStyle}
@@ -299,12 +287,35 @@ function AlertDialogContent({
         >
           {children}
         </View>
+      </AgentHidden>
+    );
+  }
+
+  if (useOverlay) {
+    if (!open) {
+      return (
+        <AgentHidden>
+          <View
+            pointerEvents="none"
+            style={nativeHiddenStyle}
+            collapsable={false}
+            importantForAccessibility="no-hide-descendants"
+          >
+            {children}
+          </View>
+        </AgentHidden>
       );
     }
     return (
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 100 }]}>
-        {themedBody}
-      </View>
+      <AgentLayer
+        open={open}
+        label={titleTextOf(children, AlertDialogTitle) || undefined}
+        onDismiss={() => setOpen(false)}
+      >
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 100 }]}>
+          {themedBody}
+        </View>
+      </AgentLayer>
     );
   }
 
@@ -430,8 +441,9 @@ function AlertDialogAction({
   }, [children, nativeCopyRef, variant]);
 
   if (asChild && React.isValidElement(children)) {
-    const child = children as AsChildElement;
+    const child = children as AsChildElement & { props: { agentConfirm?: string | boolean } };
     return React.cloneElement(child, {
+      agentConfirm: child.props.agentConfirm ?? variant === 'destructive',
       ...props,
       ...(style === undefined ? null : { style }),
       className: cn(child.props.className, className),

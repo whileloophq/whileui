@@ -9,6 +9,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useId,
   useMemo,
   useEffect,
   useLayoutEffect,
@@ -20,6 +21,7 @@ import {
   agentControlsEnabled,
   nextAgentTextOrder,
   noteAgentChange,
+  openAgentLayer,
   registerAgentControl,
   registerAgentText,
   type AgentAction,
@@ -81,6 +83,60 @@ export interface AgentControlOptions {
 export const AgentLayerContext = createContext<string | undefined>(undefined);
 
 const AgentHiddenContext = createContext(false);
+
+/** Whether an ancestor `AgentHidden` currently hides this subtree from agents. */
+export function useAgentHidden(): boolean {
+  return useContext(AgentHiddenContext);
+}
+
+export interface AgentLayerProps {
+  /** Whether this overlay layer is currently open and reachable by agents. */
+  open: boolean;
+  /** Optional accessible name for the layer's dialog control, when dismissible or named. */
+  label?: string;
+  /** Optional dismiss handler exposed on the layer's dialog control. */
+  onDismiss?: () => void;
+  children: React.ReactNode;
+}
+
+function AgentLayerControl({ label, onDismiss }: { label?: string; onDismiss?: () => void }) {
+  useAgentControl(
+    label || onDismiss
+      ? {
+          kind: 'dialog',
+          label,
+          read: () => ({}),
+          actions: onDismiss ? { dismiss: () => onDismiss() } : {},
+        }
+      : null
+  );
+  return null;
+}
+
+/**
+ * Isolates a non-`OverlayHost` overlay (such as a web/tablet popover or in-tree overlay
+ * dialog) on its own agent layer while `open`, respecting `AgentHidden`.
+ */
+export function AgentLayer({ open, label, onDismiss, children }: AgentLayerProps) {
+  const outerLayer = useContext(AgentLayerContext);
+  const outerSection = useContext(AgentSectionContext);
+  const layer = useId();
+  const hidden = useAgentHidden();
+  const active = open && !hidden;
+  useLayoutEffect(() => (active ? openAgentLayer(layer) : undefined), [active, layer]);
+  return createElement(
+    AgentLayerContext.Provider,
+    { value: active ? layer : outerLayer },
+    createElement(
+      AgentSectionContext.Provider,
+      { value: active ? undefined : outerSection },
+      active && (label || onDismiss)
+        ? createElement(AgentLayerControl, { label, onDismiss })
+        : null,
+      children
+    )
+  );
+}
 
 export interface AgentHiddenProps {
   children: React.ReactNode;
@@ -347,18 +403,45 @@ export function agentNameOf(props: {
   return props['aria-label'] ?? props.accessibilityLabel ?? (text() || undefined);
 }
 
-// What an agent's press hands the handler in place of a touch. Handlers that read the
-// event's position get zeros; ones that cancel it get the usual methods.
+// What an agent's press hands the handler in place of a touch or click. Handlers that read
+// position get zeros; web link handlers (such as Expo Router's `shouldHandleMouseEvent`)
+// see a primary-button click with no modifiers; `preventDefault()` and `stopPropagation()`
+// record cancellation so downstream handlers can respect it.
 export function agentPressEvent(): GestureResponderEvent {
-  return {
+  let defaultPrevented = false;
+  let propagationStopped = false;
+  const event = {
     nativeEvent: { locationX: 0, locationY: 0, pageX: 0, pageY: 0, timestamp: Date.now() },
-    defaultPrevented: false,
-    isDefaultPrevented: () => false,
-    isPropagationStopped: () => false,
-    preventDefault: () => {},
-    stopPropagation: () => {},
+    button: 0,
+    metaKey: false,
+    altKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    currentTarget: {},
+    get defaultPrevented() {
+      return defaultPrevented;
+    },
+    isDefaultPrevented: () => defaultPrevented,
+    isPropagationStopped: () => propagationStopped,
+    preventDefault: () => {
+      defaultPrevented = true;
+    },
+    stopPropagation: () => {
+      propagationStopped = true;
+    },
     persist: () => {},
-  } as unknown as GestureResponderEvent;
+  };
+  return event as unknown as GestureResponderEvent;
+}
+
+/**
+ * Parses a numeric agent input without coercing empty strings, whitespace, or booleans to
+ * `0`/`1`. Returns `NaN` for anything that is not a number or non-empty numeric string.
+ */
+export function parseAgentNumber(input: unknown): number {
+  if (typeof input === 'number') return input;
+  if (typeof input === 'string' && input.trim() !== '') return Number(input);
+  return Number.NaN;
 }
 
 export interface AgentButtonOptions {
@@ -459,7 +542,8 @@ export function useAgentSwitch({
               const name = quoted(label, 'This control');
               if (typeof input !== 'boolean') throw new Error(`set takes true or false.`);
               if (disabled) throw new Error(`${name} is disabled.`);
-              if (input !== on) flip();
+              if (input === on) return 'unchanged';
+              flip();
             },
           },
         }
@@ -487,7 +571,7 @@ export const AgentChoicesProvider = AgentChoicesContext.Provider;
 /** Adds an item to the nearest group's choices while it is mounted. */
 export function useAgentChoice({ id, label, disabled }: AgentChoice): void {
   const list = useContext(AgentChoicesContext);
-  useEffect(() => list?.add({ id, label, disabled }), [list, id, label, disabled]);
+  useLayoutEffect(() => list?.add({ id, label, disabled }), [list, id, label, disabled]);
 }
 
 /**
@@ -550,8 +634,10 @@ export function useAgentChoiceGroup({
   const [list] = useState<AgentChoiceList>(() => ({
     add: (choice) => {
       mounted.add(choice);
+      noteAgentChange();
       return () => {
         mounted.delete(choice);
+        noteAgentChange();
       };
     },
     placeName: (id) => {
@@ -566,7 +652,11 @@ export function useAgentChoiceGroup({
   const action = multiple ? 'toggle' : 'select';
   // The next choice to flip back towards `before`: one opened since, or one closed since.
   const backTowards = (before: unknown): string | undefined => {
-    if (!multiple) return typeof before === 'string' && before !== value ? before : undefined;
+    if (!multiple) {
+      if (typeof before === 'string' && before !== value) return before;
+      if (before === undefined && typeof value === 'string') return value;
+      return undefined;
+    }
     const was = Array.isArray(before) ? (before as string[]) : [];
     const now = Array.isArray(value) ? (value as readonly string[]) : [];
     // Reopen first: in an accordion that keeps one section open, that closes the other.
@@ -644,6 +734,7 @@ export function useAgentNavigation({
     label: () => label,
     value,
     choose: onValueChange,
+    reselect: true,
     choices: items.map((item) => ({ id: item.key, label: item.label })),
   });
 }
@@ -700,8 +791,9 @@ export function useAgentTextField({
     }),
     actions: {
       set: (input) => {
-        const next = String(input);
         const field = quoted(label, 'This field');
+        if (input === undefined || input === null) throw new Error(`${field} takes text.`);
+        const next = String(input);
         if (!editable) throw new Error(`${field} is read-only.`);
         if (controlled && !onChangeText) {
           throw new Error(`${field} has a value and no onChangeText, so it cannot change.`);
@@ -709,6 +801,8 @@ export function useAgentTextField({
         if (maxLength !== undefined && next.length > maxLength) {
           throw new Error(`${field} takes at most ${maxLength} characters.`);
         }
+        const current = controlled ? value : text.current;
+        if (!secret && next === current) return 'unchanged';
         if (!controlled) {
           setAgentText(next);
           text.current = next;

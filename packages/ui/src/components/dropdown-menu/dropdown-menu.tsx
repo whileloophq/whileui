@@ -49,13 +49,19 @@ function DropdownMenuTrigger({
   );
   // The trigger carries `aria-expanded`, so its pressable, or the Button it is cast on,
   // leaves the press to this.
-  const asChildPress =
+  const child =
     asChild && React.isValidElement(children)
-      ? (children as AsChildElement).props.onPress
-      : undefined;
+      ? (children as AsChildElement & {
+          props: Pick<PressableProps, 'disabled' | 'loading' | 'agentConfirm'>;
+        })
+      : null;
+  const asChildPress = child?.props.onPress;
   useAgentButton({
     label: () => agentNameOf({ ...props, children }),
     onPress: asChildPress ? composeEventHandlers(asChildPress, openMenu) : openMenu,
+    disabled: Boolean(props.disabled || child?.props.disabled),
+    busy: Boolean(props.loading || child?.props.loading),
+    confirm: props.agentConfirm ?? child?.props.agentConfirm,
     read: () => ({ expanded: open }),
   });
 

@@ -7,7 +7,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { AgentSection, agentNameOf } from '../../lib/agent-control';
+import { AgentHidden, AgentSection, agentNameOf } from '../../lib/agent-control';
 import { useDisclosure } from '../../behavior/disclosure';
 import { cn } from '../../lib/cn';
 import { useMotionPolicy } from '../../lib/motion-policy';
@@ -212,7 +212,9 @@ function CollapsibleContent({
       style={[animatedStyle, style, !isOpen && collapsed ? collapsedStyle : null]}
     >
       {/* Named after its trigger, as a step that opens it names it: `Show fees > Fee note`. */}
-      <AgentSection label={triggerName?.get}>{children}</AgentSection>
+      <AgentHidden hidden={!isOpen}>
+        <AgentSection label={triggerName?.get}>{children}</AgentSection>
+      </AgentHidden>
     </Animated.View>
   );
 }

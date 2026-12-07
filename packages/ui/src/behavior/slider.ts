@@ -8,7 +8,7 @@ import {
 } from 'react-native-gesture-handler';
 import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useAgentControl } from '../lib/agent-control';
+import { parseAgentNumber, useAgentControl } from '../lib/agent-control';
 import { useMotionPolicy } from '../lib/motion-policy';
 
 export interface UseSliderProps {
@@ -280,7 +280,7 @@ export function useSlider({
             ? `a value from ${min} to ${max}, rounded to steps of ${step}`
             : `${values.length} values from ${min} to ${max}, rounded to steps of ${step}, lowest first`;
         if (disabled) throw new Error(`"${label}" is disabled.`);
-        const asked = args.map(Number);
+        const asked = args.map(parseAgentNumber);
         const fits = (input: number) => Number.isFinite(input) && input >= min && input <= max;
         if (asked.length !== values.length || !asked.every(fits)) {
           throw new Error(`"${label}" takes ${takes}.`);

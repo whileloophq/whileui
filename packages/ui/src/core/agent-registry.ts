@@ -845,7 +845,8 @@ async function lookBehind(
   if (!path) return { looked };
   // Open the place again, the way it was found; a section inside a tab remounted with it.
   // This opening stays, so the guard decides on it as on any step.
-  for (const look of path) {
+  for (let index = 0; index < path.length; index++) {
+    const look = path[index]!;
     const control = locate(look);
     if (!control?.places) return { looked };
     const move = control.places.opening(look.id);
@@ -854,8 +855,14 @@ async function lookBehind(
       if (signal?.aborted) return { error: CANCELLED };
       return { error: `"${label}" is behind "${look.name}", which the guard kept closed.` };
     }
+    const openedAt = Date.now();
     perform(control, move);
-    await settle();
+    const next = path[index + 1];
+    if (next) {
+      await placeMounted(() => locate(next) !== undefined, openedAt, until);
+    } else {
+      await placeMounted(here, openedAt, until);
+    }
   }
   return { looked, opened: path.map((look) => look.name) };
 }
@@ -963,7 +970,16 @@ function actionOf(control: AgentControl, action: string) {
  * the option it holds, or, given several, each of its values in turn.
  */
 function alreadyHeld(state: Record<string, unknown>, args: readonly unknown[]) {
-  const { value } = state;
+  const value =
+    'value' in state
+      ? state.value
+      : 'checked' in state
+        ? state.checked
+        : 'pressed' in state
+          ? state.pressed
+          : 'open' in state
+            ? state.open
+            : undefined;
   if (args.length !== 1) return Array.isArray(value) && holds(value, args);
   const [wanted] = args;
   if (Object.is(wanted, value)) return true;
@@ -1031,6 +1047,7 @@ const CANCELLED = 'Cancelled before it ran.';
 /** Resolves when `ahead` settles or `signal` aborts, whichever is first. */
 function turnOrAbort(ahead: Promise<unknown>, signal: AbortSignal | undefined): Promise<void> {
   if (!signal) return ahead.then(() => undefined);
+  if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     signal.addEventListener('abort', () => resolve(), { once: true });
     void ahead.then(() => resolve());
@@ -1147,7 +1164,19 @@ async function runSteps(
       const allowed = Object.keys(control.actions).join(', ');
       return failed(`"${action}" is not an action of ${ref}. Allowed: ${allowed}.`);
     }
-    const held = control.read();
+    const readState = (target: AgentControl) => {
+      try {
+        return { ok: true as const, state: target.read() };
+      } catch (error) {
+        return {
+          ok: false as const,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    };
+    const initial = readState(control);
+    if (!initial.ok) return failed(initial.error);
+    const held = initial.state;
     // A setter asked for the state the control holds has nothing to do: the step succeeds
     // at once, without a guard, as a repeated step should. A second press on the tab
     // showing still acts, on the screen rather than the bar.
@@ -1178,7 +1207,7 @@ async function runSteps(
               label: control.label,
               action,
               args,
-              state: control.read(),
+              state: held,
               ...(confirm ? { confirm } : null),
             })
           ),
@@ -1195,9 +1224,19 @@ async function runSteps(
           typeof verdict === 'string' ? verdict : `"${action}" on ${name} is not allowed.`
         );
       }
+      // The screen may have moved on while the guard waited: refuse if the control
+      // unmounted or was covered by an overlay.
+      if (controls.get(ref) !== control) {
+        return failed(`${name} is no longer available.`);
+      }
+      if (!reachable(control)) {
+        return failed(`${name} is behind an open overlay.`);
+      }
     }
     // Read again: a guard may have waited on a person while the screen moved on.
-    const state = control.read();
+    const current = readState(control);
+    if (!current.ok) return failed(current.error);
+    const state = current.state;
     // A secret reads the same before and after, so its state cannot show a change; nor
     // does a second press on the tab showing, which acts on the screen and not the bar.
     const reselected = control.reselect === true && args[0] === state.value;
@@ -1214,7 +1253,14 @@ async function runSteps(
     }
     await settle();
     if (outcome === 'unchanged') {
-      record({ ref, action, ok: true, state: control.read(), unchanged: true, ...opened });
+      const afterUnchanged = controls.get(ref);
+      if (afterUnchanged) {
+        const next = readState(afterUnchanged);
+        if (!next.ok) return failed(next.error);
+        record({ ref, action, ok: true, state: next.state, unchanged: true, ...opened });
+      } else {
+        record({ ref, action, ok: true, state: {}, unchanged: true, ...opened });
+      }
       continue;
     }
     if (before !== undefined) {
@@ -1224,15 +1270,25 @@ async function runSteps(
         return current !== undefined && JSON.stringify(current.read()) === before;
       };
       // Not cut short by a cancel: the action has run, and its answer is still owed.
-      if (unchanged() && !(await within(() => !unchanged(), undefined))) {
-        return failed(
-          `"${action}" left ${name} as it was (${before}): the app did not take the change.`
-        );
+      try {
+        if (unchanged() && !(await within(() => !unchanged(), undefined))) {
+          return failed(
+            `"${action}" left ${name} as it was (${before}): the app did not take the change.`
+          );
+        }
+      } catch (error) {
+        return failed(error instanceof Error ? error.message : String(error));
       }
     }
     // The action may have unmounted its own control, for example by navigating away.
     const after = controls.get(ref);
-    record({ ref, action, ok: true, state: after ? after.read() : {}, ...opened });
+    if (after) {
+      const next = readState(after);
+      if (!next.ok) return failed(next.error);
+      record({ ref, action, ok: true, state: next.state, ...opened });
+    } else {
+      record({ ref, action, ok: true, state: {}, ...opened });
+    }
   }
   return { ok: true, results };
 }

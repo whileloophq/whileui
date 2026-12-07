@@ -152,7 +152,9 @@ export function Carousel<T extends CarouselSlide>({
       >
         {slides.map((slide, index) => (
           <View key={slide.id} {...(carousel.getSlideProps(index) as unknown as ViewProps)}>
-            {drawn.isDrawn(index) ? renderSlide(slide, index) : null}
+            <AgentHidden hidden={index !== carousel.index}>
+              {drawn.isDrawn(index) ? renderSlide(slide, index) : null}
+            </AgentHidden>
           </View>
         ))}
       </ScrollView>

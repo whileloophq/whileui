@@ -61,6 +61,8 @@ export interface AgentPickerOptions<T> {
   value: T | null | undefined;
   onValueChange?: (value: T | null) => void;
   parse: (args: unknown[]) => T;
+  /** Whether `set(null)` clears the value. False for an open draft that always holds a value. @default true */
+  nullable?: boolean;
 }
 
 /**
@@ -73,13 +75,23 @@ export function useAgentPicker<T>({
   value,
   onValueChange,
   parse,
+  nullable = true,
 }: AgentPickerOptions<T>) {
   useAgentControl({
     kind,
     label,
     read: () => ({ value: value ?? null }),
     actions: onValueChange
-      ? { set: (...args) => onValueChange(args[0] === null ? null : parse(args)) }
+      ? {
+          set: (...args) => {
+            if (args[0] === null) {
+              if (!nullable) throw new Error(`"${label}" cannot be cleared while picking.`);
+              onValueChange(null);
+              return;
+            }
+            onValueChange(parse(args));
+          },
+        }
       : {},
   });
 }

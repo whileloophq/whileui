@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, render, screen, userEvent, waitFor } from '../test/render';
 import { runAgent } from '../test/agent';
 import {
@@ -57,7 +58,25 @@ import { NumericInput } from '../components/numeric-input';
 import { OTPInput } from '../components/otp-input';
 import { SelectField } from '../components/select-field';
 import { Pressable } from '../components/pressable';
-import { AgentHidden, AgentSection, AgentText } from './agent-control';
+import {
+  AgentHidden,
+  AgentSection,
+  AgentText,
+  agentPressEvent,
+  parseAgentNumber,
+} from './agent-control';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '../components/popover';
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarTrigger,
+} from '../components/menubar';
+import { SearchField } from '../components/search-field';
+import { Carousel } from '../components/carousel';
+import { ConfirmActionSheet } from '../blocks/layout/confirm-action-sheet';
+import { FAB } from '../components/fab';
 import { LineChart } from '../charts/line-chart';
 import { Sparkline } from '../charts/sparkline';
 import { DatePickerModal } from '../blocks/datepicker/datepicker-modal';
@@ -523,7 +542,9 @@ describe('the rest of the library', () => {
       </>
     );
     await run([{ label: 'Accept the terms', action: 'set', args: [true] }]);
-    await run([{ label: 'Accept the terms', action: 'set', args: [true] }]);
+    const second = await run([{ label: 'Accept the terms', action: 'set', args: [true] }]);
+    expect(second.ok).toBe(true);
+    expect(second.results[0]).toMatchObject({ ok: true, unchanged: true });
     expect(onCheckedChange).toHaveBeenCalledTimes(1);
     expect(agentQuery('accept')[0]).toMatchObject({ kind: 'checkbox', state: { checked: true } });
     expect(
@@ -1486,5 +1507,378 @@ describe('screen text', () => {
     expect(only).toHaveLength(4000);
     expect(only!.endsWith('…')).toBe(true);
     expect(result.more).toBeUndefined();
+  });
+});
+
+describe('bridge hardening regressions', () => {
+  it('gives agentPressEvent mouse-compatible fields and working preventDefault/stopPropagation', () => {
+    const event = agentPressEvent() as unknown as {
+      button: number;
+      metaKey: boolean;
+      altKey: boolean;
+      ctrlKey: boolean;
+      shiftKey: boolean;
+      currentTarget: { target?: string };
+      defaultPrevented: boolean;
+      isDefaultPrevented: () => boolean;
+      isPropagationStopped: () => boolean;
+      preventDefault: () => void;
+      stopPropagation: () => void;
+    };
+    expect(event.button).toBe(0);
+    expect(event.metaKey).toBe(false);
+    expect(event.altKey).toBe(false);
+    expect(event.ctrlKey).toBe(false);
+    expect(event.shiftKey).toBe(false);
+    expect(event.currentTarget).toEqual({});
+    expect(event.defaultPrevented).toBe(false);
+    expect(event.isDefaultPrevented()).toBe(false);
+    expect(event.isPropagationStopped()).toBe(false);
+    event.preventDefault();
+    event.stopPropagation();
+    expect(event.defaultPrevented).toBe(true);
+    expect(event.isDefaultPrevented()).toBe(true);
+    expect(event.isPropagationStopped()).toBe(true);
+  });
+
+  it('activates web onClick links (like Expo Router Link asChild) without double-firing onPress', async () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    try {
+      const navigated = jest.fn();
+      const callerPress = jest.fn();
+      // Mirrors Expo Router's BaseExpoRouterLink + useLinkToPathProps on web:
+      // `...rest` overwrites `onPress` with callerPress while `onClick` runs callerPress + linkTo.
+      const linkClick = (e: {
+        defaultPrevented?: boolean;
+        button?: number;
+        metaKey?: boolean;
+        altKey?: boolean;
+        ctrlKey?: boolean;
+        shiftKey?: boolean;
+        currentTarget?: { target?: string };
+        preventDefault: () => void;
+      }) => {
+        callerPress(e);
+        if (
+          !e.defaultPrevented &&
+          'button' in e &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.shiftKey &&
+          (e.button == null || e.button === 0) &&
+          [undefined, null, '', 'self'].includes(e.currentTarget?.target)
+        ) {
+          e.preventDefault();
+          navigated('/forgot-password');
+        }
+      };
+      const WebPressable = Pressable as React.ComponentType<Record<string, unknown>>;
+      await render(
+        <>
+          <WebPressable
+            href="/forgot-password"
+            role="link"
+            onPress={callerPress}
+            onClick={linkClick}
+          >
+            <Text>Forgot password?</Text>
+          </WebPressable>
+          <WebPressable role="link" onClick={linkClick}>
+            <Text>Create an account</Text>
+          </WebPressable>
+        </>
+      );
+      expect((await run([{ label: 'Forgot password?', action: 'press' }])).ok).toBe(true);
+      expect(callerPress).toHaveBeenCalledTimes(1);
+      expect(navigated).toHaveBeenCalledTimes(1);
+      expect(navigated).toHaveBeenCalledWith('/forgot-password');
+
+      expect((await run([{ label: 'Create an account', action: 'press' }])).ok).toBe(true);
+      expect(navigated).toHaveBeenCalledTimes(2);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+    }
+  });
+
+  it('respects aria-disabled on Pressable', async () => {
+    const onPress = jest.fn();
+    await render(
+      <Pressable aria-disabled onPress={onPress}>
+        <Text>Locked</Text>
+      </Pressable>
+    );
+    const outcome = await run([{ label: 'Locked', action: 'press' }]);
+    expect(outcome.ok).toBe(false);
+    expect(outcome.results[0]).toMatchObject({ ok: false, error: '"Locked" is disabled.' });
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('rejects empty, whitespace, and boolean inputs in parseAgentNumber', () => {
+    expect(parseAgentNumber(42)).toBe(42);
+    expect(parseAgentNumber('42')).toBe(42);
+    expect(parseAgentNumber('0')).toBe(0);
+    expect(Number.isNaN(parseAgentNumber(''))).toBe(true);
+    expect(Number.isNaN(parseAgentNumber('   '))).toBe(true);
+    expect(Number.isNaN(parseAgentNumber(false))).toBe(true);
+    expect(Number.isNaN(parseAgentNumber(true))).toBe(true);
+    expect(Number.isNaN(parseAgentNumber(null))).toBe(true);
+  });
+
+  it('refuses missing/nullish text field set args and treats coerced same value as unchanged', async () => {
+    const onChangeText = jest.fn();
+    await render(<Input aria-label="Code" value="42" onChangeText={onChangeText} />);
+    expect((await run([{ label: 'Code', action: 'set', args: [] }])).ok).toBe(false);
+    expect((await run([{ label: 'Code', action: 'set', args: [null] }])).ok).toBe(false);
+    const same = await run([{ label: 'Code', action: 'set', args: [42] }]);
+    expect(same.ok).toBe(true);
+    expect(same.results[0]).toMatchObject({ ok: true, unchanged: true });
+    expect(onChangeText).not.toHaveBeenCalled();
+  });
+
+  it('suspends OverlayHost layer when wrapped in AgentHidden', async () => {
+    function Screen({ hidden }: { hidden: boolean }) {
+      return (
+        <>
+          <AgentHidden hidden={hidden}>
+            <Sheet open onOpenChange={() => {}} label="Old sheet">
+              <SheetContent>
+                <Button onPress={() => {}}>
+                  <ButtonText>Sheet button</ButtonText>
+                </Button>
+              </SheetContent>
+            </Sheet>
+          </AgentHidden>
+          <Button onPress={() => {}}>
+            <ButtonText>Active route button</ButtonText>
+          </Button>
+        </>
+      );
+    }
+    const { rerender } = await render(<Screen hidden={false} />);
+    expect(agentSnapshot().map((c) => c.label)).not.toContain('Active route button');
+    await rerender(<Screen hidden />);
+    expect(agentSnapshot().map((c) => c.label)).toContain('Active route button');
+  });
+
+  it('registers PopoverTrigger (asChild and plain) and PopoverClose for agents', async () => {
+    const onOpenChange = jest.fn();
+    await render(
+      <>
+        <Popover onOpenChange={onOpenChange}>
+          <PopoverTrigger asChild>
+            <Button>
+              <ButtonText>Info</ButtonText>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent>
+            <PopoverClose>
+              <Text>Got it</Text>
+            </PopoverClose>
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger>
+            <Text>Plain trigger</Text>
+          </PopoverTrigger>
+          <PopoverContent>
+            <Text>Body</Text>
+          </PopoverContent>
+        </Popover>
+      </>
+    );
+    expect(agentSnapshot().map((c) => c.label)).toEqual(['Info', 'Plain trigger']);
+    expect((await run([{ label: 'Info', action: 'press' }])).ok).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it('hides closed AlertDialogContent (native/overlay) and isolates open overlay AlertDialog', async () => {
+    const onConfirm = jest.fn();
+    function Screen({ open }: { open: boolean }) {
+      return (
+        <>
+          <Button onPress={() => {}}>
+            <ButtonText>Background action</ButtonText>
+          </Button>
+          <AlertDialog open={open} onOpenChange={() => {}}>
+            <AlertDialogContent presentation="overlay">
+              <AlertDialogTitle>Delete item?</AlertDialogTitle>
+              <AlertDialogDescription>Cannot be undone.</AlertDialogDescription>
+              <AlertDialogAction variant="destructive" asChild onPress={onConfirm}>
+                <Button>
+                  <ButtonText>Delete</ButtonText>
+                </Button>
+              </AlertDialogAction>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      );
+    }
+    const { rerender } = await render(<Screen open={false} />);
+    expect(agentSnapshot().map((c) => c.label)).toEqual(['Background action']);
+    await rerender(<Screen open />);
+    const labels = agentSnapshot().map((c) => c.label);
+    expect(labels).toContain('Delete');
+    expect(labels).not.toContain('Background action');
+    expect(agentSnapshot().find((c) => c.label === 'Delete')?.confirm).toBe('Delete');
+  });
+
+  it('hides closed CollapsibleContent with forceMount from agents', async () => {
+    await render(
+      <Collapsible defaultOpen={false}>
+        <CollapsibleTrigger>
+          <Text>More</Text>
+        </CollapsibleTrigger>
+        <CollapsibleContent forceMount>
+          <Button onPress={() => {}}>
+            <ButtonText>Hidden inner</ButtonText>
+          </Button>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+    expect(agentQuery('Hidden inner')).toEqual([]);
+  });
+
+  it('refuses disabled DropdownMenuTrigger, MenubarTrigger, and ContextMenuTrigger.open', async () => {
+    await render(
+      <>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button disabled>
+              <ButtonText>Actions</ButtonText>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem onPress={() => {}}>Edit</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Menubar>
+          <MenubarMenu>
+            <MenubarTrigger disabled>File</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem onPress={() => {}}>New</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
+        <ContextMenu>
+          <ContextMenuTrigger disabled>
+            <Text>Row</Text>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem onPress={() => {}}>Copy</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      </>
+    );
+    expect((await run([{ label: 'Actions', action: 'press' }])).ok).toBe(false);
+    expect((await run([{ label: 'File', action: 'press' }])).ok).toBe(false);
+    expect((await run([{ label: 'Row', action: 'open' }])).ok).toBe(false);
+  });
+
+  it('respects readOnly on Input, Textarea, NumericInput, and SearchField', async () => {
+    const onChange = jest.fn();
+    await render(
+      <>
+        <Input aria-label="Readonly input" value="abc" readOnly onChangeText={onChange} />
+        <Textarea aria-label="Readonly area" value="def" readOnly onChangeText={onChange} />
+        <NumericInput aria-label="Readonly num" value={5} readOnly onValueChange={onChange} />
+        <SearchField placeholder="Readonly search" value="q" readOnly onChangeText={onChange} />
+      </>
+    );
+    expect((await run([{ label: 'Readonly input', action: 'set', args: ['x'] }])).ok).toBe(false);
+    expect((await run([{ label: 'Readonly area', action: 'set', args: ['x'] }])).ok).toBe(false);
+    expect((await run([{ label: 'Readonly num', action: 'set', args: [9] }])).ok).toBe(false);
+    expect(agentQuery('Clear search')).toEqual([]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('hides off-screen Carousel slides from agents', async () => {
+    await render(
+      <Carousel
+        label="Featured"
+        slides={[
+          { id: 's1', label: 'Slide 1' },
+          { id: 's2', label: 'Slide 2' },
+        ]}
+        renderSlide={(slide) => (
+          <Button onPress={() => {}}>
+            <ButtonText>{`Open ${slide.label}`}</ButtonText>
+          </Button>
+        )}
+      />
+    );
+    expect(agentQuery('Open Slide 1')).toHaveLength(1);
+    expect(agentQuery('Open Slide 2')).toEqual([]);
+  });
+
+  it('does not duplicate Toast action/dismiss buttons in the agent snapshot', async () => {
+    function ShowToast() {
+      const { toast } = useToast();
+      return (
+        <Button
+          onPress={() =>
+            toast({
+              title: 'Saved',
+              action: { label: 'Undo', onPress: () => {} },
+            })
+          }
+        >
+          <ButtonText>Trigger toast</ButtonText>
+        </Button>
+      );
+    }
+    await render(
+      <ToastProvider>
+        <ShowToast />
+        <ToastContainer />
+      </ToastProvider>
+    );
+    await run([{ label: 'Trigger toast', action: 'press' }]);
+    await waitFor(() => expect(agentQuery('Saved')).toHaveLength(1));
+    expect(agentQuery('Undo')).toEqual([]);
+    expect(agentQuery('Dismiss')).toEqual([]);
+  });
+
+  it('hides TimePickerModal wheel buttons and refuses set(null) while picking', async () => {
+    await render(<TimePickerModal open onOpenChange={() => {}} value="09:30" title="Reminder" />);
+    const labels = agentSnapshot().map((c) => c.label);
+    expect(labels).not.toContain('00');
+    expect(labels).not.toContain('AM');
+    const clear = await run([{ label: 'Reminder', action: 'set', args: [null] }]);
+    expect(clear.ok).toBe(false);
+    expect(clear.results[0]).toMatchObject({
+      ok: false,
+      error: '"Reminder" cannot be cleared while picking.',
+    });
+  });
+
+  it('omits dismiss on ConfirmActionSheet while an async action is pending', async () => {
+    let finish!: () => void;
+    await render(
+      <ConfirmActionSheet
+        open
+        onOpenChange={() => {}}
+        title="Remove card"
+        confirmLabel="Remove"
+        destructive={false}
+        onConfirm={() => new Promise<void>((resolve) => (finish = resolve))}
+      />
+    );
+    expect(agentQuery('Remove card')[0]?.actions).toEqual(['dismiss']);
+    const pending = run([{ label: 'Remove', action: 'press' }]);
+    await waitFor(() => expect(agentQuery('Remove card')[0]?.actions).toEqual([]));
+    finish();
+    await pending;
+  });
+
+  it('marks destructive FAB with agentConfirm', async () => {
+    await render(<FAB variant="destructive" label="Delete draft" onPress={() => {}} />);
+    const outcome = await run([{ label: 'Delete draft', action: 'press' }]);
+    expect(outcome.ok).toBe(false);
+    expect(outcome.results[0]).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/approve "Delete draft"/),
+    });
   });
 });

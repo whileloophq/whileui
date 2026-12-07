@@ -2,6 +2,7 @@ import * as React from 'react';
 import { StyleSheet } from 'react-native';
 import { useComposedRefs } from '@rn-primitives/hooks';
 import * as SelectPrimitive from '@rn-primitives/select';
+import { AgentLayer } from '../../lib/agent-control';
 import { cn } from '../../lib/cn';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { useInteractionTokens } from '../../lib/interaction-tokens';
@@ -111,39 +112,45 @@ export const SelectContent: ForwardRefComponent<SelectPrimitive.ContentRef, Sele
       return (
         <SelectPrimitive.Portal {...portalTarget}>
           <SelectPrimitive.Overlay>
-            <SelectPrimitive.Content
-              ref={composedRef}
-              position={position}
-              insets={resolvedInsets}
-              style={
-                {
-                  ...sizingStyle,
-                  ...StyleSheet.flatten([
-                    withoutClassOverrides(
-                      {
-                        borderRadius: surfaceRadius(visual, 'lg'),
-                        borderWidth: visual.borderWidthHairline,
-                      },
-                      className
-                    ),
-                    shadowStyle(visual, colors, 'md'),
-                    frostedSurface.surfaceStyle,
-                    styleProp,
-                  ]),
-                } as NonNullable<SelectContentProps['style']>
-              }
-              className={cn(
-                'border-border relative z-50 overflow-hidden overflow-y-auto overflow-x-hidden',
-                frosted ? 'bg-transparent' : 'bg-popover',
-                props.side === 'bottom' && 'translate-y-1',
-                props.side === 'top' && '-translate-y-1',
-                className
-              )}
-              {...props}
+            <AgentLayer
+              open={open}
+              label={label ?? field.labelText}
+              onDismiss={() => onOpenChange(false)}
             >
-              {frostedSurface.overlay}
-              <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
-            </SelectPrimitive.Content>
+              <SelectPrimitive.Content
+                ref={composedRef}
+                position={position}
+                insets={resolvedInsets}
+                style={
+                  {
+                    ...sizingStyle,
+                    ...StyleSheet.flatten([
+                      withoutClassOverrides(
+                        {
+                          borderRadius: surfaceRadius(visual, 'lg'),
+                          borderWidth: visual.borderWidthHairline,
+                        },
+                        className
+                      ),
+                      shadowStyle(visual, colors, 'md'),
+                      frostedSurface.surfaceStyle,
+                      styleProp,
+                    ]),
+                  } as NonNullable<SelectContentProps['style']>
+                }
+                className={cn(
+                  'border-border relative z-50 overflow-hidden overflow-y-auto overflow-x-hidden',
+                  frosted ? 'bg-transparent' : 'bg-popover',
+                  props.side === 'bottom' && 'translate-y-1',
+                  props.side === 'top' && '-translate-y-1',
+                  className
+                )}
+                {...props}
+              >
+                {frostedSurface.overlay}
+                <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+              </SelectPrimitive.Content>
+            </AgentLayer>
           </SelectPrimitive.Overlay>
         </SelectPrimitive.Portal>
       );

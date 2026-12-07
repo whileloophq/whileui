@@ -20,7 +20,12 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
-import { AgentLayerContext, AgentSectionRoot, useAgentControl } from '../lib/agent-control';
+import {
+  AgentLayerContext,
+  AgentSectionRoot,
+  useAgentControl,
+  useAgentHidden,
+} from '../lib/agent-control';
 import { openAgentLayer } from '../core/agent-registry';
 import { focusedField } from '../lib/keyboard-lift';
 import type * as PopoverPrimitive from '@rn-primitives/popover';
@@ -139,7 +144,8 @@ export function OverlayHost({
     const frame = requestAnimationFrame(giveFocusBack);
     return () => cancelAnimationFrame(frame);
   }, [open, giveFocusBack]);
-  const reachable = open && released && !closing;
+  const agentHidden = useAgentHidden();
+  const reachable = open && released && !closing && !agentHidden;
   // In the commit that opens or closes it, as controls register: see `useAgentControl`.
   useLayoutEffect(() => (reachable ? openAgentLayer(layer) : undefined), [layer, reachable]);
   // The keyboard leaves with the overlay, not after its exit animation has unmounted the

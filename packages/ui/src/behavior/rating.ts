@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
-import { useAgentControl } from '../lib/agent-control';
+import { parseAgentNumber, useAgentControl } from '../lib/agent-control';
 
 export interface UseRatingProps {
   /** The rating, supplied by the caller; 0 for none. In read-only mode it may be fractional. */
@@ -90,10 +90,11 @@ export function useRating({
         ? {}
         : {
             set: (input) => {
-              const next = Number(input);
+              const next = parseAgentNumber(input);
               if (!Number.isInteger(next) || next < 0 || next > max) {
                 throw new Error(`"${label}" takes a whole number from 0 to ${max}.`);
               }
+              if (next === value) return 'unchanged';
               rate(next);
             },
           },

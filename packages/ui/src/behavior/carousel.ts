@@ -5,7 +5,7 @@ import type {
   NativeSyntheticEvent,
   ScrollViewInstance,
 } from 'react-native';
-import { useAgentControl } from '../lib/agent-control';
+import { parseAgentNumber, useAgentControl } from '../lib/agent-control';
 
 /** One slide. */
 export interface CarouselSlide {
@@ -113,7 +113,7 @@ export function useCarousel({
     }),
     actions: {
       go: (input) => {
-        const next = Number(input);
+        const next = parseAgentNumber(input);
         if (!Number.isInteger(next) || next < 0 || next >= slides.length) {
           throw new Error(`"${label}" takes an index from 0 to ${slides.length - 1}.`);
         }

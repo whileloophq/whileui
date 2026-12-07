@@ -114,7 +114,12 @@ export function ConfirmActionSheet({
     });
 
   return (
-    <OverlayHost open={open} label={title} animationType="fade" onRequestClose={handleClose}>
+    <OverlayHost
+      open={open}
+      label={title}
+      animationType="fade"
+      onRequestClose={pending === null ? handleClose : undefined}
+    >
       <View className="flex-1 justify-end" style={{ backgroundColor: colors.overlay }}>
         {/* In the layout, above the panel: it is what holds the panel at the bottom. */}
         <OverlayBackdrop onDismiss={handleClose} className="relative flex-1" />

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Pressable } from '../../components/pressable';
 import { Text } from '../../components/text';
+import { AgentHidden } from '../../lib/agent-control';
 import { withoutClassOverrides } from '../../lib/class-overrides';
 import { cn } from '../../lib/cn';
 import { focusRingInset } from '../../lib/focus-ring';
@@ -233,30 +234,32 @@ function Wheel({ label, options, selected, onSelect }: WheelProps) {
         accessibilityElementsHidden
         aria-hidden
       >
-        {options.map((option) => {
-          const on = option.value === selected;
-          return (
-            <Pressable
-              key={option.value}
-              onPress={() => onSelect(option.value)}
-              tabIndex={-1}
-              focusIndicator="none"
-              className="items-center justify-center web:snap-center"
-              style={{ height: ITEM_HEIGHT }}
-              hitSlop={touchHitSlop(ITEM_HEIGHT)}
-            >
-              <Text
-                className={on ? 'font-medium text-foreground' : 'text-muted-foreground'}
-                style={{
-                  ...typographyStyle(visual, on ? 'title' : 'body'),
-                  color: on ? colors.foreground : colors.mutedForeground,
-                }}
+        <AgentHidden>
+          {options.map((option) => {
+            const on = option.value === selected;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => onSelect(option.value)}
+                tabIndex={-1}
+                focusIndicator="none"
+                className="items-center justify-center web:snap-center"
+                style={{ height: ITEM_HEIGHT }}
+                hitSlop={touchHitSlop(ITEM_HEIGHT)}
               >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <Text
+                  className={on ? 'font-medium text-foreground' : 'text-muted-foreground'}
+                  style={{
+                    ...typographyStyle(visual, on ? 'title' : 'body'),
+                    color: on ? colors.foreground : colors.mutedForeground,
+                  }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </AgentHidden>
       </ScrollView>
     </View>
   );
@@ -336,6 +339,7 @@ function TimePickerModalSession({
         kind="time-field"
         label={title}
         value={`${pad2(hour)}:${pad2(minute)}`}
+        nullable={false}
         onValueChange={(time) => {
           if (!time) return;
           const [nextHour, nextMinute] = time.split(':').map(Number);

@@ -104,3 +104,44 @@ test('an agent opens a sheet, edits a field and saves', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Edit profile' })).toBeHidden();
   await expect(page.getByText('Ana Lima', { exact: true })).toBeVisible();
 });
+
+test('an agent opens a PopoverTrigger asChild and activates its close action on web', async ({
+  page,
+}) => {
+  await openShowcase(page);
+  await openCategory(page, 'Overlays');
+
+  const opened = await page.evaluate(() =>
+    window.__agent.act([{ label: 'Share', action: 'press' }])
+  );
+  expect(opened.ok).toBe(true);
+  await expect(page.getByText('Share this board')).toBeVisible();
+
+  const copied = await page.evaluate(() =>
+    window.__agent.act([{ label: 'Popovers and menus > Copy link', action: 'press' }])
+  );
+  expect(copied.ok).toBe(true);
+  await expect(page.getByText('Link copied')).toBeVisible();
+});
+
+test('an agent setting an already-checked switch returns unchanged without hanging', async ({
+  page,
+}) => {
+  await openShowcase(page);
+  await openCategory(page, 'Forms');
+
+  const first = await page.evaluate(() =>
+    window.__agent.act([
+      { label: 'I agree to the terms and privacy policy', action: 'set', args: [true] },
+    ])
+  );
+  expect(first.ok).toBe(true);
+
+  const second = await page.evaluate(() =>
+    window.__agent.act([
+      { label: 'I agree to the terms and privacy policy', action: 'set', args: [true] },
+    ])
+  );
+  expect(second.ok).toBe(true);
+  expect(second.results[0]).toMatchObject({ ok: true, unchanged: true });
+});

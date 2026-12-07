@@ -64,7 +64,10 @@ function ContextMenuTrigger({
     label: () => agentNameOf({ ...props, children }),
     read: () => ({ expanded: open, ...(disabled ? { disabled: true } : null) }),
     actions: {
-      open: () => setOpen(true),
+      open: () => {
+        if (disabled) throw new Error(`"${agentNameOf({ ...props, children })}" is disabled.`);
+        setOpen(true);
+      },
       ...(onPress
         ? {
             press: () => {

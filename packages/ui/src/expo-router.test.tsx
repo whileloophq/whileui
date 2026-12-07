@@ -80,6 +80,30 @@ describe('tabsFromRouter', () => {
     tabsFromRouter(stopped.props).onValueChange('index');
     expect(stopped.navigateToTab).not.toHaveBeenCalled();
   });
+
+  it('omits hidden routes (href: null) and prefers string tabBarLabel over title', () => {
+    const props = {
+      state: {
+        index: 0,
+        routes: [
+          { key: 'index-a1', name: 'index' },
+          { key: 'hidden-b2', name: 'modal' },
+          { key: 'profile-c3', name: 'profile' },
+        ],
+      },
+      descriptors: {
+        'index-a1': { options: { title: 'Home', tabBarLabel: 'Start' } },
+        'hidden-b2': { options: { title: 'Modal', href: null } },
+        'profile-c3': { options: { title: 'Account' } },
+      },
+      emitter: { emit: jest.fn(() => ({ defaultPrevented: false })) },
+      navigateToTab: jest.fn(),
+    } as unknown as BottomTabBarProps;
+    expect(tabsFromRouter(props).tabs).toEqual([
+      { name: 'index', title: 'Start' },
+      { name: 'profile', title: 'Account' },
+    ]);
+  });
 });
 
 describe('focusedScreenLayout', () => {

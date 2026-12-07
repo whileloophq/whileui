@@ -318,7 +318,7 @@ export const SmartInput: ForwardRefComponent<TextInputInstance, SmartInputProps>
           {...textCursorColors(colors)}
           placeholder={placeholderState.placeholder}
           value={text.value}
-          defaultValue={defaultValue}
+          defaultValue={text.value === undefined ? defaultValue : undefined}
           onChangeText={text.onChangeText}
           editable={editable}
           onFocus={(event) => {

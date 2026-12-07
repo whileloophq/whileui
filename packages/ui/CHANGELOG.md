@@ -1,5 +1,17 @@
 # @thewhileloop/whileui
 
+## 6.0.1
+
+### Patch Changes
+
+- Harden the Agent Bridge across web links, overlays, switches, inputs, and router tabs.
+
+  ## Highlights
+  - **Web links & press events:** `Pressable` now activates web `onClick` link wrappers (such as Expo Router `<Link asChild>`) without double-firing, and `agentPressEvent()` supplies primary-button mouse fields plus stateful `preventDefault()` / `stopPropagation()`.
+  - **Switch & registry reliability:** Idempotent `set(true)` / `set(false)` on `Checkbox`, `Switch`, `Toggle`, and disclosures now short-circuit as `unchanged` instead of timing out; async guards re-check mount and overlay reachability before acting; already-aborted signals cancel immediately; throwing `read()` callbacks return `{ ok: false }`.
+  - **Overlays & visibility:** `AgentHidden` (including `focusedScreenLayout`) now suspends `OverlayHost` layers; `PopoverTrigger` and `PopoverClose` register for agents; `AlertDialogContent`, `CollapsibleContent` (`forceMount`), `Carousel` off-screen slides, `TimePickerModal` wheels, and `Toast` duplicate buttons no longer leak; web/tablet `SelectContent` isolates its layer.
+  - **Controls, inputs & router:** Menu triggers enforce `disabled`/`loading`/`agentConfirm`; `FAB` (`variant="destructive"`) sets `agentConfirm`; `Input`, `Textarea`, `NumericInput`, and `SearchField` respect `readOnly`; numeric controls reject empty strings, whitespace, and booleans; `tabsFromRouter` omits `href: null` routes and prefers string `tabBarLabel`.
+
 ## 6.0.0
 
 ### Major Changes

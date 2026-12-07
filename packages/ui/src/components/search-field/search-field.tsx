@@ -3,6 +3,7 @@ import { View, type TextInputInstance } from 'react-native';
 import { Pressable } from '../pressable';
 import type { ForwardRefComponent } from '../../lib/ref-types';
 import { Input, type InputProps } from '../input';
+import { useFormFieldState } from '../form-field/form-field';
 import { CrossGlyph } from '../../parts/cross-glyph';
 
 export interface SearchFieldProps extends Omit<InputProps, 'prefix' | 'suffix'> {
@@ -51,34 +52,38 @@ export const SearchField: ForwardRefComponent<TextInputInstance, SearchFieldProp
     (
       { value, onChangeText, icon, clearLabel = 'Clear search', placeholder = 'Search', ...props },
       ref
-    ) => (
-      <Input
-        ref={ref}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        accessibilityLabel={placeholder}
-        returnKeyType="search"
-        autoCapitalize="none"
-        autoCorrect={false}
-        clearButtonMode="never"
-        // A caller's icon is decoration too; unhidden, its glyph would join the field's name.
-        prefix={icon ? <View aria-hidden>{icon}</View> : <Magnifier />}
-        suffix={
-          value ? (
-            <Pressable
-              accessibilityLabel={clearLabel}
-              hitSlop={12}
-              onPress={() => onChangeText('')}
-              className="h-6 w-6 items-center justify-center rounded-full bg-muted"
-            >
-              <CrossGlyph size={9} />
-            </Pressable>
-          ) : null
-        }
-        {...props}
-      />
-    )
+    ) => {
+      const field = useFormFieldState();
+      const canClear = Boolean(value) && (props.editable ?? !field.disabled) && !props.readOnly;
+      return (
+        <Input
+          ref={ref}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          accessibilityLabel={placeholder}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="never"
+          // A caller's icon is decoration too; unhidden, its glyph would join the field's name.
+          prefix={icon ? <View aria-hidden>{icon}</View> : <Magnifier />}
+          suffix={
+            canClear ? (
+              <Pressable
+                accessibilityLabel={clearLabel}
+                hitSlop={12}
+                onPress={() => onChangeText('')}
+                className="h-6 w-6 items-center justify-center rounded-full bg-muted"
+              >
+                <CrossGlyph size={9} />
+              </Pressable>
+            ) : null
+          }
+          {...props}
+        />
+      );
+    }
   );
 
 SearchField.displayName = 'SearchField';

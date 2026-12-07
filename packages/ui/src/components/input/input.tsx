@@ -81,7 +81,7 @@ const Input: ForwardRefComponent<TextInputInstance, InputProps> = React.forwardR
     const visual = useVisualTokens();
     const field = useFormFieldState();
     const font = useFieldFont(inputClassName);
-    const effectiveEditable = editable ?? !field.disabled;
+    const effectiveEditable = (editable ?? !field.disabled) && !props.readOnly;
     useLabelledField(input, { editable: effectiveEditable, named: isCallerNamed(props) });
     const text = useAgentTextField({
       label: () =>

@@ -127,6 +127,7 @@ const FAB: ForwardRefComponent<PressableInstance, FabProps> = React.forwardRef(
         ref={ref}
         accessibilityRole="button"
         accessibilityLabel={label}
+        agentConfirm={variant === 'destructive'}
         className={cn(fabVariants({ variant, size, placement: where }), className)}
         style={(state) => [
           position,

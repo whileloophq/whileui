@@ -45,10 +45,19 @@ export function tabsFromRouter({
   emitter,
   navigateToTab,
 }: BottomTabBarProps): RouterTabs {
-  const tabs = state.routes.map((route) => ({
-    name: route.name,
-    title: descriptors[route.key]!.options.title ?? route.name,
-  }));
+  const tabs = state.routes
+    .filter((route) => {
+      const options = descriptors[route.key]?.options as { href?: unknown } | undefined;
+      return options?.href !== null;
+    })
+    .map((route) => {
+      const options = descriptors[route.key]!.options;
+      const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : undefined;
+      return {
+        name: route.name,
+        title: label ?? options.title ?? route.name,
+      };
+    });
   const value = state.routes[state.index]!.name;
 
   function onValueChange(name: string) {

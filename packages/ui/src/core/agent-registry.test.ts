@@ -599,3 +599,153 @@ describe('looking behind closed places', () => {
     }
   });
 });
+
+describe('registry stability regressions', () => {
+  it('short-circuits idempotent checked/pressed/open setters without running the guard', async () => {
+    const guard = jest.fn(() => true);
+    const flip = jest.fn();
+    setAgentGuard(guard);
+    const offChecked = registerAgentControl({
+      kind: 'checkbox',
+      label: 'Terms',
+      read: () => ({ checked: true }),
+      actions: { set: flip },
+    });
+    const offPressed = registerAgentControl({
+      kind: 'toggle',
+      label: 'Bold',
+      read: () => ({ pressed: false }),
+      actions: { set: flip },
+    });
+    const offOpen = registerAgentControl({
+      kind: 'disclosure',
+      label: 'Details',
+      read: () => ({ open: true }),
+      actions: { set: flip },
+    });
+    try {
+      const outcome = await agentAct([
+        { label: 'Terms', action: 'set', args: [true] },
+        { label: 'Bold', action: 'set', args: [false] },
+        { label: 'Details', action: 'set', args: [true] },
+      ]);
+      expect(outcome.ok).toBe(true);
+      expect(outcome.results).toMatchObject([
+        { ok: true, unchanged: true },
+        { ok: true, unchanged: true },
+        { ok: true, unchanged: true },
+      ]);
+      expect(guard).not.toHaveBeenCalled();
+      expect(flip).not.toHaveBeenCalled();
+    } finally {
+      setAgentGuard(undefined);
+      offChecked();
+      offPressed();
+      offOpen();
+    }
+  });
+
+  it('refuses when a control unmounts or is covered by an overlay while an async guard waits', async () => {
+    const press = jest.fn();
+    let resolveGuard!: (value: boolean) => void;
+    let guardCalled!: () => void;
+    let waitForGuard = new Promise<void>((resolve) => (guardCalled = resolve));
+    setAgentGuard(
+      () =>
+        new Promise((resolve) => {
+          resolveGuard = resolve;
+          guardCalled();
+        })
+    );
+
+    const offUnmount = registerAgentControl({
+      kind: 'button',
+      label: 'Vanishing',
+      read: () => ({}),
+      actions: { press },
+    });
+    const pendingUnmount = agentAct([{ label: 'Vanishing', action: 'press' }]);
+    await waitForGuard;
+    offUnmount();
+    resolveGuard(true);
+    const unmountResult = await pendingUnmount;
+    expect(unmountResult.ok).toBe(false);
+    expect(unmountResult.results[0]).toMatchObject({
+      ok: false,
+      error: 'Vanishing is no longer available.',
+    });
+    expect(press).not.toHaveBeenCalled();
+
+    waitForGuard = new Promise<void>((resolve) => (guardCalled = resolve));
+    const offCovered = registerAgentControl({
+      kind: 'button',
+      label: 'Behind',
+      read: () => ({}),
+      actions: { press },
+    });
+    const pendingCovered = agentAct([{ label: 'Behind', action: 'press' }]);
+    await waitForGuard;
+    const closeLayer = openAgentLayer('modal');
+    resolveGuard(true);
+    const coveredResult = await pendingCovered;
+    closeLayer();
+    offCovered();
+    setAgentGuard(undefined);
+    expect(coveredResult.ok).toBe(false);
+    expect(coveredResult.results[0]).toMatchObject({
+      ok: false,
+      error: 'Behind is behind an open overlay.',
+    });
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('cancels immediately on an already-aborted signal without waiting for queued work', async () => {
+    let releaseFirst!: (value: boolean) => void;
+    let guardCalled!: () => void;
+    const waitForGuard = new Promise<void>((resolve) => (guardCalled = resolve));
+    setAgentGuard(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+          guardCalled();
+        })
+    );
+    const off = registerAgentControl({
+      kind: 'button',
+      label: 'Slow',
+      read: () => ({}),
+      actions: { press: jest.fn() },
+    });
+    const first = agentAct([{ label: 'Slow', action: 'press' }]);
+    await waitForGuard;
+    const aborted = new AbortController();
+    aborted.abort();
+    const second = await agentAct([{ label: 'Slow', action: 'press' }], {
+      signal: aborted.signal,
+    });
+    expect(second.ok).toBe(false);
+    expect(second.results[0]).toMatchObject({ ok: false, error: 'Cancelled before it ran.' });
+    releaseFirst(true);
+    await first;
+    setAgentGuard(undefined);
+    off();
+  });
+
+  it('returns ok: false instead of rejecting when control.read() throws', async () => {
+    const off = registerAgentControl({
+      kind: 'button',
+      label: 'Broken',
+      read: () => {
+        throw new Error('read exploded');
+      },
+      actions: { press: jest.fn() },
+    });
+    try {
+      const outcome = await agentAct([{ label: 'Broken', action: 'press' }]);
+      expect(outcome.ok).toBe(false);
+      expect(outcome.results[0]).toMatchObject({ ok: false, error: 'read exploded' });
+    } finally {
+      off();
+    }
+  });
+});

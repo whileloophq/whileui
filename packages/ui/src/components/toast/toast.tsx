@@ -31,7 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Pressable } from '../pressable';
 import { Text } from '../text';
-import { useAgentControl } from '../../lib/agent-control';
+import { AgentHidden, useAgentControl } from '../../lib/agent-control';
 import {
   isAgentRunning,
   reportAgentStatus,
@@ -390,42 +390,45 @@ function Toast({
               </Text>
             ) : null}
           </View>
-          {action ? (
-            <Pressable
-              onPress={() => {
-                action.onPress();
-                onDismiss();
-              }}
-              className="justify-center active:opacity-70"
-              // As tall as a small control, reaching the touch minimum through its slop.
-              style={{
-                minHeight: visual.controlHeightSm,
-                paddingHorizontal: visual.controlPaddingXSm,
-              }}
-              hitSlop={controlHitSlop(visual, 'sm')}
-            >
-              {/* The bar's own ink, not the primary colour: it reads on the inverse
-                  surface whatever the theme's primary is. */}
-              <Text
-                className="font-semibold text-background"
-                style={typographyStyle(visual, 'label')}
+          {/* The toast registers its own `status` control with `action` and `dismiss`. */}
+          <AgentHidden>
+            {action ? (
+              <Pressable
+                onPress={() => {
+                  action.onPress();
+                  onDismiss();
+                }}
+                className="justify-center active:opacity-70"
+                // As tall as a small control, reaching the touch minimum through its slop.
+                style={{
+                  minHeight: visual.controlHeightSm,
+                  paddingHorizontal: visual.controlPaddingXSm,
+                }}
+                hitSlop={controlHitSlop(visual, 'sm')}
               >
-                {action.label}
-              </Text>
-            </Pressable>
-          ) : null}
-          {closable ? (
-            <Pressable
-              accessibilityLabel="Dismiss"
-              onPress={onDismiss}
-              // 44 px everywhere, since hitSlop does nothing on the web; the negative margin
-              // keeps the bar as compact as a 32 px button would.
-              hitSlop={2}
-              className="-my-1.5 h-11 w-11 items-center justify-center rounded-full active:opacity-70"
-            >
-              <CrossGlyph size={12} className="bg-background" />
-            </Pressable>
-          ) : null}
+                {/* The bar's own ink, not the primary colour: it reads on the inverse
+                    surface whatever the theme's primary is. */}
+                <Text
+                  className="font-semibold text-background"
+                  style={typographyStyle(visual, 'label')}
+                >
+                  {action.label}
+                </Text>
+              </Pressable>
+            ) : null}
+            {closable ? (
+              <Pressable
+                accessibilityLabel="Dismiss"
+                onPress={onDismiss}
+                // 44 px everywhere, since hitSlop does nothing on the web; the negative margin
+                // keeps the bar as compact as a 32 px button would.
+                hitSlop={2}
+                className="-my-1.5 h-11 w-11 items-center justify-center rounded-full active:opacity-70"
+              >
+                <CrossGlyph size={12} className="bg-background" />
+              </Pressable>
+            ) : null}
+          </AgentHidden>
         </>
       )}
     </View>

@@ -70,6 +70,9 @@ function MenubarTrigger({ className, style, onPress, children, ...props }: Menub
   useAgentButton({
     label: () => agentNameOf({ ...props, children }),
     onPress: openMenu,
+    disabled: Boolean(props.disabled),
+    busy: Boolean(props.loading),
+    confirm: props.agentConfirm,
     read: () => ({ expanded: open }),
   });
   return (
